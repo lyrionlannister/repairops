@@ -44,7 +44,9 @@ function normalizeHeader(header: string): string {
 }
 
 const cellText = (value: unknown): string =>
-  typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : "";
+  typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+    ? String(value)
+    : "";
 
 function parseMoney(value: unknown): Decimal | null {
   if (typeof value === "number") return Number.isFinite(value) ? new Decimal(value) : null;
@@ -88,7 +90,11 @@ export function parseInventoryImportFile(buffer: Buffer): InventoryImportResult 
 
     const kindRaw = normalizeHeader(cellText(mapped.kind ?? "accessory"));
     const kind: InventoryItemKind =
-      kindRaw === "part" || kindRaw === "refaccion" ? "part" : "accessory";
+      kindRaw === "part" || kindRaw === "refaccion"
+        ? "part"
+        : kindRaw === "device" || kindRaw === "equipo" || kindRaw === "celular"
+          ? "device"
+          : "accessory";
     const costPrice = parseMoney(mapped.costPrice) ?? new Decimal(0);
     const quantity = Number(mapped.quantity) || 0;
     const sku = cellText(mapped.sku).trim();

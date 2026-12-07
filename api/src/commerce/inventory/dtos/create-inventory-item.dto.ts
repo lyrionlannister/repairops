@@ -1,7 +1,7 @@
 import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from "class-validator";
 import { InventoryItemKind } from "../entities/inventory-item.entity.js";
 
-const KINDS: InventoryItemKind[] = ["accessory", "part"];
+const KINDS: InventoryItemKind[] = ["accessory", "part", "device"];
 
 export class CreateInventoryItemDto {
   @IsNotEmpty({ message: "Sucursal requerida" })
