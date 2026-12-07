@@ -9,6 +9,7 @@ import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/aud
 import { BusinessError } from "../../../core/http/business-error.js";
 import { optionalEnv } from "../../../core/config/env.js";
 import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
+import { normalizeEmail } from "../../../core/common/utils/email.js";
 import { PASSWORD_RESET_TOKEN_MAX_AGE_MS } from "../constants/auth.constants.js";
 
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
@@ -25,7 +26,7 @@ export class PasswordResetService {
   // Nunca dice si el correo existe: quien llama responde lo mismo en ambos casos.
   async requestReset(email: string): Promise<void> {
     const user = await allowSystemScope(() =>
-      this.userDao.findByEmailAcrossTenants(email.trim()),
+      this.userDao.findByEmailAcrossTenants(normalizeEmail(email)),
     );
     if (!user || !user.isActive) return;
 
