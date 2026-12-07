@@ -1,0 +1,34 @@
+---
+import Seo from "../components/Seo.astro";
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+  structuredData?: Record<string, unknown>[];
+  noindex?: boolean;
+}
+
+const { title, description, structuredData, noindex } = Astro.props;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/images/logo-kaltrafix.jpg" type="image/jpeg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap"
+    />
+    <meta name="theme-color" content="#0c111d" />
+    <meta name="generator" content={Astro.generator} />
+    <Seo title={title} description={description} structuredData={structuredData} noindex={noindex} />
+  </head>
+  <body class="bg-white text-gray-900">
+    <slot />
+  </body>
+</html>

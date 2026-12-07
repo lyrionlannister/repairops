@@ -1,0 +1,18 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import FeatureCard from "./FeatureCard.astro";
+import { branchPoints } from "../data/branches";
+---
+
+<section class="bg-gray-50 py-16 sm:py-20 lg:py-24">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <SectionHeading
+      eyebrow="Para cadenas de talleres"
+      title="Crece a varias sucursales sin perder el control"
+      description="RepairOps distingue sucursales desde el inicio: no es una app para un local a la que le agregaste multi-tenant después."
+    />
+    <div class="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {branchPoints.map((point) => <FeatureCard {...point} />)}
+    </div>
+  </div>
+</section>

@@ -1,0 +1,21 @@
+---
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+interface Props {
+  name: string;
+  class?: string;
+  id?: string;
+}
+
+const { name, class: className = "size-5", id } = Astro.props;
+
+const svgPath = fileURLToPath(
+  new URL(`../../node_modules/lucide-static/icons/${name}.svg`, import.meta.url),
+);
+const raw = readFileSync(svgPath, "utf-8");
+let svg = raw.replace(/class="lucide[^"]*"/, `class="${className}"`);
+if (id) svg = svg.replace("<svg", `<svg id="${id}"`);
+---
+
+<Fragment set:html={svg} />

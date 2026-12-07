@@ -1,0 +1,19 @@
+---
+import Icon from "./Icon.astro";
+import type { FaqEntry } from "../lib/types";
+
+interface Props {
+  entry: FaqEntry;
+  defaultOpen?: boolean;
+}
+
+const { entry, defaultOpen = false } = Astro.props;
+---
+
+<details class="group border-b border-gray-200" open={defaultOpen}>
+  <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 py-5 text-left marker:content-none">
+    <h3 class="text-base font-medium text-gray-900">{entry.question}</h3>
+    <Icon name="chevron-down" class="size-5 shrink-0 text-gray-400 transition-transform group-open:rotate-180" />
+  </summary>
+  <p class="pb-5 text-sm text-gray-500">{entry.answer}</p>
+</details>

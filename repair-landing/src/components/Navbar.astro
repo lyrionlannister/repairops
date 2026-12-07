@@ -1,0 +1,106 @@
+---
+import Icon from "./Icon.astro";
+import CtaLink from "./CtaLink.astro";
+import { navLinks } from "../data/nav";
+import { SIGN_IN_URL, SIGN_UP_URL } from "../lib/config";
+---
+
+<header class="sticky top-0 z-50 border-b border-gray-200 bg-white/80 backdrop-blur-sm">
+  <nav class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+    <a href="/" class="flex items-center gap-2.5">
+      <img
+        src="/images/logo-kaltrafix.jpg"
+        width="36"
+        height="36"
+        alt="RepairOps by KaltraFix"
+        class="size-9 rounded-lg"
+      />
+      <span class="flex flex-col leading-none">
+        <span class="text-base font-semibold text-gray-900">RepairOps</span>
+        <span class="text-theme-xs text-gray-500">by KaltraFix</span>
+      </span>
+    </a>
+
+    <div class="hidden items-center gap-8 lg:flex">
+      {
+        navLinks.map((link) => (
+          <a
+            href={link.href}
+            class="text-sm font-medium text-gray-600 hover:text-gray-900"
+          >
+            {link.label}
+          </a>
+        ))
+      }
+    </div>
+
+    <div class="hidden items-center gap-3 lg:flex">
+      <a
+        href={SIGN_IN_URL}
+        class="min-h-11 content-center text-sm font-medium text-gray-600 hover:text-gray-900"
+      >
+        Iniciar sesión
+      </a>
+      <CtaLink href={SIGN_UP_URL} size="sm">Prueba gratis</CtaLink>
+    </div>
+
+    <button
+      type="button"
+      id="nav-menu-button"
+      aria-expanded="false"
+      aria-controls="nav-menu-panel"
+      aria-label="Abrir menú"
+      class="flex size-11 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 lg:hidden"
+    >
+      <Icon name="menu" class="size-6" id="nav-menu-icon-open" />
+      <Icon name="x" class="hidden size-6" id="nav-menu-icon-close" />
+    </button>
+  </nav>
+
+  <div id="nav-menu-panel" class="hidden border-t border-gray-200 bg-white px-4 py-4 lg:hidden">
+    <div class="flex flex-col gap-1">
+      {
+        navLinks.map((link) => (
+          <a
+            href={link.href}
+            class="nav-menu-link min-h-11 content-center rounded-lg px-3 text-sm font-medium text-gray-600 hover:bg-gray-100"
+          >
+            {link.label}
+          </a>
+        ))
+      }
+    </div>
+    <div class="mt-4 flex flex-col gap-3 border-t border-gray-200 pt-4">
+      <a
+        href={SIGN_IN_URL}
+        class="min-h-11 content-center rounded-lg px-3 text-sm font-medium text-gray-600 hover:bg-gray-100"
+      >
+        Iniciar sesión
+      </a>
+      <CtaLink href={SIGN_UP_URL} class="w-full">Prueba gratis</CtaLink>
+    </div>
+  </div>
+</header>
+
+<script>
+  const button = document.getElementById("nav-menu-button");
+  const panel = document.getElementById("nav-menu-panel");
+  const iconOpen = document.getElementById("nav-menu-icon-open");
+  const iconClose = document.getElementById("nav-menu-icon-close");
+
+  const setOpen = (open: boolean) => {
+    button?.setAttribute("aria-expanded", String(open));
+    button?.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
+    panel?.classList.toggle("hidden", !open);
+    iconOpen?.classList.toggle("hidden", open);
+    iconClose?.classList.toggle("hidden", !open);
+  };
+
+  button?.addEventListener("click", () => {
+    setOpen(button.getAttribute("aria-expanded") !== "true");
+  });
+
+  panel?.querySelectorAll(".nav-menu-link").forEach((link) => {
+    link.addEventListener("click", () => setOpen(false));
+  });
+</script>
