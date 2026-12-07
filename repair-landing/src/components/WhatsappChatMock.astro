@@ -1,0 +1,32 @@
+---
+import Icon from "./Icon.astro";
+---
+
+<div
+  aria-hidden="true"
+  class="w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-5 shadow-xl"
+>
+  <div class="flex items-center gap-3 border-b border-gray-100 pb-3">
+    <span class="flex size-9 items-center justify-center rounded-full bg-success-500 text-sm font-semibold text-gray-950">
+      RF
+    </span>
+    <div>
+      <p class="text-sm font-semibold text-gray-900">Refacciones KaltraFix</p>
+      <p class="text-theme-xs text-success-700">WhatsApp Business · verificado</p>
+    </div>
+  </div>
+
+  <div class="mt-4 flex flex-col gap-2">
+    <div class="max-w-[85%] self-start rounded-xl rounded-tl-sm bg-gray-100 px-3.5 py-2.5 text-sm text-gray-700">
+      Hola Mariana, tu iPhone 13 (folio #RN-0482) ya está listo para recoger en la sucursal Centro.
+      📱
+    </div>
+    <div class="flex max-w-[85%] items-end gap-1 self-end rounded-xl rounded-tr-sm bg-brand-700 px-3.5 py-2.5 text-sm text-white">
+      <span>Perfecto, paso en la tarde</span>
+      <Icon name="check" class="size-3.5 shrink-0 text-white/70" />
+    </div>
+    <div class="max-w-[85%] self-start rounded-xl rounded-tl-sm bg-gray-100 px-3.5 py-2.5 text-sm text-gray-700">
+      Ahí te esperamos. Total a pagar: $1,450.00
+    </div>
+  </div>
+</div>

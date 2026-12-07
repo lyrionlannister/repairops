@@ -1,0 +1,18 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import WorkflowStep from "./WorkflowStep.astro";
+import { workflowSteps } from "../data/workflow";
+---
+
+<section class="bg-gray-50 py-16 sm:py-20 lg:py-24">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <SectionHeading
+      eyebrow="Cómo funciona"
+      title="Del diagnóstico al cobro, en el mismo flujo"
+      description="Cuatro pasos que ya conoces, ahora sin notas de papel ni hojas de cálculo sueltas."
+    />
+    <div class="mx-auto mt-12 max-w-xl">
+      {workflowSteps.map((step, index) => <WorkflowStep index={index + 1} {...step} />)}
+    </div>
+  </div>
+</section>

@@ -1,0 +1,19 @@
+---
+import CtaLink from "./CtaLink.astro";
+import { SIGN_UP_URL } from "../lib/config";
+---
+
+<section class="bg-gray-950">
+  <div class="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 lg:px-8">
+    <h2 class="text-title-sm font-semibold text-white">
+      Deja de buscar la nota de servicio en una pila de papeles
+    </h2>
+    <p class="mx-auto mt-4 max-w-xl text-base text-gray-400">
+      Crea tu cuenta, carga tu lista de precios y abre tu primera nota de servicio en menos de 10
+      minutos.
+    </p>
+    <div class="mt-8 flex justify-center">
+      <CtaLink href={SIGN_UP_URL} endIcon="arrow-right">Crear mi cuenta gratis</CtaLink>
+    </div>
+  </div>
+</section>

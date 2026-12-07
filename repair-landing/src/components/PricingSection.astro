@@ -1,0 +1,40 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import PricingCard from "./PricingCard.astro";
+import { pricingPlans } from "../data/pricing";
+---
+
+<section id="precios" class="bg-gray-50 py-16 sm:py-20 lg:py-24">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <SectionHeading
+      eyebrow="Precios"
+      title="Un plan por tamaño de taller, no por módulo"
+      description="14 días de prueba gratis. Se te pide tu tarjeta, pero no se cobra nada hasta que termine el periodo de prueba."
+    />
+
+    <div class="billing-toggle">
+      <input type="radio" name="billing" id="billing-month" class="sr-only" checked />
+      <input type="radio" name="billing" id="billing-year" class="sr-only" />
+
+      <div class="toggle-ui mt-8 flex justify-center">
+        <div class="inline-flex rounded-full bg-gray-100 p-1">
+          <label for="billing-month" class="label-month min-h-11 content-center cursor-pointer rounded-full px-4 text-sm font-medium text-gray-500 transition-colors">
+            Mensual
+          </label>
+          <label for="billing-year" class="label-year min-h-11 content-center cursor-pointer rounded-full px-4 text-sm font-medium text-gray-500 transition-colors">
+            Anual (2 meses gratis)
+          </label>
+        </div>
+      </div>
+
+      <div class="plans mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {pricingPlans.map((plan) => <PricingCard plan={plan} />)}
+      </div>
+    </div>
+
+    <p class="mt-8 text-center text-sm text-gray-500">
+      ¿Necesitas más usuarios o sucursales de las que incluye tu plan? Usuario extra desde $59
+      MXN/mes + IVA, sucursal extra desde $199 MXN/mes + IVA.
+    </p>
+  </div>
+</section>

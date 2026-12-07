@@ -1,0 +1,35 @@
+---
+import CtaLink from "./CtaLink.astro";
+import RepairTicketMock from "./RepairTicketMock.astro";
+import { SIGN_UP_URL } from "../lib/config";
+---
+
+<section class="relative overflow-hidden bg-gray-950">
+  <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-28">
+    <div class="grid gap-12 lg:grid-cols-2 lg:items-center lg:gap-8">
+      <div>
+        <span class="inline-flex items-center rounded-full bg-brand-500/15 px-3 py-1 text-theme-xs font-semibold text-brand-400">
+          Software para talleres de reparación
+        </span>
+        <h1 class="mt-5 text-title-md font-bold text-white sm:text-title-lg">
+          Tu taller de reparación, bajo control de principio a fin
+        </h1>
+        <p class="mt-5 max-w-xl text-lg text-gray-400">
+          Notas de servicio, cotizaciones, inventario, caja y WhatsApp Business oficial en un solo
+          sistema. Para un taller con un local o una cadena con varias sucursales.
+        </p>
+        <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+          <CtaLink href={SIGN_UP_URL} endIcon="arrow-right">Empieza gratis 14 días</CtaLink>
+          <CtaLink href="#precios" variant="outline-dark">Ver precios</CtaLink>
+        </div>
+        <p class="mt-4 text-sm text-gray-400">
+          Se te pedirá tu tarjeta, pero no se cobra nada hasta que termine la prueba.
+        </p>
+      </div>
+
+      <div class="flex justify-center lg:justify-end">
+        <RepairTicketMock />
+      </div>
+    </div>
+  </div>
+</section>

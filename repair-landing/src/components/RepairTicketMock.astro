@@ -1,0 +1,53 @@
+---
+import Icon from "./Icon.astro";
+---
+
+<div
+  aria-hidden="true"
+  class="w-full max-w-sm rounded-2xl border border-gray-800 bg-gray-900 p-6 shadow-2xl"
+>
+  <div class="flex items-center justify-between">
+    <span class="text-theme-xs font-semibold uppercase tracking-wide text-gray-400">
+      Nota de servicio
+    </span>
+    <span class="rounded-full bg-success-500/15 px-2.5 py-0.5 text-theme-xs font-medium text-success-400">
+      Listo para entregar
+    </span>
+  </div>
+
+  <div class="mt-4 flex items-center gap-3 border-b border-gray-800 pb-4">
+    <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-500/15 text-brand-400">
+      <Icon name="smartphone" class="size-5" />
+    </span>
+    <div class="min-w-0">
+      <p class="truncate text-sm font-semibold text-white">Folio #RN-0482 — iPhone 13</p>
+      <p class="text-sm text-gray-400">Cambio de pantalla</p>
+    </div>
+  </div>
+
+  <dl class="mt-4 space-y-2 text-sm">
+    <div class="flex justify-between">
+      <dt class="text-gray-400">Cliente</dt>
+      <dd class="font-medium text-gray-200">Mariana Cortés</dd>
+    </div>
+    <div class="flex justify-between">
+      <dt class="text-gray-400">Sucursal</dt>
+      <dd class="font-medium text-gray-200">Centro</dd>
+    </div>
+    <div class="flex justify-between">
+      <dt class="text-gray-400">Total</dt>
+      <dd class="font-semibold text-white">$1,450.00</dd>
+    </div>
+  </dl>
+
+  <div class="mt-5 flex h-8 items-end gap-0.5 border-t border-gray-800 pt-4">
+    {
+      Array.from({ length: 28 }).map((_, index) => (
+        <span
+          class="bg-gray-300"
+          style={{ width: "2px", height: index % 5 === 0 ? "100%" : "60%" }}
+        />
+      ))
+    }
+  </div>
+</div>

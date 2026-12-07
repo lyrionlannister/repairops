@@ -1,0 +1,46 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+  href: string;
+  variant?: "primary" | "outline" | "outline-dark";
+  size?: "sm" | "md";
+  endIcon?: string;
+  class?: string;
+}
+
+const {
+  href,
+  variant = "primary",
+  size = "md",
+  endIcon,
+  class: className = "",
+} = Astro.props;
+
+const sizeClasses = {
+  sm: "min-h-11 px-3.5 py-2 text-sm",
+  md: "min-h-11 px-4 py-2.5 text-sm",
+};
+
+const variantClasses = {
+  primary:
+    "bg-brand-500 text-gray-950 shadow-sm hover:bg-brand-400 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-500/40",
+  outline:
+    "bg-white text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-500/30",
+  "outline-dark":
+    "text-white ring-1 ring-inset ring-white/25 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-white/30",
+};
+---
+
+<a
+  href={href}
+  class:list={[
+    "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors",
+    sizeClasses[size],
+    variantClasses[variant],
+    className,
+  ]}
+>
+  <slot />
+  {endIcon && <Icon name={endIcon} class="size-4" />}
+</a>
