@@ -1,2 +1,11 @@
 User-agent: *
-Disallow: /
+Disallow: /identity/
+Disallow: /commerce/
+Disallow: /messaging/
+Disallow: /reporting/
+Disallow: /platform/
+Disallow: /home
+Disallow: /login
+Disallow: /register
+
+Sitemap: https://app.kaltrafix.mx/sitemap.xml
