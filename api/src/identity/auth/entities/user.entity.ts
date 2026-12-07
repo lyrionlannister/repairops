@@ -16,6 +16,9 @@ export type PayCycle = "weekly" | "biweekly" | "monthly";
 
 @Entity("usuarios")
 @Index("IDX_usuarios_tenant", ["tenantId"])
+// email es la identidad de login en todo el sistema, no un valor tenant-scoped
+// (ver migración AddGlobalUniqueConstraintToUsersEmail) -- el UNIQUE va global.
+@Index("UQ_usuarios_email", ["email"], { unique: true })
 export class User extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;
