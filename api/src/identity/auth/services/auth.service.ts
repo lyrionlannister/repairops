@@ -632,7 +632,7 @@ export class AuthService {
     // códigos pendientes a la vez, dos personas distintas pueden sortear el
     // mismo número. Mismo patrón que RepairNoteService.create con public_ref:
     // ante el choque se reintenta con otro código en vez de propagar el error.
-    let code = "";
+    let code: string;
     for (let attempt = 1; ; attempt++) {
       code = randomInt(0, 1_000_000).toString().padStart(6, "0");
       try {
