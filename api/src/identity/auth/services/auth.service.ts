@@ -40,6 +40,7 @@ import {
   type RoleCatalogEntry,
 } from "../../authz/permissions.js";
 import { toMoneyOrNull } from "../../../core/common/utils/money.js";
+import { normalizeEmail } from "../../../core/common/utils/email.js";
 import {
   REFRESH_TOKEN_MAX_AGE_MS,
   EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS,
@@ -201,6 +202,9 @@ export class AuthService {
     isPlatformAdmin: boolean,
     autoVerifyEmail: boolean,
   ): Promise<{ owner: User; tenant: Tenant }> {
+    // "Foo@x.com" y "foo@x.com" son el mismo login: se normaliza una sola vez
+    // acá y toda la función de acá en adelante usa data.email ya normalizado.
+    data.email = normalizeEmail(data.email);
     // Sin tenant en contexto todavia, igual que login: el email solo se
     // puede checar sin ambiguedad en scope de sistema. Si esto corriera
     // despues de crear el Tenant, el check siempre pasaria en falso -- un
@@ -214,7 +218,11 @@ export class AuthService {
     }
 
     const tenant = await allowSystemScope(() =>
-      this.tenantRepository.save(this.tenantRepository.create({ name: `${data.firstName} ${data.lastName}`.trim() || data.email })),
+      this.tenantRepository.save(
+        this.tenantRepository.create({
+          name: `${data.firstName} ${data.lastName}`.trim() || data.email,
+        }),
+      ),
     );
 
     // No esta envuelto en una transaccion de DB: si el insert del usuario
@@ -273,7 +281,14 @@ export class AuthService {
   // Empleado nuevo dentro del tenant ya resuelto por tenantMiddleware -- a
   // diferencia de register(), nunca crea un Tenant.
   async createEmployee(data: CreateEmployeeDto): Promise<PublicUser> {
-    const existingUser = await this.userDao.findByEmail(data.email);
+    data.email = normalizeEmail(data.email);
+    // email es único global (ver migración AddGlobalUniqueConstraintToUsersEmail),
+    // no solo dentro del tenant -- si no, dos talleres podían terminar con el
+    // mismo email en filas distintas y el login (sin selector de tenant) elegía
+    // una fila arbitraria entre las dos.
+    const existingUser = await allowSystemScope(() =>
+      this.userDao.findByEmailAcrossTenants(data.email),
+    );
     if (existingUser) {
       throw new BusinessError("Correo electrónico ya registrado");
     }
@@ -296,6 +311,9 @@ export class AuthService {
         password: hashedPassword,
         salaryAmount: toMoneyOrNull(data.salaryAmount),
         payCycle: data.payCycle ?? null,
+        // Igual que createTenantByAdmin: el owner que crea el empleado y le pone
+        // la contraseña directo ya vouches por el alta, no hay código que confirmar.
+        emailVerifiedAt: new Date(),
       });
       await this.userRoleDao.replaceForUser(created.id, roles);
       await this.userBranchService.assign(created.id, assignment);
@@ -315,7 +333,12 @@ export class AuthService {
   // y reemplaza si llega no vacio, nunca se borra la contrasena actual por
   // dejar el campo en blanco en el form de edicion.
   async updateEmployee(id: string, data: UpdateEmployeeDto): Promise<PublicUser | null> {
-    const existingUser = await this.userDao.findByEmail(data.email);
+    data.email = normalizeEmail(data.email);
+    // Mismo chequeo global que createEmployee: email es único en todo el
+    // sistema, no solo dentro de este tenant.
+    const existingUser = await allowSystemScope(() =>
+      this.userDao.findByEmailAcrossTenants(data.email),
+    );
     if (existingUser && existingUser.id !== id) {
       throw new BusinessError("Correo electrónico ya registrado");
     }
@@ -438,7 +461,8 @@ export class AuthService {
     // Un solo mensaje genérico para los tres fallos (correo inexistente,
     // contraseña inválida, usuario inactivo): distinguirlos delata si el
     // correo existe. El motivo real queda en la bitácora, no en la respuesta.
-    const user = await allowSystemScope(() => this.userDao.findByEmailAcrossTenants(data.email));
+    const email = normalizeEmail(data.email);
+    const user = await allowSystemScope(() => this.userDao.findByEmailAcrossTenants(email));
     if (!user) {
       await this.auditLogService.record({
         tenantId: null,
@@ -603,14 +627,31 @@ export class AuthService {
     // si abre el correo en otro dispositivo/navegador sin la sesión del
     // registro. Por la baja entropía (1 en un millón), verifyEmail() va
     // detrás de un rate limit por IP (ver routes/auth.routes.ts).
-    const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-    await this.emailVerificationTokenDao.create({
-      tenantId: user.tenantId,
-      userId: user.id,
-      tokenHash: hashToken(code),
-      expiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS),
-      consumedAt: null,
-    });
+    //
+    // token_hash es único en toda la tabla (no por usuario): con suficientes
+    // códigos pendientes a la vez, dos personas distintas pueden sortear el
+    // mismo número. Mismo patrón que RepairNoteService.create con public_ref:
+    // ante el choque se reintenta con otro código en vez de propagar el error.
+    let code = "";
+    for (let attempt = 1; ; attempt++) {
+      code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+      try {
+        await this.emailVerificationTokenDao.create({
+          tenantId: user.tenantId,
+          userId: user.id,
+          tokenHash: hashToken(code),
+          expiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS),
+          consumedAt: null,
+        });
+        break;
+      } catch (error) {
+        const isCodeCollision =
+          (error as { code?: string; constraint?: string }).code === "23505" &&
+          (error as { constraint?: string }).constraint ===
+            "UQ_email_verification_tokens_token_hash";
+        if (!isCodeCollision || attempt >= 5) throw error;
+      }
+    }
     const verifyUrl = `${optionalEnv("CLIENT_URL", "http://localhost:5173")}/identity/verify-email?code=${code}`;
     await sendVerificationEmail({ to: user.email, firstName: user.firstName, code, verifyUrl });
   }

@@ -378,7 +378,7 @@ describe("AuthService.createEmployee", () => {
   it("creates an employee under the current tenant, never a new one", async () => {
     const create = vi.fn().mockImplementation((data) => Promise.resolve(makeUser(data)));
     const userDao = {
-      findByEmail: vi.fn().mockResolvedValue(null),
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
       create,
     } as unknown as UserDao;
     const userRoleDao = makeUserRoleDao();
@@ -409,7 +409,7 @@ describe("AuthService.createEmployee", () => {
 
   it("rejects a duplicate email within the tenant", async () => {
     const userDao = {
-      findByEmail: vi.fn().mockResolvedValue(makeUser()),
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(makeUser()),
       create: vi.fn(),
     } as unknown as UserDao;
     const service = makeAuthService({
@@ -432,7 +432,7 @@ describe("AuthService.createEmployee", () => {
     [[], "Elige al menos un rol"],
   ])("rechaza roles %j", async (roles, message) => {
     const userDao = {
-      findByEmail: vi.fn().mockResolvedValue(null),
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
       create: vi.fn(),
     } as unknown as UserDao;
     const service = makeAuthService({
@@ -470,7 +470,14 @@ describe("AuthService.listEmployees", () => {
     const employees = await service.listEmployees();
 
     expect(employees).toEqual([
-      { id: "1", publicId: "p-1", firstName: "Admin", lastName: "User", isActive: true, roles: ["owner"] },
+      {
+        id: "1",
+        publicId: "p-1",
+        firstName: "Admin",
+        lastName: "User",
+        isActive: true,
+        roles: ["owner"],
+      },
       {
         id: "2",
         publicId: "p-2",
