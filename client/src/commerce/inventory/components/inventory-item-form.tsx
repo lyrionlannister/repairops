@@ -10,6 +10,7 @@ import type { InventoryItemFormProps } from "../props/inventory-item-form-props"
 const KIND_LABELS: Record<InventoryItemKind, string> = {
   accessory: "Accesorio",
   part: "Parte",
+  device: "Dispositivo",
 };
 export const InventoryItemForm: FC<InventoryItemFormProps> = ({
   form,

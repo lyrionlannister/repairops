@@ -1,10 +1,18 @@
-import { Entity, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, Index } from "typeorm";
+import {
+  Entity,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  ManyToOne,
+  JoinColumn,
+  Index,
+} from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Supplier } from "../../suppliers/entities/supplier.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { Branch } from "../../../identity/branches/entities/branch.entity.js";
 
-export type InventoryItemKind = "accessory" | "part";
+export type InventoryItemKind = "accessory" | "part" | "device";
 
 @Entity("inventory_items")
 @Index("IDX_inventory_items_tenant", ["tenantId"])

@@ -37,7 +37,7 @@ export interface InventoryItemFormData {
   supplierId: string;
 }
 
-export type InventoryItemKind = "accessory" | "part";
+export type InventoryItemKind = "accessory" | "part" | "device";
 
 export type CreateItemPayload = Omit<
   InventoryItem,
