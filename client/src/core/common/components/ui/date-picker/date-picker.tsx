@@ -8,11 +8,18 @@ import { Calendar } from "lucide-react";
 import type { DatePickerProps } from "../../../props/date-picker-props";
 import { clearNativeValidity, handleNativeInvalid } from "../../../utils/native-validation";
 
+const VALUE_FORMAT = "Y-m-d";
+const DISPLAY_FORMAT = "d/m/Y";
+
+// Sin altInput a propósito: React 19 quita el atributo `type` de un <input>
+// sin prop `type` en cada re-render, así que el input original que flatpickr
+// oculta con type="hidden" reaparecía junto al altInput. Un solo input
+// visible en d/m/Y, y el valor hacia afuera siempre en Y-m-d.
 export const DatePicker: FC<DatePickerProps> = ({
   id,
   value,
   onChange,
-  placeholder,
+  placeholder = "dd/mm/aaaa",
   className = "",
   disabled = false,
   required = false,
@@ -28,12 +35,10 @@ export const DatePicker: FC<DatePickerProps> = ({
       allowInput: true,
       locale: Spanish,
       monthSelectorType: "static",
-      dateFormat: "Y-m-d",
-      altInput: true,
-      altFormat: "d/m/Y",
-      defaultDate: value || undefined,
+      dateFormat: DISPLAY_FORMAT,
+      defaultDate: value ? flatpickr.parseDate(value, VALUE_FORMAT) : undefined,
       onChange: ([date]) => {
-        if (date) onChange?.(flatpickr.formatDate(date, "Y-m-d"));
+        if (date) onChange?.(flatpickr.formatDate(date, VALUE_FORMAT));
       },
     });
 
@@ -47,35 +52,25 @@ export const DatePicker: FC<DatePickerProps> = ({
   }, [inputId]);
 
   useEffect(() => {
-    instanceRef.current?.setDate(value || "", false);
+    instanceRef.current?.setDate(value || "", false, VALUE_FORMAT);
   }, [value]);
-
-  // altInput es un input aparte creado por flatpickr: no hereda los cambios
-  // de props posteriores al montaje.
-  useEffect(() => {
-    const altInput = instanceRef.current?.altInput;
-    if (!altInput) return;
-    altInput.disabled = disabled;
-    altInput.required = required;
-    // La input original queda oculta: si conservara `required`, el navegador
-    // bloquearía el envío sin poder enfocarla ni mostrar el aviso.
-    instanceRef.current!.input.required = false;
-    altInput.placeholder = placeholder ?? "dd/mm/aaaa";
-  }, [disabled, required, placeholder]);
 
   return (
     <div className="relative">
       <input
         id={inputId}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
         placeholder={placeholder}
         disabled={disabled}
         required={required}
         onInvalid={handleNativeInvalid}
         onInput={clearNativeValidity}
-        className={`h-11 w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-800 shadow-theme-xs transition-colors duration-200 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-500 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-gray-500 ${className}`}
+        className={`h-11 w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-3.5 pr-10 text-sm text-gray-800 shadow-theme-xs transition-colors duration-200 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-500 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-gray-500 ${className}`}
       />
-      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500">
-        <Calendar className="size-4" />
+      <span className="pointer-events-none absolute right-3.5 top-1/2 flex -translate-y-1/2 items-center text-gray-500 dark:text-gray-400">
+        <Calendar className="size-4.5" />
       </span>
     </div>
   );
