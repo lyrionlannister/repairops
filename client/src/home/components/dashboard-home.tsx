@@ -45,6 +45,7 @@ export const DashboardHome: React.FC = () => {
               monthlyRevenue={businessMetrics.monthlyRevenue}
               weeklyRevenue={businessMetrics.weeklyRevenue}
               todayRevenue={businessMetrics.todayRevenue}
+              weeklyRepairRevenue={businessMetrics.weeklyRepairRevenue}
               monthDelta={monthDelta}
               todayDelta={todayDelta}
             />
