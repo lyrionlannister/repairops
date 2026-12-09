@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { NavItem } from "../../../../config/app/navbar/types/nav-item";
 
-import { ChevronRight, Smartphone } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { HorizontaLDots } from "../../icons";
 import { useLogout } from "../../hooks/use-logout";
+import { BrandMark } from "../brand-mark";
 
 export const AsideMenu: React.FC<{
   navItems?: NavItem[];
@@ -18,15 +19,10 @@ export const AsideMenu: React.FC<{
     type: "main";
     name: string;
   } | null>(null);
-  const [subMenuHeight, setSubMenuHeight] = useState<Record<string, number>>(
-    {},
-  );
+  const [subMenuHeight, setSubMenuHeight] = useState<Record<string, number>>({});
   const subMenuRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  const isActive = useCallback(
-    (path: string) => location.pathname === path,
-    [location.pathname],
-  );
+  const isActive = useCallback((path: string) => location.pathname === path, [location.pathname]);
 
   useEffect(() => {
     let submenuMatched = false;
@@ -58,11 +54,7 @@ export const AsideMenu: React.FC<{
 
   const handleSubmenuToggle = (name: string, menuType: "main") => {
     setOpenSubmenu((prevOpenSubmenu) => {
-      if (
-        prevOpenSubmenu &&
-        prevOpenSubmenu.type === menuType &&
-        prevOpenSubmenu.name === name
-      ) {
+      if (prevOpenSubmenu && prevOpenSubmenu.type === menuType && prevOpenSubmenu.name === name) {
         return null;
       }
 
@@ -84,9 +76,7 @@ export const AsideMenu: React.FC<{
                   ? "menu-item-active"
                   : "menu-item-inactive"
               } cursor-pointer ${
-                !isExpanded && !isHovered
-                  ? "lg:justify-center"
-                  : "lg:justify-start"
+                !isExpanded && !isHovered ? "lg:justify-center" : "lg:justify-start"
               }`}
             >
               <span
@@ -122,9 +112,7 @@ export const AsideMenu: React.FC<{
               >
                 <span
                   className={`menu-item-icon-size ${
-                    isActive(nav.path)
-                      ? "menu-item-icon-active"
-                      : "menu-item-icon-inactive"
+                    isActive(nav.path) ? "menu-item-icon-active" : "menu-item-icon-inactive"
                   }`}
                 >
                   {nav.icon}
@@ -205,13 +193,7 @@ export const AsideMenu: React.FC<{
   return (
     <aside
       className={`fixed mt-16 flex flex-col lg:mt-0 top-0 px-5 left-0 bg-white dark:bg-gray-900 dark:border-gray-800 text-gray-900 h-screen transition-all duration-300 ease-in-out z-50 border-r border-gray-200 
-        ${
-          isExpanded || isMobileOpen
-            ? "w-72.5"
-            : isHovered
-              ? "w-72.5"
-              : "w-22.5"
-        }
+        ${isExpanded || isMobileOpen ? "w-72.5" : isHovered ? "w-72.5" : "w-22.5"}
         ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}
         lg:translate-x-0`}
       onMouseEnter={() => !isExpanded && setIsHovered(true)}
@@ -222,11 +204,11 @@ export const AsideMenu: React.FC<{
           !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
         }`}
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white dark:bg-brand-500">
-          <Smartphone className="size-5" />
-        </span>
+        <BrandMark className="size-9" />
         {(isExpanded || isHovered || isMobileOpen) && (
-          <span className="text-xl font-bold text-brand-600 dark:text-brand-400">RepairOps</span>
+          <span className="whitespace-nowrap text-xl font-bold text-brand-600 dark:text-brand-400">
+            Repair<span className="text-brand-400 dark:text-brand-300">Ops</span>
+          </span>
         )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto duration-300 ease-linear no-scrollbar">
@@ -235,9 +217,7 @@ export const AsideMenu: React.FC<{
             <div>
               <h2
                 className={`mb-4 flex text-xs leading-5 uppercase text-gray-400 ${
-                  !isExpanded && !isHovered
-                    ? "lg:justify-center"
-                    : "justify-start"
+                  !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
                 }`}
               >
                 {isExpanded || isHovered || isMobileOpen ? (
@@ -252,9 +232,7 @@ export const AsideMenu: React.FC<{
                     {mainGroups.length > 1 && (
                       <h3
                         className={`flex text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-400 ${
-                          !isExpanded && !isHovered
-                            ? "lg:justify-center"
-                            : "justify-start"
+                          !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
                         }`}
                       >
                         {isExpanded || isHovered || isMobileOpen ? title : "•"}
@@ -273,9 +251,7 @@ export const AsideMenu: React.FC<{
             type="button"
             onClick={handleLogout}
             className={`menu-item w-full ${
-              !isExpanded && !isHovered && !isMobileOpen
-                ? "lg:justify-center"
-                : "lg:justify-start"
+              !isExpanded && !isHovered && !isMobileOpen ? "lg:justify-center" : "lg:justify-start"
             } text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10`}
           >
             <svg
@@ -302,4 +278,3 @@ export const AsideMenu: React.FC<{
     </aside>
   );
 };
-

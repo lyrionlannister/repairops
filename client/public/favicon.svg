@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#101828"/>
+  <rect width="512" height="512" rx="96" fill="#ffffff"/>
 <g transform="translate(256 256) scale(2.0)">
   <g stroke="#9cb9ff" stroke-width="5.5" stroke-linecap="round"><path d="M -40 -32 H -56 M 40 -32 H 56"/><path d="M -40 -19 H -56 M 40 -19 H 56"/><path d="M -40 -6 H -56 M 40 -6 H 56"/><path d="M -40 6 H -56 M 40 6 H 56"/><path d="M -40 19 H -56 M 40 19 H 56"/><path d="M -40 32 H -56 M 40 32 H 56"/><path d="M -32 -40 V -56 M -32 40 V 56"/><path d="M -19 -40 V -56 M -19 40 V 56"/><path d="M -6 -40 V -56 M -6 40 V 56"/><path d="M 6 -40 V -56 M 6 40 V 56"/><path d="M 19 -40 V -56 M 19 40 V 56"/><path d="M 32 -40 V -56 M 32 40 V 56"/></g>
   <rect x="-40" y="-40" width="80" height="80" rx="10" fill="#1d2939" stroke="#9cb9ff" stroke-width="7"/>
@@ -13,6 +13,6 @@
     <path d="M -18 -9 H -26 M -18 9 H -26 M 18 -9 H 26 M 18 9 H 26 M -9 -18 V -26 M 9 -18 V -26 M -9 18 V 26 M 9 18 V 26"/>
   </g>
   <g fill="#ffffff"><circle cx="-26" cy="-9" r="2.2"/><circle cx="-26" cy="9" r="2.2"/><circle cx="26" cy="-9" r="2.2"/><circle cx="26" cy="9" r="2.2"/><circle cx="-9" cy="-26" r="2.2"/><circle cx="9" cy="-26" r="2.2"/><circle cx="-9" cy="26" r="2.2"/><circle cx="9" cy="26" r="2.2"/></g>
-  
+
 </g>
 </svg>
