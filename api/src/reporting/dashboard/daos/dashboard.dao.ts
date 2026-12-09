@@ -6,6 +6,7 @@ import { CashMovement } from "../../../commerce/cash/entities/cash-movement.enti
 
 // today/yesterday: ingreso total cobrado (ventas + reparaciones), para "Ingreso del día".
 // week/month/previousMonth/salesToday: solo ventas de productos, para las cards "Ventas".
+// weekRepairs: solo reparaciones (notas + cotizaciones) de la semana en curso.
 export interface IncomeSummaryRow {
   today: string;
   yesterday: string;
@@ -13,6 +14,7 @@ export interface IncomeSummaryRow {
   month: string;
   previousMonth: string;
   salesToday: string;
+  weekRepairs: string;
 }
 
 export interface OperationalCountsRow {
@@ -76,7 +78,7 @@ export class DashboardDao {
           ((date_trunc('month', now() AT TIME ZONE $2) AT TIME ZONE $2) AT TIME ZONE 'UTC') AS month_start,
           (((date_trunc('month', now() AT TIME ZONE $2) - INTERVAL '1 month') AT TIME ZONE $2) AT TIME ZONE 'UTC') AS prev_month_start
       ), moves AS (
-        SELECT m.fecha_creacion AS created_at, (${SIGNED_AMOUNT}) AS amount, (${IS_SALES}) AS is_sales
+        SELECT m.fecha_creacion AS created_at, (${SIGNED_AMOUNT}) AS amount, (${IS_SALES}) AS is_sales, (${IS_REPAIRS}) AS is_repairs
         FROM cash_movements m
         JOIN cash_sessions s ON s.id = m.id_sesion_caja AND s.tenant_id = m.tenant_id
         CROSS JOIN bounds b
@@ -90,7 +92,8 @@ export class DashboardDao {
         COALESCE(SUM(amount) FILTER (WHERE created_at >= b.week_start AND is_sales), 0)::numeric(14,2)::text AS "week",
         COALESCE(SUM(amount) FILTER (WHERE created_at >= b.month_start AND is_sales), 0)::numeric(14,2)::text AS "month",
         COALESCE(SUM(amount) FILTER (WHERE created_at >= b.prev_month_start AND created_at < b.month_start AND is_sales), 0)::numeric(14,2)::text AS "previousMonth",
-        COALESCE(SUM(amount) FILTER (WHERE created_at >= b.day_start AND is_sales), 0)::numeric(14,2)::text AS "salesToday"
+        COALESCE(SUM(amount) FILTER (WHERE created_at >= b.day_start AND is_sales), 0)::numeric(14,2)::text AS "salesToday",
+        COALESCE(SUM(amount) FILTER (WHERE created_at >= b.week_start AND is_repairs), 0)::numeric(14,2)::text AS "weekRepairs"
       FROM moves CROSS JOIN bounds b
       `,
       [getCurrentTenantId(), timeZone, branchId],

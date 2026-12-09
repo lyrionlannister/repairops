@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { CalendarDays, CalendarRange, Banknote } from "lucide-react";
+import { CalendarDays, CalendarRange, Banknote, Wrench } from "lucide-react";
 import { StatCard } from "./stat-card";
 import { formatMoney } from "../utils/format";
 import type { DashboardRevenueCardsProps } from "../props/dashboard-revenue-cards-props";
@@ -8,10 +8,11 @@ export const DashboardRevenueCards: FC<DashboardRevenueCardsProps> = ({
   monthlyRevenue,
   weeklyRevenue,
   todayRevenue,
+  weeklyRepairRevenue,
   monthDelta,
   todayDelta,
 }) => (
-  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 md:gap-6">
+  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4 md:gap-6">
     <StatCard
       icon={<Banknote />}
       iconTone="bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
@@ -24,6 +25,12 @@ export const DashboardRevenueCards: FC<DashboardRevenueCardsProps> = ({
       iconTone="bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-400"
       label="Ventas de la semana"
       value={formatMoney(weeklyRevenue)}
+    />
+    <StatCard
+      icon={<Wrench />}
+      iconTone="bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"
+      label="Reparaciones de la semana"
+      value={formatMoney(weeklyRepairRevenue)}
     />
     <StatCard
       icon={<CalendarDays />}

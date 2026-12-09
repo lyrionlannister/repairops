@@ -64,7 +64,14 @@ describe("DashboardDao", () => {
     // Sucursal 9002: un cobro de nota.
     await addMovement(tenantA, sessionA2, "income", "50.00", "repair_note");
     // Ayer a las 23:30 hora local (ya es hoy en UTC): debe caer en el dia de ayer local.
-    await addMovement(tenantA, sessionA1, "income", "7.00", "sale", `${localDayStart} - INTERVAL '30 minutes'`);
+    await addMovement(
+      tenantA,
+      sessionA1,
+      "income",
+      "7.00",
+      "sale",
+      `${localDayStart} - INTERVAL '30 minutes'`,
+    );
     // Otro tenant: nunca debe mezclarse.
     await addMovement(tenantB, sessionB, "income", "999.00", "sale");
   });
@@ -89,6 +96,12 @@ describe("DashboardDao", () => {
     expect(summary.today).toBe("150.25");
   });
 
+  it("weekRepairs solo cuenta notas y cotizaciones de la semana en curso", async () => {
+    const summary = await runWithTenant(tenantA, () => dao.getIncomeSummary(TZ, null));
+    // 100.00 (sesionA1) + 50.00 (sesionA2), ambas repair_note; las ventas no cuentan aqui.
+    expect(summary.weekRepairs).toBe("150.00");
+  });
+
   it("un cobro de las 23:30 hora local cuenta como de ayer aunque en UTC ya sea hoy", async () => {
     const summary = await runWithTenant(tenantA, () => dao.getIncomeSummary(TZ, "9001"));
     expect(summary.yesterday).toBe("7.00");
@@ -109,7 +122,9 @@ describe("DashboardDao", () => {
   });
 
   it("la serie mensual agrupa en la zona del tenant y rellena los 12 meses", async () => {
-    const year = Number((await run(`SELECT EXTRACT(YEAR FROM now() AT TIME ZONE '${TZ}')::int AS y`))[0].y);
+    const year = Number(
+      (await run(`SELECT EXTRACT(YEAR FROM now() AT TIME ZONE '${TZ}')::int AS y`))[0].y,
+    );
     const months = await runWithTenant(tenantA, () => dao.getMonthlySeries(TZ, null, year));
     expect(months).toHaveLength(12);
     expect(months.every((m) => /^\d+\.\d{2}$/.test(m.sales))).toBe(true);
@@ -122,7 +137,11 @@ describe("DashboardDao", () => {
   });
 
   it("la semana empieza en lunes", async () => {
-    const { rows } = { rows: await run(`SELECT EXTRACT(ISODOW FROM date_trunc('week', now() AT TIME ZONE '${TZ}'))::int AS d`) };
+    const { rows } = {
+      rows: await run(
+        `SELECT EXTRACT(ISODOW FROM date_trunc('week', now() AT TIME ZONE '${TZ}'))::int AS d`,
+      ),
+    };
     expect(rows[0].d).toBe(1);
   });
 });

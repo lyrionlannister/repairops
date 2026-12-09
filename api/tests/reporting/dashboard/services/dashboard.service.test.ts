@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DashboardService, DashboardValidationError } from "../../../../src/reporting/dashboard/services/dashboard.service.js";
+import {
+  DashboardService,
+  DashboardValidationError,
+} from "../../../../src/reporting/dashboard/services/dashboard.service.js";
 import type { DashboardDao } from "../../../../src/reporting/dashboard/daos/dashboard.dao.js";
 import type { LocalService } from "../../../../src/app_platform/local/services/local.service.js";
 import type { ChatsService } from "../../../../src/messaging/chats/services/chats.service.js";
@@ -17,26 +20,42 @@ const income = {
   month: "900.00",
   previousMonth: "0.00",
   salesToday: "0.25",
+  weekRepairs: "80.00",
 };
 
 function build() {
   const dao = {
     getIncomeSummary: vi.fn().mockResolvedValue(income),
-    getOperationalCounts: vi.fn().mockResolvedValue({ openRepairNotes: 4, criticalStockItems: 2, openCashSessions: 1 }),
+    getOperationalCounts: vi
+      .fn()
+      .mockResolvedValue({ openRepairNotes: 4, criticalStockItems: 2, openCashSessions: 1 }),
     getRecentActivity: vi.fn().mockResolvedValue([
-      { id: "1", kind: "sale", title: "Venta", subtitle: "Venta", amount: "10.00", occurredAt: "2026-01-01T00:00:00Z" },
+      {
+        id: "1",
+        kind: "sale",
+        title: "Venta",
+        subtitle: "Venta",
+        amount: "10.00",
+        occurredAt: "2026-01-01T00:00:00Z",
+      },
     ]),
-    getDailySeries: vi.fn().mockResolvedValue([{ bucket: "2026-01-01", sales: "1.00", repairs: "2.00" }]),
+    getDailySeries: vi
+      .fn()
+      .mockResolvedValue([{ bucket: "2026-01-01", sales: "1.00", repairs: "2.00" }]),
     getMonthlySeries: vi.fn().mockResolvedValue([{ month: 1, sales: "1.00", repairs: "2.00" }]),
   } as unknown as DashboardDao;
-  const localService = { getConfig: vi.fn().mockResolvedValue({ timeZone: "America/Mexico_City" }) } as unknown as LocalService;
+  const localService = {
+    getConfig: vi.fn().mockResolvedValue({ timeZone: "America/Mexico_City" }),
+  } as unknown as LocalService;
   const chatsService = {
     getConversationCountsByDay: vi.fn().mockResolvedValue([{ bucket: "2026-01-01", count: 3 }]),
     getConversationCountsByMonth: vi.fn().mockResolvedValue([]),
     getWeekSessionCount: vi.fn().mockResolvedValue(5),
     getLastInteractionAt: vi.fn().mockResolvedValue(null),
   } as unknown as ChatsService;
-  const presenceService = { countOnline: vi.fn().mockResolvedValue(2) } as unknown as PresenceService;
+  const presenceService = {
+    countOnline: vi.fn().mockResolvedValue(2),
+  } as unknown as PresenceService;
   const creditService = {
     getPortfolioSummary: vi.fn().mockResolvedValue({
       balance: "300.00",
@@ -57,7 +76,9 @@ function build() {
 // vi.mock a veces no se aplica y el cliente real se cuelga intentando conectar a "redis".
 beforeEach(() => {
   store.clear();
-  vi.spyOn(redisClient, "get").mockImplementation((async (key: string) => store.get(key) ?? null) as never);
+  vi.spyOn(redisClient, "get").mockImplementation(
+    (async (key: string) => store.get(key) ?? null) as never,
+  );
   vi.spyOn(redisClient, "set").mockImplementation((async (key: string, value: string) => {
     store.set(key, value);
     return "OK";
@@ -69,6 +90,7 @@ describe("DashboardService permisos", () => {
     const { service } = build();
     const summary = await runWithTenant("1", () => service.getSummary(true));
     expect(summary.money?.today).toBe("100.25");
+    expect(summary.money?.weekRepairs).toBe("80.00");
     expect(summary.activity[0]?.amount).toBe("10.00");
     expect(summary.money?.credit).toMatchObject({ balance: "300.00", overdueLevel: "medium" });
   });
@@ -99,15 +121,19 @@ describe("DashboardService tendencias y validaciones", () => {
 
   it("rechaza una sucursal o un año invalidos", async () => {
     const { service } = build();
-    await expect(runWithTenant("1", () => service.getSummary(true, "1; DROP TABLE"))).rejects.toBeInstanceOf(DashboardValidationError);
-    await expect(runWithTenant("1", () => service.getSeries(true, { granularity: "month", year: "1999" }))).rejects.toBeInstanceOf(
-      DashboardValidationError,
-    );
+    await expect(
+      runWithTenant("1", () => service.getSummary(true, "1; DROP TABLE")),
+    ).rejects.toBeInstanceOf(DashboardValidationError);
+    await expect(
+      runWithTenant("1", () => service.getSeries(true, { granularity: "month", year: "1999" })),
+    ).rejects.toBeInstanceOf(DashboardValidationError);
   });
 
   it("la serie mensual devuelve cubetas YYYY-MM", async () => {
     const { service } = build();
-    const series = await runWithTenant("1", () => service.getSeries(true, { granularity: "month", year: "2026" }));
+    const series = await runWithTenant("1", () =>
+      service.getSeries(true, { granularity: "month", year: "2026" }),
+    );
     expect(series.business?.[0]?.bucket).toBe("2026-01");
   });
 });

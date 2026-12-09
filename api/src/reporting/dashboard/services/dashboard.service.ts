@@ -36,6 +36,7 @@ export interface DashboardSummary {
     week: string;
     month: string;
     salesToday: string;
+    weekRepairs: string;
     todayTrend: Trend | null;
     monthTrend: Trend | null;
     credit: CreditPortfolioSummary;
@@ -112,6 +113,7 @@ export class DashboardService {
             week: income.week,
             month: income.month,
             salesToday: income.salesToday,
+            weekRepairs: income.weekRepairs,
             todayTrend: trendOf(income.today, income.yesterday),
             monthTrend: trendOf(income.month, income.previousMonth),
             credit,
