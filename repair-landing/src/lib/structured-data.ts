@@ -6,7 +6,7 @@ export const buildOrganizationJsonLd = (): Record<string, unknown> => ({
   "@type": "Organization",
   name: "Innoval Tech SAS",
   url: SITE_URL,
-  logo: `${SITE_URL}/images/logo-kaltrafix.jpg`,
+  logo: `${SITE_URL}/images/og-image.png`,
   brand: {
     "@type": "Brand",
     name: "RepairOps by KaltraFix",
