@@ -11,6 +11,12 @@ import type { SubscriptionDao } from "../../../../src/app_platform/billing/daos/
 import type { PlanLimitService } from "../../../../src/app_platform/billing/services/plan-limit.service.js";
 import type { StripePriceDao } from "../../../../src/app_platform/billing/daos/stripe-price.dao.js";
 import type { Subscription } from "../../../../src/app_platform/billing/entities/subscription.entity.js";
+import { BillingGatewayRegistry } from "../../../../src/app_platform/billing/services/gateways/billing-gateway.registry.js";
+import { StripeBillingGateway } from "../../../../src/app_platform/billing/services/gateways/stripe-billing.gateway.js";
+import { WompiBillingGateway } from "../../../../src/app_platform/billing/services/gateways/wompi-billing.gateway.js";
+import type { WompiPriceDao } from "../../../../src/app_platform/billing/daos/wompi-price.dao.js";
+import type { WompiPaymentSourceDao } from "../../../../src/app_platform/billing/daos/wompi-payment-source.dao.js";
+import type { WompiChargeService } from "../../../../src/app_platform/billing/services/wompi-charge.service.js";
 
 // Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
 // pool vmThreads el servicio queda ligado a la instancia del primer
@@ -20,6 +26,9 @@ import type { Subscription } from "../../../../src/app_platform/billing/entities
 vi.mock(
   "../../../../src/app_platform/billing/clients/stripe.client.js",
   async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
+);
+vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
+  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
 );
 vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
@@ -37,7 +46,10 @@ const makeSubscription = (overrides: Partial<Subscription> = {}): Subscription =
     id: "sub-1",
     stripeCustomerId: "cus_test",
     stripeSubscriptionId: null,
-    tenant: { publicId: "tenant-public-1" },
+    trialStartedAt: null,
+    extraUsers: 0,
+    extraBranches: 0,
+    tenant: { publicId: "tenant-public-1", billingProvider: "stripe", currency: "MXN" },
     ...overrides,
   }) as Subscription;
 
@@ -50,9 +62,17 @@ beforeEach(() => {
 function makeService(
   subscription: Subscription | null,
   stripePriceByKey: (key: string) => unknown = () => ({ stripePriceId: "price_test123" }),
+  wompiPriceByKey: (key: string) => unknown = () => null,
 ) {
+  const wompiPriceDao = {
+    findByKey: vi.fn().mockImplementation((key: string) => Promise.resolve(wompiPriceByKey(key))),
+  } as unknown as WompiPriceDao;
   const planDao = {
     findByKey: vi.fn().mockResolvedValue({ id: "plan-1", key: "basico" }),
+    findAll: vi.fn().mockResolvedValue([
+      { key: "basico", name: "Básico", maxUsers: 5, maxBranches: 1, whatsappMonthlyQuota: 300, isPublic: true },
+      { key: "platform", name: "Plataforma", maxUsers: null, maxBranches: null, whatsappMonthlyQuota: null, isPublic: false },
+    ]),
   } as unknown as PlanDao;
   const stripePriceDao = {
     findByKey: vi.fn().mockImplementation((key: string) => Promise.resolve(stripePriceByKey(key))),
@@ -63,12 +83,32 @@ function makeService(
   } as unknown as SubscriptionDao;
   const planLimitService = {} as unknown as PlanLimitService;
 
-  return new BillingService(planDao, subscriptionDao, planLimitService, stripePriceDao);
+  const registry = new BillingGatewayRegistry(
+    new StripeBillingGateway(stripePriceDao),
+    new WompiBillingGateway(
+      wompiPriceDao,
+      planDao,
+      subscriptionDao,
+      { findActive: vi.fn().mockResolvedValue(null) } as unknown as WompiPaymentSourceDao,
+      {} as WompiChargeService,
+    ),
+  );
+
+  return {
+    service: new BillingService(planDao, subscriptionDao, planLimitService, registry),
+    subscriptionDao,
+  };
 }
+
+const wompiSubscription = () =>
+  makeSubscription({
+    stripeCustomerId: null,
+    tenant: { publicId: "tenant-co", billingProvider: "wompi", currency: "COP" } as Subscription["tenant"],
+  });
 
 describe("BillingService.selectPlan: un trial por taller", () => {
   it("incluye trial_period_days la primera vez (nunca tuvo una Subscription de Stripe)", async () => {
-    const service = makeService(makeSubscription({ stripeSubscriptionId: null }));
+    const { service } = makeService(makeSubscription({ stripeSubscriptionId: null }));
 
     await service.selectPlan("basico", "month");
 
@@ -78,7 +118,7 @@ describe("BillingService.selectPlan: un trial por taller", () => {
   });
 
   it("no da un segundo trial si ya tuvo una Subscription antes, aunque hoy esté cancelada", async () => {
-    const service = makeService(makeSubscription({ stripeSubscriptionId: "sub_old_canceled" }));
+    const { service } = makeService(makeSubscription({ stripeSubscriptionId: "sub_old_canceled" }));
 
     await service.selectPlan("crecimiento", "year");
 
@@ -90,7 +130,7 @@ describe("BillingService.selectPlan: un trial por taller", () => {
 
 describe("BillingService.createCustomerPortalSession", () => {
   it("crea la sesión del portal con el customer del taller y vuelve al inicio", async () => {
-    const service = makeService(makeSubscription());
+    const { service } = makeService(makeSubscription());
 
     const url = await service.createCustomerPortalSession();
 
@@ -102,14 +142,14 @@ describe("BillingService.createCustomerPortalSession", () => {
   });
 
   it("falla si el taller no tiene suscripción", async () => {
-    const service = makeService(null);
+    const { service } = makeService(null);
 
     await expect(service.createCustomerPortalSession()).rejects.toThrow(MissingSubscriptionError);
     expect(createBillingPortalSession).not.toHaveBeenCalled();
   });
 
   it("falla con mensaje claro si el taller no tiene customer de Stripe", async () => {
-    const service = makeService(makeSubscription({ stripeCustomerId: null }));
+    const { service } = makeService(makeSubscription({ stripeCustomerId: null }));
 
     await expect(service.createCustomerPortalSession()).rejects.toThrow(
       "Este taller todavía no tiene una suscripción en Stripe",
@@ -125,25 +165,88 @@ describe("BillingService.listWhatsappPackages", () => {
       whatsapp_pack_1000: "404.84",
       whatsapp_pack_2500: "926.84",
     };
-    const service = makeService(makeSubscription(), (key) => ({
+    const { service } = makeService(makeSubscription(), (key) => ({
       stripePriceId: `price_${key}`,
       amount: prices[key],
     }));
 
     await expect(service.listWhatsappPackages()).resolves.toEqual([
-      { size: 500, price: "230.84" },
-      { size: 1000, price: "404.84" },
-      { size: 2500, price: "926.84" },
+      { size: 500, price: "230.84", currency: "MXN" },
+      { size: 1000, price: "404.84", currency: "MXN" },
+      { size: 2500, price: "926.84", currency: "MXN" },
     ]);
   });
 
   it("marca el precio como null cuando el price no está configurado", async () => {
-    const service = makeService(makeSubscription(), () => null);
+    const { service } = makeService(makeSubscription(), () => null);
 
     await expect(service.listWhatsappPackages()).resolves.toEqual([
-      { size: 500, price: null },
-      { size: 1000, price: null },
-      { size: 2500, price: null },
+      { size: 500, price: null, currency: "MXN" },
+      { size: 1000, price: null, currency: "MXN" },
+      { size: 2500, price: null, currency: "MXN" },
     ]);
+  });
+});
+
+describe("BillingService con tenant de Colombia (Wompi)", () => {
+  it("selectPlan la primera vez inicia el trial de 14 días sin tarjeta ni Stripe", async () => {
+    const { service, subscriptionDao } = makeService(wompiSubscription());
+
+    const url = await service.selectPlan("basico", "month");
+
+    expect(url).toMatch(/\/home\?trial=started$/);
+    expect(createSubscriptionCheckoutSession).not.toHaveBeenCalled();
+    expect(subscriptionDao.update).toHaveBeenCalledWith(
+      "sub-1",
+      expect.objectContaining({ status: "trialing", trialStartedAt: expect.any(Date) }),
+    );
+    expect(subscriptionDao.update).toHaveBeenCalledWith("sub-1", {
+      planId: "plan-1",
+      billingInterval: "month",
+    });
+  });
+
+  it("las cards de planes muestran precios COP de Wompi, nunca los MXN de Stripe", async () => {
+    const cop: Record<string, string> = {
+      plan_basico_monthly: "53431.00",
+      plan_basico_yearly: "534310.00",
+    };
+    const { service } = makeService(
+      wompiSubscription(),
+      (key) => ({ stripePriceId: `price_${key}`, amount: "288.84" }),
+      (key) => (cop[key] ? { amount: cop[key] } : null),
+    );
+
+    await expect(service.listPublicPlans()).resolves.toEqual([
+      expect.objectContaining({
+        key: "basico",
+        monthlyPrice: "53431.00",
+        yearlyPrice: "534310.00",
+        currency: "COP",
+      }),
+    ]);
+  });
+
+  it("los paquetes de WhatsApp muestran precios COP de Wompi", async () => {
+    const { service } = makeService(
+      wompiSubscription(),
+      () => ({ stripePriceId: "price_x", amount: "230.84" }),
+      (key) => (key === "whatsapp_pack_500" ? { amount: "41531.00" } : null),
+    );
+
+    await expect(service.listWhatsappPackages()).resolves.toEqual([
+      { size: 500, price: "41531.00", currency: "COP" },
+      { size: 1000, price: null, currency: "COP" },
+      { size: 2500, price: null, currency: "COP" },
+    ]);
+  });
+
+  it("el portal rechaza con 503 sin tocar Stripe", async () => {
+    const { service } = makeService(wompiSubscription());
+
+    await expect(service.createCustomerPortalSession()).rejects.toThrow(
+      "El portal de pagos en Colombia todavía no está disponible",
+    );
+    expect(createBillingPortalSession).not.toHaveBeenCalled();
   });
 });

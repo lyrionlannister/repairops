@@ -44,7 +44,7 @@ export const PlanCard: FC<PlanCardProps> = ({ plan, interval, highlighted, loadi
         <span
           className={`text-3xl font-bold ${highlighted ? "text-white" : "text-gray-800 dark:text-white/90"}`}
         >
-          {price ? formatCurrency(price) : "—"}
+          {price ? formatCurrency(price, plan.currency) : "—"}
         </span>
         <span
           className={`text-sm ${highlighted ? "text-gray-300" : "text-gray-500 dark:text-gray-400"}`}
@@ -55,7 +55,7 @@ export const PlanCard: FC<PlanCardProps> = ({ plan, interval, highlighted, loadi
           <span
             className={`text-sm line-through ${highlighted ? "text-gray-400" : "text-gray-400 dark:text-gray-500"}`}
           >
-            {formatCurrency(yearlyListPrice)}
+            {formatCurrency(yearlyListPrice, plan.currency)}
           </span>
         )}
       </div>

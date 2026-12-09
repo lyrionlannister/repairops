@@ -20,7 +20,7 @@ export async function setupStaff(
   userPublicIds: Record<string, string>;
 }> {
   await ds.query(
-    `INSERT INTO tenants (id, nombre) VALUES ($1, 'test-fixture') ON CONFLICT (id) DO NOTHING`,
+    `INSERT INTO tenants (id, nombre, country, billing_provider, currency) VALUES ($1, 'test-fixture', 'MX', 'stripe', 'MXN') ON CONFLICT (id) DO NOTHING`,
     [tenantId],
   );
   const [{ publicId: tenantPublicId }] = await ds.query(

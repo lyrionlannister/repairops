@@ -17,6 +17,7 @@ import {
 import { BillingService } from "../../../../src/app_platform/billing/services/billing.service.js";
 import { PlanLimitReachedError } from "../../../../src/app_platform/billing/errors/plan-limit-reached.error.js";
 import { setupStaff } from "../../../support/staff.js";
+import { billingGatewayRegistry } from "../../../support/billing-gateways.js";
 
 // Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
 // pool vmThreads el servicio queda ligado a la instancia del primer
@@ -26,6 +27,9 @@ import { setupStaff } from "../../../support/staff.js";
 vi.mock(
   "../../../../src/app_platform/billing/clients/stripe.client.js",
   async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
+);
+vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
+  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
 );
 vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
@@ -77,6 +81,7 @@ describe("PlanLimitService", () => {
       new PlanDao(AppDataSource.getRepository(Plan)),
       subscriptionDao,
       limits,
+      billingGatewayRegistry(AppDataSource),
     );
   });
 
@@ -84,22 +89,21 @@ describe("PlanLimitService", () => {
     await AppDataSource.destroy();
   });
 
-  it("basico admite 3 usuarios activos y rechaza el cuarto con limit y used", async () => {
+  it("basico admite 5 usuarios activos y rechaza el sexto con limit y used", async () => {
     const tenantId = await tenantWithPlan("91", "basico");
     await runWithTenant(tenantId, async () => {
-      await limits.withCapacity("users", addUser);
-      await limits.withCapacity("users", addUser);
+      for (let i = 0; i < 4; i++) await limits.withCapacity("users", addUser);
       const error = await limits.withCapacity("users", addUser).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(PlanLimitReachedError);
-      expect(error).toMatchObject({ resource: "users", limit: 3, used: 3 });
-      expect(await userDao.countActive()).toBe(3);
+      expect(error).toMatchObject({ resource: "users", limit: 5, used: 5 });
+      expect(await userDao.countActive()).toBe(5);
     });
   });
 
   it("dos altas simultáneas por el último lugar: solo una entra", async () => {
     const tenantId = await tenantWithPlan("92", "basico");
     await runWithTenant(tenantId, async () => {
-      await limits.withCapacity("users", addUser);
+      for (let i = 0; i < 3; i++) await limits.withCapacity("users", addUser);
       const slowAdd = async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
         return addUser();
@@ -111,7 +115,7 @@ describe("PlanLimitService", () => {
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
       expect(rejected.reason).toBeInstanceOf(PlanLimitReachedError);
-      expect(await userDao.countActive()).toBe(3);
+      expect(await userDao.countActive()).toBe(5);
     });
   });
 
@@ -184,7 +188,7 @@ describe("PlanLimitService", () => {
     it("rechaza bajar a un plan donde el uso no cabe y acepta subir", async () => {
       const tenantId = await tenantWithPlan("90", "crecimiento");
       await runWithTenant(tenantId, async () => {
-        for (let i = 0; i < 3; i++) await limits.withCapacity("users", addUser);
+        for (let i = 0; i < 5; i++) await limits.withCapacity("users", addUser);
       });
       const [{ publicId }] = await AppDataSource.query(
         `SELECT public_id AS "publicId" FROM tenants WHERE id = $1`,
@@ -192,21 +196,21 @@ describe("PlanLimitService", () => {
       );
 
       await expect(billing.assign(publicId, { planKey: "basico" })).rejects.toThrow(
-        "4 usuarios activos",
+        "6 usuarios activos",
       );
       await expect(
         billing.assign(publicId, { planKey: "basico", extraUsers: 1 }),
       ).resolves.toMatchObject({
         plan: { key: "basico" },
-        limits: { users: 4, branches: 1 },
-        usage: { users: 4, branches: 1 },
+        limits: { users: 6, branches: 1 },
+        usage: { users: 6, branches: 1 },
       });
       await expect(
         billing.assign(publicId, { planKey: "cadena", status: "active" }),
       ).resolves.toMatchObject({
         plan: { key: "cadena" },
         status: "active",
-        limits: { users: 16, branches: 5 },
+        limits: { users: 21, branches: 5 },
       });
     });
 

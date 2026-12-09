@@ -21,6 +21,11 @@ import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { repositoryToken } from "../../../core/di/repository-token.js";
 import { requireJwtSecret } from "../jwt-secret.js";
 import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
+import {
+  regionForCountry,
+  resolveRegistrationRegion,
+  type TenantRegion,
+} from "../../../core/tenancy/tenant-region.js";
 import { runInTransaction } from "../../../core/database/transaction-context.js";
 import { ServiceTypeService } from "../../../commerce/service-types/services/service-type.service.js";
 import { BranchService } from "../../branches/services/branch.service.js";
@@ -93,7 +98,11 @@ export class AuthService {
   //   platform-admin (createTenantByAdmin) o una invitación (invite).
   // - `invite`: exige un token de invitación de un solo uso en el body.
   // - `open`: registro público como antes (solo para desarrollo).
-  async register(data: RegisterUserDto & { invitationToken?: string }): Promise<{
+  // requestHost decide el país del taller (ver resolveRegistrationRegion).
+  async register(
+    data: RegisterUserDto & { invitationToken?: string },
+    requestHost: string | undefined,
+  ): Promise<{
     owner: SessionUser;
     token: string;
     refreshToken: string;
@@ -119,7 +128,12 @@ export class AuthService {
         throw new BusinessError("Invitación inválida o expirada.", 403);
       }
     }
-    const { owner, tenant } = await this.createTenantWithOwner(data, false, false);
+    const { owner, tenant } = await this.createTenantWithOwner(
+      data,
+      false,
+      false,
+      resolveRegistrationRegion(requestHost),
+    );
     if (mode === "invite") {
       // Consumo atómico: si otro registro usó el mismo token a la vez, el
       // tenant ya se creó pero la invitación no se puede reutilizar -- el
@@ -152,8 +166,16 @@ export class AuthService {
   // que el registro público pero sin auto-login -- el owner entra con sus
   // credenciales y sigue el onboarding de planes normal. Correo verificado
   // de entrada: un admin de la plataforma ya vouches por este alta.
-  async createTenantByAdmin(data: RegisterUserDto): Promise<{ owner: PublicUser; tenant: Tenant }> {
-    const { owner, tenant } = await this.createTenantWithOwner(data, false, true);
+  async createTenantByAdmin(
+    data: RegisterUserDto,
+    requestHost: string | undefined,
+  ): Promise<{ owner: PublicUser; tenant: Tenant }> {
+    const { owner, tenant } = await this.createTenantWithOwner(
+      data,
+      false,
+      true,
+      resolveRegistrationRegion(requestHost),
+    );
     const publicOwner = await runWithTenant(tenant.id, async () => ({
       ...withoutPassword(owner),
       roles: await this.userRoleDao.findRolesOf(owner.id),
@@ -193,7 +215,8 @@ export class AuthService {
   }
 
   async registerPlatformAdmin(data: RegisterUserDto): Promise<User> {
-    const { owner } = await this.createTenantWithOwner(data, true, true);
+    // Plan platform, sin pasarela que cobre: la región no se usa para cobrar.
+    const { owner } = await this.createTenantWithOwner(data, true, true, regionForCountry("MX"));
     return owner;
   }
 
@@ -201,6 +224,7 @@ export class AuthService {
     data: RegisterUserDto,
     isPlatformAdmin: boolean,
     autoVerifyEmail: boolean,
+    region: TenantRegion,
   ): Promise<{ owner: User; tenant: Tenant }> {
     // "Foo@x.com" y "foo@x.com" son el mismo login: se normaliza una sola vez
     // acá y toda la función de acá en adelante usa data.email ya normalizado.
@@ -221,6 +245,9 @@ export class AuthService {
       this.tenantRepository.save(
         this.tenantRepository.create({
           name: `${data.firstName} ${data.lastName}`.trim() || data.email,
+          country: region.country,
+          billingProvider: region.billingProvider,
+          currency: region.currency,
         }),
       ),
     );
@@ -233,11 +260,14 @@ export class AuthService {
       if (isPlatformAdmin) {
         await this.billingService.startSubscription("platform", "active");
       } else {
-        const stripeCustomerId = await this.billingService.createCustomerForTenant({
-          email: data.email,
-          name: `${data.firstName} ${data.lastName}`,
-          tenantPublicId: tenant.publicId,
-        });
+        const stripeCustomerId = await this.billingService.createCustomerForTenant(
+          region.billingProvider,
+          {
+            email: data.email,
+            name: `${data.firstName} ${data.lastName}`,
+            tenantPublicId: tenant.publicId,
+          },
+        );
         await this.billingService.startSubscriptionWithoutPlan(stripeCustomerId);
       }
 

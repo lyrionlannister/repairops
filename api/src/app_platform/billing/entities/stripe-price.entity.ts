@@ -1,20 +1,10 @@
 import { Check, Column, CreateDateColumn, Entity } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
+import type { BillingPriceInterval, BillingPriceKey } from "./billing-price-key.js";
 
-export type StripePriceKey =
-  | "plan_basico_monthly"
-  | "plan_basico_yearly"
-  | "plan_crecimiento_monthly"
-  | "plan_crecimiento_yearly"
-  | "plan_cadena_monthly"
-  | "plan_cadena_yearly"
-  | "extra_user_monthly"
-  | "extra_branch_monthly"
-  | "whatsapp_pack_500"
-  | "whatsapp_pack_1000"
-  | "whatsapp_pack_2500";
+export type StripePriceKey = BillingPriceKey;
 
-export type StripePriceBillingInterval = "month" | "year" | "one_time";
+export type StripePriceBillingInterval = BillingPriceInterval;
 
 // Catálogo de Price de Stripe, sin tenant_id -- igual patrón que `plans`. El
 // código nunca hardcodea un `price_...`, siempre resuelve por `key` contra

@@ -22,6 +22,7 @@ import { UpdateEmployeeDto } from "../dtos/update-employee.dto.js";
 import type { AuthenticatedRequest } from "../middlewares/auth.middleware.js";
 import { readCookie } from "../middlewares/auth.middleware.js";
 import { sendError } from "../../../core/http/error-response.js";
+import { requestHost } from "../../../core/http/request-host.js";
 
 // Escribe el par de sesión: access de 15 min + refresh de 7 días (ambos
 // httpOnly). El cliente renueva solo con POST /auth/refresh.
@@ -59,7 +60,7 @@ export class AuthController {
         return;
       }
 
-      const { owner, token, refreshToken } = await this.authService.register(dto);
+      const { owner, token, refreshToken } = await this.authService.register(dto, requestHost(req));
 
       // Auto-login: el owner entra directo al onboarding de planes sin
       // pasar otra vez por /login (mismo mecanismo de cookie que login).

@@ -5,6 +5,7 @@ import { Customer } from "../../../../src/commerce/customers/entities/customer.e
 import { CustomerCreditDao } from "../../../../src/commerce/customers/daos/customer-credit.dao.js";
 import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
+import { regionForCountry } from "../../../../src/core/tenancy/tenant-region.js";
 
 const TODAY = "2026-06-15";
 
@@ -67,8 +68,8 @@ describe("CustomerCreditDao", () => {
     await AppDataSource.initialize();
     dao = new CustomerCreditDao(AppDataSource.getRepository(Customer));
     const tenants = AppDataSource.getRepository(Tenant);
-    tenantA = (await tenants.save(tenants.create({ name: "credit-aging-a" }))).id;
-    tenantB = (await tenants.save(tenants.create({ name: "credit-aging-b" }))).id;
+    tenantA = (await tenants.save(tenants.create({ name: "credit-aging-a", ...regionForCountry("MX") }))).id;
+    tenantB = (await tenants.save(tenants.create({ name: "credit-aging-b", ...regionForCountry("MX") }))).id;
     branchA = await addBranch(tenantA);
     branchB = await addBranch(tenantB);
 

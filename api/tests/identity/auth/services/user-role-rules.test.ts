@@ -39,6 +39,9 @@ vi.mock(
   "../../../../src/app_platform/billing/clients/stripe.client.js",
   async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
 );
+vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
+  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
+);
 vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
   async () => (await import("../../../support/resend-client.mock.js")).resendClientMock,

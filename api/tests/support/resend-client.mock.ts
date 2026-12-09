@@ -12,4 +12,5 @@ import { vi } from "vitest";
 //     async () => (await import(".../support/resend-client.mock.js")).resendClientMock);
 export const resendClientMock = {
   sendVerificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendBillingNoticeEmail: vi.fn().mockResolvedValue(undefined),
 };

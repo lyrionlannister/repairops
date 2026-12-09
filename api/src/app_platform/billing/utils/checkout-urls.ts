@@ -30,3 +30,17 @@ export function whatsappPackageCheckoutUrls(): { successUrl: string; cancelUrl: 
 export function portalReturnUrl(): string {
   return `${clientUrl()}/home`;
 }
+
+// Colombia se sirve en otro dominio (regla por host del registro): sin una
+// URL propia, el regreso de Wompi caería en el dominio de México.
+function colombiaClientUrl(): string {
+  return optionalEnv("CLIENT_URL_CO", clientUrl());
+}
+
+export function wompiTrialStartedUrl(): string {
+  return `${colombiaClientUrl()}/home?trial=started`;
+}
+
+export function wompiPaymentReturnUrl(): string {
+  return `${colombiaClientUrl()}/home?payment=processing`;
+}

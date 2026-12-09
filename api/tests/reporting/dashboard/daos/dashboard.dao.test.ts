@@ -5,6 +5,7 @@ import { CashMovement } from "../../../../src/commerce/cash/entities/cash-moveme
 import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
 import { DashboardDao } from "../../../../src/reporting/dashboard/daos/dashboard.dao.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
+import { regionForCountry } from "../../../../src/core/tenancy/tenant-region.js";
 
 const TZ = "America/Mexico_City";
 
@@ -49,8 +50,8 @@ describe("DashboardDao", () => {
     await AppDataSource.initialize();
     dao = new DashboardDao(AppDataSource.getRepository(CashMovement));
     const tenants = AppDataSource.getRepository(Tenant);
-    tenantA = (await tenants.save(tenants.create({ name: "dashboard-test-a" }))).id;
-    tenantB = (await tenants.save(tenants.create({ name: "dashboard-test-b" }))).id;
+    tenantA = (await tenants.save(tenants.create({ name: "dashboard-test-a", ...regionForCountry("MX") }))).id;
+    tenantB = (await tenants.save(tenants.create({ name: "dashboard-test-b", ...regionForCountry("MX") }))).id;
     sessionA1 = await addSession(tenantA, "9001");
     sessionA2 = await addSession(tenantA, "9002");
     sessionB = await addSession(tenantB, "9001");

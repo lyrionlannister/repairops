@@ -91,6 +91,11 @@ export class Subscription extends BaseEntity {
   @Column({ type: "timestamp", nullable: true, name: "current_period_end" })
   currentPeriodEnd!: Date | null;
 
+  // Evidencia permanente de que el taller ya usó su trial con una pasarela
+  // que no lleva la cuenta por su lado (Wompi): nunca se limpia.
+  @Column({ type: "timestamp", nullable: true, name: "trial_started_at" })
+  trialStartedAt!: Date | null;
+
   @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;
 

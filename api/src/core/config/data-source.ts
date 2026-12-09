@@ -52,6 +52,9 @@ import { Subscription } from "../../app_platform/billing/entities/subscription.e
 import { UserRoleAssignment } from "../../identity/auth/entities/user-role.entity.js";
 import { BranchDiscountCap } from "../../identity/branches/entities/branch-discount-cap.entity.js";
 import { StripePrice } from "../../app_platform/billing/entities/stripe-price.entity.js";
+import { WompiPrice } from "../../app_platform/billing/entities/wompi-price.entity.js";
+import { WompiPaymentSource } from "../../app_platform/billing/entities/wompi-payment-source.entity.js";
+import { WompiCharge } from "../../app_platform/billing/entities/wompi-charge.entity.js";
 import { StripeInvoicePayment } from "../../app_platform/billing/entities/stripe-invoice-payment.entity.js";
 import { StripeWebhookEvent } from "../../app_platform/billing/entities/stripe-webhook-event.entity.js";
 import { WhatsappMessagePackage } from "../../messaging/whatsapp-official/entities/whatsapp-message-package.entity.js";
@@ -129,6 +132,9 @@ export const appDataSourceOptions: DataSourceOptions = {
     UserRoleAssignment,
     BranchDiscountCap,
     StripePrice,
+    WompiPrice,
+    WompiPaymentSource,
+    WompiCharge,
     StripeInvoicePayment,
     StripeWebhookEvent,
     WhatsappMessagePackage,

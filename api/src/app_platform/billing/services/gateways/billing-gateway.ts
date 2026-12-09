@@ -1,0 +1,37 @@
+import type { PlanKey } from "../../entities/plan.entity.js";
+import type { Subscription } from "../../entities/subscription.entity.js";
+import type { WhatsappPackageSize } from "../../constants.js";
+
+export type PublicPlanKey = Exclude<PlanKey, "platform">;
+export type BillingInterval = "month" | "year";
+
+export interface CreateBillingCustomerInput {
+  email: string;
+  name: string;
+  tenantPublicId: string;
+}
+
+// Lo que BillingService necesita de una pasarela, sin saber cuál es. Cada
+// tenant usa la de su país (Tenant.billingProvider) y nunca se mezclan.
+export interface BillingGateway {
+  // null = la pasarela no maneja un cliente propio antes del primer pago.
+  createCustomer(input: CreateBillingCustomerInput): Promise<string | null>;
+  planPrice(planKey: PublicPlanKey, billingInterval: BillingInterval): Promise<string | null>;
+  whatsappPackagePrice(size: WhatsappPackageSize): Promise<string | null>;
+  // Devuelve la URL a la que se manda al owner para pagar.
+  createPlanCheckout(
+    subscription: Subscription,
+    planKey: PublicPlanKey,
+    billingInterval: BillingInterval,
+  ): Promise<string>;
+  createCustomerPortalSession(subscription: Subscription): Promise<string>;
+  createWhatsappPackageCheckout(
+    subscription: Subscription,
+    size: WhatsappPackageSize,
+  ): Promise<string>;
+  // Recibe la suscripción con las cantidades nuevas de extras; devuelve los
+  // campos de la suscripción que la pasarela haya cambiado.
+  syncExtras(
+    subscription: Subscription,
+  ): Promise<Partial<Pick<Subscription, "stripeExtrasSubscriptionId">>>;
+}

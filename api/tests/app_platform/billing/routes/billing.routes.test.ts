@@ -22,6 +22,7 @@ import {
   createPlatformBillingRouter,
 } from "../../../../src/app_platform/billing/routes/billing.routes.js";
 import { setupStaff } from "../../../support/staff.js";
+import { billingGatewayRegistry } from "../../../support/billing-gateways.js";
 
 // Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
 // pool vmThreads el servicio queda ligado a la instancia del primer
@@ -31,6 +32,9 @@ import { setupStaff } from "../../../support/staff.js";
 vi.mock(
   "../../../../src/app_platform/billing/clients/stripe.client.js",
   async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
+);
+vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
+  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
 );
 vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
@@ -71,7 +75,12 @@ describe("billing routes", () => {
     const subscriptionDao = new SubscriptionDao(AppDataSource.getRepository(Subscription));
     const limits = new PlanLimitService(subscriptionDao, userDao, branchDao);
     const billingController = new BillingController(
-      new BillingService(new PlanDao(AppDataSource.getRepository(Plan)), subscriptionDao, limits),
+      new BillingService(
+        new PlanDao(AppDataSource.getRepository(Plan)),
+        subscriptionDao,
+        limits,
+        billingGatewayRegistry(AppDataSource),
+      ),
     );
 
     app = express();
@@ -94,9 +103,9 @@ describe("billing routes", () => {
       .set("Authorization", `Bearer ${tokens["owner"]}`);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
-      plan: { key: "basico", maxUsers: 3, maxBranches: 1 },
+      plan: { key: "basico", maxUsers: 5, maxBranches: 1 },
       status: "trialing",
-      limits: { users: 3, branches: 1 },
+      limits: { users: 5, branches: 1 },
       usage: { users: 2, branches: 1 },
     });
   });
@@ -140,9 +149,9 @@ describe("billing routes", () => {
       .set("Authorization", `Bearer ${adminToken}`);
     expect(plans.status).toBe(200);
     expect(plans.body.map((plan: Plan) => [plan.key, plan.maxUsers, plan.maxBranches])).toEqual([
-      ["basico", 3, 1],
-      ["crecimiento", 8, 3],
-      ["cadena", 15, 5],
+      ["basico", 5, 1],
+      ["crecimiento", 10, 3],
+      ["cadena", 20, 5],
       ["platform", null, null],
     ]);
 
@@ -163,7 +172,7 @@ describe("billing routes", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ planKey: "basico", extraBranches: 1 });
     expect(assign.status).toBe(200);
-    expect(assign.body.limits).toEqual({ users: 3, branches: 2 });
+    expect(assign.body.limits).toEqual({ users: 5, branches: 2 });
 
     const created = await request(app)
       .post("/branches")

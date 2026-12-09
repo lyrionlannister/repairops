@@ -8,6 +8,7 @@ import { getValidationMessages } from "../../../identity/auth/helpers/auth.helpe
 import type { AuthenticatedRequest } from "../../../identity/auth/middlewares/auth.middleware.js";
 import { sendError } from "../../../core/http/error-response.js";
 import { CreateInvitationDto } from "../dtos/create-invitation.dto.js";
+import { requestHost } from "../../../core/http/request-host.js";
 
 // Solo platform-admin (ver platform.routes.ts): crea talleres cuando el
 // registro público está cerrado e invitaciones de un solo uso en modo invite.
@@ -23,7 +24,7 @@ export class PlatformController {
         res.status(400).json({ error: getValidationMessages(errors) });
         return;
       }
-      const { owner, tenant } = await this.authService.createTenantByAdmin(dto);
+      const { owner, tenant } = await this.authService.createTenantByAdmin(dto, requestHost(req));
       res.status(201).json({
         message: "Taller creado",
         tenant: { publicId: tenant.publicId, name: tenant.name },

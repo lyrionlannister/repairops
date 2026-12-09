@@ -15,6 +15,12 @@ import {
 } from "../../app_platform/billing/routes/billing.routes.js";
 import { BillingWebhookController } from "../../app_platform/billing/controllers/billing-webhook.controller.js";
 import { createBillingWebhookRouter } from "../../app_platform/billing/routes/billing-webhook.routes.js";
+import { WompiBillingController } from "../../app_platform/billing/controllers/wompi-billing.controller.js";
+import { WompiWebhookController } from "../../app_platform/billing/controllers/wompi-webhook.controller.js";
+import {
+  createWompiBillingRouter,
+  createWompiWebhookRouter,
+} from "../../app_platform/billing/routes/wompi-billing.routes.js";
 import { ChatsController } from "../../messaging/chats/controllers/chats.controller.js";
 import { createChatsRouter } from "../../messaging/chats/routes/chats.routes.js";
 import { LocalController } from "../../app_platform/local/controllers/local.controller.js";
@@ -93,6 +99,14 @@ export function registerRoutes(app: Express): void {
   app.use(
     "/api/v1/billing",
     createBillingWebhookRouter(container.resolve(BillingWebhookController)),
+  );
+  app.use(
+    "/api/v1/billing",
+    createWompiWebhookRouter(container.resolve(WompiWebhookController)),
+  );
+  app.use(
+    "/api/v1/billing/wompi",
+    createWompiBillingRouter(container.resolve(WompiBillingController)),
   );
   app.use("/api/v1/billing", createBillingRouter(container.resolve(BillingController)));
   app.use("/api/v1/platform", createPlatformBillingRouter(container.resolve(BillingController)));

@@ -9,6 +9,7 @@ import { registerRoutes } from "./core/http/register-routes.js";
 import { globalRateLimit } from "./core/http/rate-limit.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
+import { WompiRenewalService } from "./app_platform/billing/services/wompi-renewal.service.js";
 import { WhatsappInboundQueueService } from "./messaging/whatsapp-official/services/whatsapp-inbound-queue.service.js";
 import { WhatsappAutomationQueueService } from "./messaging/whatsapp-official/services/whatsapp-automation-queue.service.js";
 import { PlatformAdminBootstrapService } from "./identity/auth/services/platform-admin-bootstrap.service.js";
@@ -16,7 +17,11 @@ import { ChatRealtimeService } from "./messaging/chats/services/chat-realtime.se
 
 const app = express();
 const port = optionalEnvNumber("PORT", 3000);
-const allowedOrigins = ["http://localhost:4300", "https://app.kaltra.local"];
+const allowedOrigins = [
+  "http://localhost:4300",
+  "https://app.local.kaltrafix.mx",
+  "https://app.local.kaltrafix.co",
+];
 
 // Un solo nginx delante de la API en despliegue (ver docker-compose.yaml):
 // req.ip es la IP real del cliente y el rate limiting la usa como clave.
@@ -64,6 +69,7 @@ AppDataSource.initialize()
     }
     registerRoutes(app);
     container.resolve(ChatRetentionService).start();
+    container.resolve(WompiRenewalService).start();
 
     const queues = [
       container.resolve(WhatsappInboundQueueService),

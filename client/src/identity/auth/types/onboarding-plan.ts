@@ -1,3 +1,5 @@
+import type { BillingCurrency } from "@/core/common/types/billing-currency";
+
 export type BillingInterval = "month" | "year";
 
 export interface PlanOption {
@@ -8,6 +10,7 @@ export interface PlanOption {
   whatsappMonthlyQuota: number | null;
   monthlyPrice: string | null;
   yearlyPrice: string | null;
+  currency: BillingCurrency;
 }
 
 export interface SelectPlanResponse {

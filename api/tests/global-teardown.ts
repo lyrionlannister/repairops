@@ -23,7 +23,7 @@ export default async function setup() {
   if (client) {
     try {
       await client.connect();
-      const { rows } = await client.query(`INSERT INTO tenants (nombre) VALUES ($1) RETURNING id`, [FIXTURE_TENANT_NAME]);
+      const { rows } = await client.query(`INSERT INTO tenants (nombre, country, billing_provider, currency) VALUES ($1, 'MX', 'stripe', 'MXN') RETURNING id`, [FIXTURE_TENANT_NAME]);
       for (const id of FIXTURE_BRANCH_IDS) {
         await client.query(`INSERT INTO branches (id, tenant_id, nombre) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`, [
           id,

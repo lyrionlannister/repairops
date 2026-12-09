@@ -8,6 +8,7 @@ import { Customer } from "../../../src/commerce/customers/entities/customer.enti
 import { Branch } from "../../../src/identity/branches/entities/branch.entity.js";
 import { ChatMessage } from "../../../src/messaging/chats/entities/chat-message.entity.js";
 import { WhatsappSettings } from "../../../src/messaging/whatsapp-admin/entities/whatsapp-settings.entity.js";
+import { regionForCountry } from "../../../src/core/tenancy/tenant-region.js";
 
 // Integridad del esquema (modulo cleanup): toda tabla con tenant_id tiene FK real a
 // tenants con ON DELETE CASCADE y un indice que empieza por tenant_id.
@@ -56,7 +57,7 @@ describe("integridad por tenant", () => {
 
   it("borrar un tenant no deja ninguna fila suya en ninguna tabla", async () => {
     const tenants = AppDataSource.getRepository(Tenant);
-    const tenant = await tenants.save(tenants.create({ name: "integridad-test" }));
+    const tenant = await tenants.save(tenants.create({ name: "integridad-test", ...regionForCountry("MX") }));
     const tenantId = tenant.id;
 
     await AppDataSource.getRepository(Customer).save({ tenantId, name: "Cliente", phone: "555" } as Partial<Customer>);

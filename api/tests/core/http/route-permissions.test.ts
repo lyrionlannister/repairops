@@ -10,12 +10,15 @@ import { authMiddleware } from "../../../src/identity/auth/middlewares/auth.midd
 // demás afirman sobre otra instancia (0 llamadas) o sobre el cliente
 // real ("Falta STRIPE_PRIVATE_KEY") solo en la suite completa.
 vi.mock(
-  "../../../../src/app_platform/billing/clients/stripe.client.js",
-  async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
+  "../../../src/app_platform/billing/clients/stripe.client.js",
+  async () => (await import("../../support/stripe-client.mock.js")).stripeClientMock,
+);
+vi.mock("../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
+  (await import("../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
 );
 vi.mock(
-  "../../../../src/identity/auth/clients/resend.client.js",
-  async () => (await import("../../../support/resend-client.mock.js")).resendClientMock,
+  "../../../src/identity/auth/clients/resend.client.js",
+  async () => (await import("../../support/resend-client.mock.js")).resendClientMock,
 );
 
 type Handler = ((...args: unknown[]) => unknown) & { permissions?: readonly string[] };
