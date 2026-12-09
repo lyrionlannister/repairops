@@ -1,5 +1,6 @@
 import type { FC } from "react";
 import { TICKET_BLACK, TICKET_SIZES, TICKET_WHITE, initialsOf } from "../../utils/ticket-format";
+import { useThermalLogo } from "../../hooks/use-thermal-logo";
 import type {
   TicketBandProps,
   TicketDashedProps,
@@ -53,6 +54,7 @@ export const ThermalTicket: FC<ThermalTicketProps> = ({
   const s = TICKET_SIZES[widthMm];
   const wide = widthMm === 80;
   const name = local?.name ?? "Taller de reparación";
+  const logo = useThermalLogo(local?.logo);
 
   return (
     <div
@@ -77,16 +79,13 @@ export const ThermalTicket: FC<ThermalTicketProps> = ({
         }}
       >
         {local?.logo ? (
-          <img
-            src={local.logo}
-            alt=""
-            style={{
-              width: s.logo,
-              height: s.logo,
-              objectFit: "contain",
-              filter: "grayscale(1) contrast(200%)",
-            }}
-          />
+          logo && (
+            <img
+              src={logo}
+              alt=""
+              style={{ maxWidth: s.logo, maxHeight: s.logo, objectFit: "contain" }}
+            />
+          )
         ) : (
           <div
             style={{
