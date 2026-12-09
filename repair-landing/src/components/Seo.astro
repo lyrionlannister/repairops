@@ -10,7 +10,7 @@ interface Props {
 
 const { title, description, structuredData = [], noindex = false } = Astro.props;
 const canonicalUrl = new URL(Astro.url.pathname, SITE_URL).href;
-const ogImage = `${SITE_URL}/images/logo-kaltrafix.jpg`;
+const ogImage = `${SITE_URL}/images/og-image.png`;
 ---
 
 <title>{title}</title>

@@ -1,5 +1,5 @@
-import { Smartphone } from "lucide-react";
 import { ThemeToggler } from "../../../core/common/components/menu/theme-toggler";
+import { BrandMark } from "../../../core/common/components/brand-mark";
 import type { AuthLayoutProps } from "../props/auth-layout-props";
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => {
@@ -8,11 +8,11 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => {
       {children}
       <div className="items-center hidden w-full h-full lg:w-1/2 bg-brand-950 dark:bg-white/5 lg:grid">
         <div className="relative flex items-center justify-center z-1">
-          <div className="flex flex-col items-center max-w-xs gap-3">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-600 text-white">
-              <Smartphone className="size-7" />
-            </span>
-            <p className="text-center text-xl font-bold text-white">RepairOps</p>
+          <div className="flex flex-col items-center max-w-xs gap-4">
+            <BrandMark className="size-14 rounded-2xl" />
+            <p className="whitespace-nowrap text-3xl font-bold text-white">
+              Repair<span className="text-brand-300">Ops</span>
+            </p>
           </div>
         </div>
       </div>

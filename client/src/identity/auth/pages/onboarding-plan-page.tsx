@@ -1,6 +1,6 @@
-import { Smartphone } from "lucide-react";
 import { Loader } from "@ui/loader/loader";
 import { PageMeta } from "../../../core/common/pages/page-meta";
+import { BrandMark } from "../../../core/common/components/brand-mark";
 import { useOnboardingPlans } from "../hooks/use-onboarding-plans";
 import { PlanCard } from "../components/plan-card";
 
@@ -14,9 +14,7 @@ export const OnboardingPlanPage: React.FC = () => {
       <div className="min-h-screen bg-gray-50 px-4 py-10 dark:bg-gray-950 sm:px-6">
         <div className="mx-auto max-w-5xl">
           <div className="mb-8 flex flex-col items-center gap-2 text-center">
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-600 text-white">
-              <Smartphone className="size-6" />
-            </span>
+            <BrandMark className="size-12 rounded-2xl" />
             <h1 className="text-title-sm font-semibold text-gray-800 dark:text-white/90">
               Elige el plan de tu taller
             </h1>
