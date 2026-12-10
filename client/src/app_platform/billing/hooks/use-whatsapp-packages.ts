@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { useApiClient } from "@common/hooks/use-api-client";
 import { usePermissions } from "@common/hooks/use-permissions";
 import type {
-  BillingPortalResponse,
   WhatsappPackageCheckoutResponse,
   WhatsappPackageOption,
   WhatsappPackageSize,
@@ -10,13 +10,13 @@ import type {
 
 export const useWhatsappPackages = () => {
   const { apiClient } = useApiClient();
+  const navigate = useNavigate();
   const { can } = usePermissions();
   const canRead = can("billing.read");
   const canManage = can("billing.manage");
   const [packages, setPackages] = useState<WhatsappPackageOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [buyingSize, setBuyingSize] = useState<WhatsappPackageSize | null>(null);
-  const [portalLoading, setPortalLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,19 +57,9 @@ export const useWhatsappPackages = () => {
     [apiClient],
   );
 
-  const openPortal = useCallback(async () => {
-    setPortalLoading(true);
-    setError(null);
-    const response = await apiClient("/billing/portal", { method: "POST" });
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      setError(body.error ?? "No se pudo abrir el portal de suscripción");
-      setPortalLoading(false);
-      return;
-    }
-    const { url }: BillingPortalResponse = await response.json();
-    window.location.href = url;
-  }, [apiClient]);
+  const openPortal = useCallback(() => {
+    navigate("/platform/subscription");
+  }, [navigate]);
 
   return {
     visible: canRead,
@@ -77,7 +67,7 @@ export const useWhatsappPackages = () => {
     packages,
     loading,
     buyingSize,
-    portalLoading,
+    portalLoading: false,
     error,
     buyPackage,
     openPortal,

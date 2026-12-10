@@ -9,6 +9,7 @@ import { HomePage } from "../home/pages/home-page";
 import { UsersPage } from "../identity/users/pages/users-page";
 import { UserFormPage } from "../identity/users/pages/user-form-page";
 import { LocalPage } from "../app_platform/local/pages/local-page";
+import { SubscriptionPage } from "../app_platform/billing/pages/subscription-page";
 import { TenantsPage } from "../app_platform/billing/pages/tenants-page";
 import { BillingOverviewPage } from "../app_platform/billing/pages/billing-overview-page";
 import { TenantSubscriptionPage } from "../app_platform/billing/pages/tenant-subscription-page";
@@ -109,6 +110,10 @@ export const protectedRoutes = [
   {
     path: "/platform/local",
     element: <LocalPage />,
+  },
+  {
+    path: "/platform/subscription",
+    element: <SubscriptionPage />,
   },
   {
     path: "/platform/billing",
