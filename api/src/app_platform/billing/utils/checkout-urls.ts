@@ -38,9 +38,9 @@ function colombiaClientUrl(): string {
 }
 
 export function wompiTrialStartedUrl(): string {
-  return `${colombiaClientUrl()}/home?trial=started`;
+  return `${colombiaClientUrl()}/platform/subscription?trial=started`;
 }
 
 export function wompiPaymentReturnUrl(): string {
-  return `${colombiaClientUrl()}/home?payment=processing`;
+  return `${colombiaClientUrl()}/platform/subscription?payment=processing`;
 }

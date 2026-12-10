@@ -194,7 +194,7 @@ describe("BillingService con tenant de Colombia (Wompi)", () => {
 
     const url = await service.selectPlan("basico", "month");
 
-    expect(url).toMatch(/\/home\?trial=started$/);
+    expect(url).toMatch(/\/platform\/subscription\?trial=started$/);
     expect(createSubscriptionCheckoutSession).not.toHaveBeenCalled();
     expect(subscriptionDao.update).toHaveBeenCalledWith(
       "sub-1",

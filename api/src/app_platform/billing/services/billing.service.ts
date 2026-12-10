@@ -22,7 +22,9 @@ export interface PlanSummary {
   // null = onboarding: todavía sin elegir plan.
   plan: Pick<Plan, "key" | "name" | "maxUsers" | "maxBranches"> | null;
   status: SubscriptionStatus;
+  billingProvider: BillingProvider;
   currency: BillingCurrency;
+  currentPeriodEnd: Date | null;
   extraUsers: number;
   extraBranches: number;
   limits: PlanLimits | null;
@@ -284,7 +286,9 @@ export class BillingService {
     return {
       plan: subscription.plan ? toPlan(subscription.plan) : null,
       status: subscription.status,
+      billingProvider: subscription.tenant!.billingProvider,
       currency: subscription.tenant!.currency,
+      currentPeriodEnd: subscription.currentPeriodEnd,
       extraUsers: subscription.extraUsers,
       extraBranches: subscription.extraBranches,
       limits: subscription.plan ? effectiveLimits(subscription) : null,

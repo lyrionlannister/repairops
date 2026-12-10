@@ -34,7 +34,7 @@ export interface WompiEvent {
   sent_at: string;
 }
 
-function apiUrl(): string {
+export function apiUrl(): string {
   return optionalEnv("WOMPI_API_URL", "https://sandbox.wompi.co/v1");
 }
 
