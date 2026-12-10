@@ -102,3 +102,60 @@ describe("WhatsappAccountService.connectOwnAccount", () => {
     expect(catalogDao.copySystemToTenant).not.toHaveBeenCalled();
   });
 });
+
+describe("WhatsappAccountService.getDisplayPhoneNumber", () => {
+  beforeEach(() => {
+    process.env.WHATSAPP_PILOT_WABA_ID = "waba-123";
+    process.env.WHATSAPP_PILOT_PHONE_NUMBER_ID = "phone-123";
+    process.env.WHATSAPP_PILOT_ACCESS_TOKEN = "token-123";
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const makeDaoWithUpdate = () =>
+    ({ getOrCreateForTenant: vi.fn(), update: vi.fn() }) as unknown as WhatsappAccountDao;
+
+  it("un taller que nunca abrió WhatsApp recibe la cuenta piloto y el número del QR", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ display_phone_number: "+52 1 55 1234 5678" }) }),
+    );
+    const dao = makeDaoWithUpdate();
+    vi.mocked(dao.getOrCreateForTenant).mockResolvedValue(
+      mockEntity<WhatsappAccount>({ id: "wa-1", phoneNumberId: "phone-123", accessToken: "token-123", displayPhoneNumber: null }),
+    );
+
+    const service = new WhatsappAccountService(dao, makeCatalogDao());
+
+    await expect(service.getDisplayPhoneNumber()).resolves.toBe("5215512345678");
+    expect(dao.getOrCreateForTenant).toHaveBeenCalledWith(expect.objectContaining({ ownedByPlatform: true }));
+    expect(dao.update).toHaveBeenCalledWith("wa-1", { displayPhoneNumber: "5215512345678" });
+  });
+
+  it("usa el número ya guardado sin llamar a Meta", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const dao = makeDaoWithUpdate();
+    vi.mocked(dao.getOrCreateForTenant).mockResolvedValue(
+      mockEntity<WhatsappAccount>({ id: "wa-1", displayPhoneNumber: "5215512345678" }),
+    );
+
+    const service = new WhatsappAccountService(dao, makeCatalogDao());
+
+    await expect(service.getDisplayPhoneNumber()).resolves.toBe("5215512345678");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sin configuración piloto devuelve null en vez de romper la impresión de la nota", async () => {
+    delete process.env.WHATSAPP_PILOT_ACCESS_TOKEN;
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const dao = makeDaoWithUpdate();
+
+    const service = new WhatsappAccountService(dao, makeCatalogDao());
+
+    await expect(service.getDisplayPhoneNumber()).resolves.toBeNull();
+    expect(dao.getOrCreateForTenant).not.toHaveBeenCalled();
+  });
+});

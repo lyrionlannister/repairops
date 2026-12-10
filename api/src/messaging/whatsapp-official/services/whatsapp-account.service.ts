@@ -3,7 +3,10 @@ import { WhatsappAccountDao } from "../daos/whatsapp-account.dao.js";
 import { WhatsappTemplateCatalogEntryDao } from "../daos/whatsapp-template-catalog-entry.dao.js";
 import { WhatsappAccount } from "../entities/whatsapp-account.entity.js";
 import { requiredEnv } from "../../../core/config/env.js";
-import { getDisplayPhoneNumber, verifyAccountCredentials } from "../clients/whatsapp-graph.client.js";
+import {
+  getDisplayPhoneNumber,
+  verifyAccountCredentials,
+} from "../clients/whatsapp-graph.client.js";
 import type { ConnectWhatsappAccountDto } from "../dtos/connect-whatsapp-account.dto.js";
 
 @singleton()
@@ -18,7 +21,10 @@ export class WhatsappAccountService {
   // Checkpoint 6).
   async connectOwnAccount(dto: ConnectWhatsappAccountDto): Promise<WhatsappAccount> {
     await verifyAccountCredentials(dto.wabaId, dto.phoneNumberId, dto.accessToken);
-    const displayPhoneNumber = await getDisplayPhoneNumber(dto.phoneNumberId, dto.accessToken).catch(() => null);
+    const displayPhoneNumber = await getDisplayPhoneNumber(
+      dto.phoneNumberId,
+      dto.accessToken,
+    ).catch(() => null);
     const account = await this.whatsappAccountDao.connectOwnAccount({
       wabaId: dto.wabaId,
       phoneNumberId: dto.phoneNumberId,
@@ -34,16 +40,30 @@ export class WhatsappAccountService {
   // Numero al que escribe el cliente, para el QR de la nota. Se llena de forma
   // perezosa consultando a Meta la primera vez; sin cuenta o si Meta falla
   // devuelve null y la nota se imprime sin QR (nunca un QR roto).
+  // Crea la cuenta piloto si el taller nunca abrió WhatsApp/Chats: el QR de
+  // la nota apunta al número compartido y el mensaje entrante solo llega al
+  // taller si tiene su fila en whatsapp_accounts (ver
+  // WhatsappTenantResolverService). Sin cuenta, la nota salía sin QR.
   async getDisplayPhoneNumber(): Promise<string | null> {
-    const account = await this.whatsappAccountDao.findByTenant();
-    if (!account) return null;
+    let account: WhatsappAccount;
+    try {
+      account = await this.getOrCreateForTenant();
+    } catch (error) {
+      console.warn("No se pudo preparar la cuenta de WhatsApp del taller", error);
+      return null;
+    }
     if (account.displayPhoneNumber) return account.displayPhoneNumber;
     try {
-      const displayPhoneNumber = await getDisplayPhoneNumber(account.phoneNumberId, account.accessToken);
+      const displayPhoneNumber = await getDisplayPhoneNumber(
+        account.phoneNumberId,
+        account.accessToken,
+      );
       await this.whatsappAccountDao.update(account.id, { displayPhoneNumber });
       return displayPhoneNumber;
     } catch {
-      console.warn("No se pudo obtener el número de WhatsApp de la cuenta", { tenantId: account.tenantId });
+      console.warn("No se pudo obtener el número de WhatsApp de la cuenta", {
+        tenantId: account.tenantId,
+      });
       return null;
     }
   }
