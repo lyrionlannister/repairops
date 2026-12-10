@@ -3,6 +3,7 @@ import type { Sale } from "@commerce/inventory/types/sales";
 import type { LayawayRecord } from "../types/layaways";
 
 export interface CustomerHistoryCardProps {
+  customerName: string;
   notes: RepairNoteRecord[];
   sales: Sale[];
   layaways: LayawayRecord[];

@@ -10,7 +10,8 @@ import { CustomerHistoryCard } from "../components/customer-history-card";
 import { RegisterPaymentModal } from "../components/register-payment-modal";
 
 export const CustomerDetailPage: React.FC = () => {
-  const { customer, loading, saving, error, credit, debts, profile, history, payment } = useCustomerDetail();
+  const { customer, loading, saving, error, credit, debts, profile, history, payment } =
+    useCustomerDetail();
 
   if (!customer) {
     return (
@@ -62,7 +63,12 @@ export const CustomerDetailPage: React.FC = () => {
 
       <CustomerDebtsCard debts={debts} balance={credit.balance} onRegisterPayment={payment.open} />
       <CustomerPaymentsCard payments={payment.items} />
-      <CustomerHistoryCard notes={history.notes} sales={history.sales} layaways={history.layaways} />
+      <CustomerHistoryCard
+        customerName={customer.name}
+        notes={history.notes}
+        sales={history.sales}
+        layaways={history.layaways}
+      />
 
       <RegisterPaymentModal
         isOpen={payment.modalOpen}

@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
 import { useBranch } from "@common/hooks/use-branch";
 import { useBranchFilter } from "@common/hooks/use-branch-query";
@@ -12,7 +13,8 @@ export const useLayawaysPage = () => {
   const branchId = useBranchFilter();
   const { session: cashSession, fetchOpenSession } = useCash();
 
-  const [search, setSearch] = useState("");
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
   const [statusFilter, setStatusFilter] = useState<LayawayStatusFilter>("all");
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [completeAmount, setCompleteAmount] = useState("");
