@@ -13,6 +13,7 @@ import { WhatsappInboundQueueService } from "./messaging/whatsapp-official/servi
 import { WhatsappAutomationQueueService } from "./messaging/whatsapp-official/services/whatsapp-automation-queue.service.js";
 import { PlatformAdminBootstrapService } from "./identity/auth/services/platform-admin-bootstrap.service.js";
 import { ChatRealtimeService } from "./messaging/chats/services/chat-realtime.service.js";
+import { HealthController } from "./app_platform/monitoring/controllers/health.controller.js";
 
 const app = express();
 const port = optionalEnvNumber("PORT", 3000);
@@ -87,11 +88,9 @@ AppDataSource.initialize()
       });
     });
 
-    app.get("/health", (_req, res) => {
-      res.status(200).json({
-        status: "healthy",
-      });
-    });
+    // Health real: verifica Postgres y Redis; 503 si alguna dependencia no
+    // responde. Público para túnel/monitores, sin detalles internos.
+    app.get("/health", container.resolve(HealthController).check);
 
     app.use("/api", (_req, res) => {
       res.status(404).json({ error: "No encontramos lo que buscas." });
