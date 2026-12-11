@@ -16,7 +16,7 @@ import { RegisterUserDto } from "../dtos/register-user.dto.js";
 import { LoginUserDto } from "../dtos/login-user.dto.js";
 import { CreateEmployeeDto } from "../dtos/create-employee.dto.js";
 import { UpdateEmployeeDto } from "../dtos/update-employee.dto.js";
-import { User, type UserRole } from "../entities/user.entity.js";
+import { User } from "../entities/user.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { repositoryToken } from "../../../core/di/repository-token.js";
 import { requireJwtSecret } from "../jwt-secret.js";
@@ -34,11 +34,14 @@ import { StripePriceDao } from "../../../app_platform/billing/daos/stripe-price.
 import { SubscriptionDao } from "../../../app_platform/billing/daos/subscription.dao.js";
 import type { SubscriptionStatus } from "../../../app_platform/billing/entities/subscription.entity.js";
 import {
-  effectivePermissions,
-  roleCatalog,
+  effectivePermissionsFromSets,
   type Permission,
-  type RoleCatalogEntry,
 } from "../../authz/permissions.js";
+import {
+  RoleService,
+  isOwnerRole,
+  type RoleDto,
+} from "../../authz/services/role.service.js";
 import { toMoneyOrNull } from "../../../core/common/utils/money.js";
 import { normalizeEmail } from "../../../core/common/utils/email.js";
 import {
@@ -54,7 +57,8 @@ const hashToken = (token: string): string => createHash("sha256").update(token).
 
 export class UserRoleRuleError extends Error {}
 
-export type PublicUser = Omit<User, "password"> & { roles: UserRole[] };
+// roles: publicIds de los roles del tenant (ya no claves fijas en codigo).
+export type PublicUser = Omit<User, "password"> & { roles: string[] };
 export type SessionUser = PublicUser & {
   permissions: Permission[];
   subscriptionStatus: SubscriptionStatus;
@@ -75,6 +79,7 @@ export class AuthService {
     private stripePriceDao: StripePriceDao,
     private subscriptionDao: SubscriptionDao,
     private userRoleDao: UserRoleDao,
+    private roleService: RoleService,
     private refreshTokenDao: RefreshTokenDao,
     private tenantInvitationDao: TenantInvitationDao,
     private emailVerificationTokenDao: EmailVerificationTokenDao,
@@ -156,7 +161,7 @@ export class AuthService {
     const { owner, tenant } = await this.createTenantWithOwner(data, false, true);
     const publicOwner = await runWithTenant(tenant.id, async () => ({
       ...withoutPassword(owner),
-      roles: await this.userRoleDao.findRolesOf(owner.id),
+      roles: await this.userRoleDao.findRolePublicIdsOf(owner.id),
     }));
     return { owner: publicOwner, tenant };
   }
@@ -251,7 +256,8 @@ export class AuthService {
         isPlatformAdmin,
         emailVerifiedAt: autoVerifyEmail ? new Date() : null,
       });
-      await this.userRoleDao.replaceForUser(owner.id, ["owner"]);
+      const systemRoles = await this.roleService.seedSystemRoles(owner.id);
+      await this.userRoleDao.replaceForUser(owner.id, [systemRoles.owner.id]);
 
       // Defaults del tenant nuevo -- una sola vez, aqui, no en cada arranque
       // del server (ver core/seed, retirado: ese barrido no escala con
@@ -293,10 +299,10 @@ export class AuthService {
       throw new BusinessError("Correo electrónico ya registrado");
     }
 
-    const roles = this.normalizeRoles(data.roles);
+    const roles = await this.roleService.resolveRoles(data.roles);
     // Las sucursales se validan antes de crear nada: un usuario sin sucursal no puede operar.
     const assignment = await this.userBranchService.normalize(
-      roles,
+      roles.some(isOwnerRole),
       data.branchIds,
       data.primaryBranchId,
     );
@@ -315,7 +321,10 @@ export class AuthService {
         // la contraseña directo ya vouches por el alta, no hay código que confirmar.
         emailVerifiedAt: new Date(),
       });
-      await this.userRoleDao.replaceForUser(created.id, roles);
+      await this.userRoleDao.replaceForUser(
+        created.id,
+        roles.map((role) => role.id),
+      );
       await this.userBranchService.assign(created.id, assignment);
       return created;
     });
@@ -324,9 +333,9 @@ export class AuthService {
       action: AUDIT_ACTIONS.AUTH_USER_CREATED,
       entity: "user",
       entityId: user.publicId,
-      details: { email: user.email, roles },
+      details: { email: user.email, roles: roles.map((role) => role.publicId) },
     });
-    return { ...withoutPassword(user), roles };
+    return { ...withoutPassword(user), roles: roles.map((role) => role.publicId) };
   }
 
   // A diferencia de createEmployee, password es opcional: solo se re-hashea
@@ -346,12 +355,12 @@ export class AuthService {
     const target = await this.userDao.findById(id);
     if (!target) return null;
     const currentRoles = await this.userRoleDao.findRolesOf(id);
-    const roles = data.roles ? this.normalizeRoles(data.roles) : currentRoles;
+    const roles = data.roles ? await this.roleService.resolveRoles(data.roles) : currentRoles;
 
     // Sin branchIds se conservan las actuales; si el usuario deja de ser owner debe tener sucursales.
     const current = (await this.userBranchService.getAssignments()).get(String(id));
     const assignment = await this.userBranchService.normalize(
-      roles,
+      roles.some(isOwnerRole),
       data.branchIds ?? current?.branchIds,
       data.primaryBranchId ??
         (data.branchIds ? undefined : (current?.primaryBranchId ?? undefined)),
@@ -369,30 +378,39 @@ export class AuthService {
     }
 
     const user = await runInTransaction(async () => {
-      if (target.isActive && currentRoles.includes("owner") && !roles.includes("owner")) {
+      if (
+        target.isActive &&
+        currentRoles.some(isOwnerRole) &&
+        !roles.some(isOwnerRole)
+      ) {
         await this.assertAnotherActiveOwner(id);
       }
       const updated = await this.userDao.update(id, updatePayload);
       if (!updated) return null;
-      await this.userRoleDao.replaceForUser(updated.id, roles);
+      await this.userRoleDao.replaceForUser(
+        updated.id,
+        roles.map((role) => role.id),
+      );
       await this.userBranchService.assign(updated.id, assignment);
       return updated;
     });
-    if (user && JSON.stringify([...currentRoles].sort()) !== JSON.stringify([...roles].sort())) {
+    const currentPublicIds = currentRoles.map((role) => role.publicId).sort();
+    const newPublicIds = roles.map((role) => role.publicId).sort();
+    if (user && JSON.stringify(currentPublicIds) !== JSON.stringify(newPublicIds)) {
       await this.auditLogService.recordForCurrentActor({
         action: AUDIT_ACTIONS.AUTH_ROLE_CHANGED,
         entity: "user",
         entityId: user.publicId,
-        details: { email: user.email, previousRoles: currentRoles, newRoles: roles },
+        details: { email: user.email, previousRoles: currentPublicIds, newRoles: newPublicIds },
       });
     }
-    return user ? { ...withoutPassword(user), roles } : null;
+    return user ? { ...withoutPassword(user), roles: newPublicIds } : null;
   }
 
   // Listado ligero para poblar los <Select> de empleado en otros modulos.
   async listEmployees(): Promise<
     Array<
-      Pick<User, "id" | "publicId" | "firstName" | "lastName" | "isActive"> & { roles: UserRole[] }
+      Pick<User, "id" | "publicId" | "firstName" | "lastName" | "isActive"> & { roles: string[] }
     >
   > {
     const [users, roles] = await Promise.all([
@@ -424,8 +442,9 @@ export class AuthService {
     return this.toSessionUser(user);
   }
 
-  listRoles(): RoleCatalogEntry[] {
-    return roleCatalog();
+  // Roles del tenant (dinámicos) para el front: GET /auth/roles.
+  listRoles(): Promise<RoleDto[]> {
+    return this.roleService.listRoles();
   }
 
   async toggleUserStatus(id: string): Promise<PublicUser | null> {
@@ -433,7 +452,7 @@ export class AuthService {
     if (!current) return null;
     const user = current.isActive
       ? await runInTransaction(async () => {
-          if ((await this.userRoleDao.findRolesOf(id)).includes("owner"))
+          if ((await this.userRoleDao.findRolesOf(id)).some(isOwnerRole))
             await this.assertAnotherActiveOwner(id);
           return this.userDao.toggleStatus(id);
         })
@@ -445,7 +464,7 @@ export class AuthService {
       entityId: user.publicId,
       details: { email: user.email, isActive: user.isActive },
     });
-    return { ...withoutPassword(user), roles: await this.userRoleDao.findRolesOf(id) };
+    return { ...withoutPassword(user), roles: await this.userRoleDao.findRolePublicIdsOf(id) };
   }
 
   async login(data: LoginUserDto): Promise<{
@@ -695,22 +714,17 @@ export class AuthService {
       this.userRoleDao.findRolesOf(user.id),
       this.subscriptionDao.findCurrent(),
     ]);
+    const permissions = roles.flatMap((role) =>
+      (role.rolePermissions ?? []).map((row) => row.permission),
+    );
     return {
       ...withoutPassword(user),
-      roles,
-      permissions: [...effectivePermissions(roles, user.isPlatformAdmin)],
+      roles: roles.map((role) => role.publicId),
+      permissions: [
+        ...effectivePermissionsFromSets([permissions], user.isPlatformAdmin),
+      ],
       subscriptionStatus: subscription?.status ?? "active",
     };
-  }
-
-  // owner ya tiene todos los permisos: combinarlo con otro rol no agrega nada.
-  private normalizeRoles(roles: readonly UserRole[] | undefined): UserRole[] {
-    const unique = [...new Set(roles ?? [])];
-    if (unique.length === 0) throw new UserRoleRuleError("Elige al menos un rol");
-    if (unique.includes("owner") && unique.length > 1) {
-      throw new UserRoleRuleError("El administrador no se combina con otros roles");
-    }
-    return unique;
   }
 
   private async assertAnotherActiveOwner(userId: string): Promise<void> {
