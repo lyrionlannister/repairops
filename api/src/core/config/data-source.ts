@@ -50,6 +50,8 @@ import { CustomerPayment } from "../../commerce/customers/entities/customer-paym
 import { Plan } from "../../app_platform/billing/entities/plan.entity.js";
 import { Subscription } from "../../app_platform/billing/entities/subscription.entity.js";
 import { UserRoleAssignment } from "../../identity/auth/entities/user-role.entity.js";
+import { Role } from "../../identity/authz/entities/role.entity.js";
+import { RolePermission } from "../../identity/authz/entities/role-permission.entity.js";
 import { BranchDiscountCap } from "../../identity/branches/entities/branch-discount-cap.entity.js";
 import { StripePrice } from "../../app_platform/billing/entities/stripe-price.entity.js";
 import { StripeInvoicePayment } from "../../app_platform/billing/entities/stripe-invoice-payment.entity.js";
@@ -127,6 +129,8 @@ export const appDataSourceOptions: DataSourceOptions = {
     Plan,
     Subscription,
     UserRoleAssignment,
+    Role,
+    RolePermission,
     BranchDiscountCap,
     StripePrice,
     StripeInvoicePayment,
