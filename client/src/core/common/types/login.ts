@@ -1,4 +1,4 @@
-import type { Permission, UserRole } from "./auth/permission";
+import type { Permission } from "./auth/permission";
 
 export interface LoginPayload {
   email: string;
@@ -10,7 +10,7 @@ export interface LoginResponse {
   user: {
     id: string;
     tenantId: string;
-    roles: UserRole[];
+    roles: string[];
     permissions: Permission[];
     isPlatformAdmin: boolean;
     firstName: string;

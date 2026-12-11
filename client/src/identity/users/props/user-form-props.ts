@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { UserRole } from "../hooks/use-users";
+import type { TenantRole } from "@identity/roles/types/roles";
 import type { BranchRecord } from "@common/types/branch-context";
 import type { UserFormData, UserTextField } from "../types/users";
 import type { PermissionSummary } from "../types/role-permissions";
@@ -14,11 +14,12 @@ export interface UserFormProps {
   showPassword: boolean;
   userSummary: UserSummary;
   permissionSummary: PermissionSummary;
+  tenantRoles: TenantRole[];
   permissionsLoading: boolean;
   aside?: ReactNode;
   onTogglePassword: () => void;
   onChange: (field: UserTextField, value: string) => void;
-  onRolesChange: (roles: UserRole[]) => void;
+  onRolesChange: (roles: string[]) => void;
   onBranchAssignmentChange: (branchIds: string[], primaryBranchId: string) => void;
   onSubmit: (event: React.SubmitEvent<HTMLFormElement>) => void;
   onCancel: () => void;

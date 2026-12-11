@@ -11,16 +11,15 @@ import {
   Wallet,
 } from "lucide-react";
 
-import type { UserRole } from "@common/types/auth/permission";
+import type { TenantRole } from "@identity/roles/types/roles";
 import type {
   GrantedPermission,
   PermissionGroup,
   PermissionSummary,
-  RoleCatalogEntry,
   TenantPermission,
 } from "../types/role-permissions";
 
-export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
+export const ROLE_DESCRIPTIONS: Record<string, string> = {
   owner: "Acceso total al taller",
   cashier: "Cobra, vende y opera la caja",
   technician: "Trabaja solo las notas asignadas",
@@ -30,6 +29,8 @@ export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
 const PERMISSION_LABELS: Record<TenantPermission, string> = {
   "users.read": "Ver usuarios",
   "users.manage": "Crear y editar usuarios",
+  "roles.read": "Ver roles",
+  "roles.manage": "Crear y editar roles",
   "staff.list": "Ver la lista de personal",
   "branches.read": "Ver sucursales",
   "branches.manage": "Administrar sucursales",
@@ -187,7 +188,7 @@ const PERMISSION_GROUPS: readonly PermissionGroup[] = [
     key: "team",
     label: "Equipo",
     icon: UserCog,
-    permissions: ["staff.list", "users.read", "users.manage"],
+    permissions: ["staff.list", "users.read", "users.manage", "roles.read", "roles.manage"],
   },
   {
     key: "business",
@@ -224,11 +225,13 @@ const coveredByBroader = (
 };
 
 export const grantedPermissions = (
-  roles: readonly UserRole[],
-  catalog: readonly RoleCatalogEntry[],
+  roleIds: readonly string[],
+  catalog: readonly TenantRole[],
 ): Set<TenantPermission> =>
   new Set(
-    catalog.filter((entry) => roles.includes(entry.role)).flatMap((entry) => entry.permissions),
+    catalog
+      .filter((role) => roleIds.includes(role.publicId))
+      .flatMap((role) => role.permissions as TenantPermission[]),
   );
 
 export const summarizePermissions = (granted: ReadonlySet<TenantPermission>): PermissionSummary => {

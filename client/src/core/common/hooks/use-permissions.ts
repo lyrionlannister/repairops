@@ -20,7 +20,8 @@ export const usePermissions = () => {
   return {
     can,
     canAny,
+    // publicIds de los roles del tenant; el nombre y si es el Administrador
+    // se resuelven contra GET /auth/roles (ver useTenantRoles).
     roles: currentUser?.roles ?? [],
-    isOwner: currentUser?.roles?.includes("owner") ?? false,
   };
 };
