@@ -4,6 +4,8 @@ import type { Express } from "express";
 import { AuthController } from "../../identity/auth/controllers/auth.controller.js";
 import { PasswordResetController } from "../../identity/auth/controllers/password-reset.controller.js";
 import { createAuthRouter } from "../../identity/auth/routes/auth.routes.js";
+import { RolesController } from "../../identity/authz/controllers/roles.controller.js";
+import { createRolesRouter } from "../../identity/authz/routes/roles.routes.js";
 import { createAutomationAdminRouter } from "../../app_platform/automation/routes/automation-admin.routes.js";
 import { AutomationAdminController } from "../../app_platform/automation/controllers/automation-admin.controller.js";
 import { createN8nIntegrationRouter } from "../../app_platform/integrations/routes/n8n-integration.routes.js";
@@ -80,6 +82,7 @@ export function registerRoutes(app: Express): void {
       container.resolve(AuthController),
       container.resolve(PasswordResetController),
     ));
+  app.use("/api/v1/roles", createRolesRouter(container.resolve(RolesController)));
   app.use(
     "/api/v1/automation",
     createAutomationAdminRouter(container.resolve(AutomationAdminController)),

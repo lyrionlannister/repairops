@@ -1,7 +1,6 @@
 import { Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../../identity/auth/middlewares/auth.middleware.js";
-import type { UserRole } from "../../identity/auth/entities/user.entity.js";
-import { effectivePermissions } from "../../identity/authz/permissions.js";
+import { effectivePermissionsFromSets } from "../../identity/authz/permissions.js";
 import { runWithTenant, type BranchScope } from "./tenant-context.js";
 import AppDataSource from "../config/data-source.js";
 import { container } from "tsyringe";
@@ -18,7 +17,13 @@ import { UUID } from "../http/public-id/public-id-metadata.js";
 export interface Access {
   id: string;
   tenantId: string;
-  roles: UserRole[];
+  // PublicIds de los roles del usuario en este tenant (roles por tenant).
+  roles: string[];
+  // ¿Tiene el rol owner del tenant? Solo el owner ve todas las sucursales;
+  // un rol personalizado con los 57 permisos sigue limitado a su sucursal.
+  isOwner: boolean;
+  // Permisos ya resueltos: la unión de los permisos de sus roles en este tenant.
+  permissions: string[];
   isPlatformAdmin: boolean;
   subscriptionStatus: string | null;
   emailVerified: boolean;
@@ -36,10 +41,14 @@ export async function loadAccess(
     `SELECT u.id::text AS "id", u.tenant_id::text AS "tenantId", u.es_platform_admin AS "isPlatformAdmin",
             s.status AS "subscriptionStatus",
             (u.email_verificado_en IS NOT NULL) AS "emailVerified",
-            COALESCE(array_agg(ur.role::text) FILTER (WHERE ur.role IS NOT NULL), '{}') AS "roles"
+            COALESCE(array_agg(DISTINCT r.public_id::text) FILTER (WHERE r.public_id IS NOT NULL), '{}') AS "roles",
+            COALESCE(bool_or(r.clave_sistema = 'owner'), false) AS "isOwner",
+            COALESCE(array_agg(DISTINCT rp.permission) FILTER (WHERE rp.permission IS NOT NULL), '{}') AS "permissions"
      FROM usuarios u
      JOIN tenants t ON t.id = u.tenant_id
      LEFT JOIN user_roles ur ON ur.user_id = u.id AND ur.tenant_id = u.tenant_id
+     LEFT JOIN roles r ON r.id = ur.role_id AND r.tenant_id = u.tenant_id
+     LEFT JOIN role_permissions rp ON rp.role_id = r.id
      LEFT JOIN subscriptions s ON s.tenant_id = t.id
      WHERE u.public_id = $1 AND t.public_id = $2 AND u.activo = true
      GROUP BY u.id, s.status, u.email_verificado_en`,
@@ -134,14 +143,14 @@ export const tenantMiddleware = async (
       });
       return;
     }
-    const permissions = effectivePermissions(access.roles, access.isPlatformAdmin);
+    const permissions = effectivePermissionsFromSets([access.permissions], access.isPlatformAdmin);
     user.id = access.id;
     user.tenantId = access.tenantId;
     const tenantId = access.tenantId;
     user.roles = access.roles;
     user.isPlatformAdmin = access.isPlatformAdmin;
     user.permissions = permissions;
-    const branch = access.roles.includes("owner") ? null : await loadBranchScope(tenantId, user.id);
+    const branch = access.isOwner ? null : await loadBranchScope(tenantId, user.id);
     await runWithTenant(
       tenantId,
       async () => {

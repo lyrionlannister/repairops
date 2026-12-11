@@ -1,5 +1,5 @@
 import { IsEmail, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, MinLength, IsArray, ArrayNotEmpty, ArrayUnique, ValidateIf } from "class-validator";
-import { PayCycle, USER_ROLES, UserRole } from "../entities/user.entity.js";
+import { PayCycle } from "../entities/user.entity.js";
 
 const PAY_CYCLES: PayCycle[] = ["weekly", "biweekly", "monthly"];
 
@@ -29,8 +29,8 @@ export class UpdateEmployeeDto {
   @IsArray({ message: "Roles deben ser una lista" })
   @ArrayNotEmpty({ message: "Elige al menos un rol" })
   @ArrayUnique({ message: "Roles repetidos" })
-  @IsIn(USER_ROLES, { each: true, message: "Rol inválido" })
-  roles?: UserRole[];
+  @IsString({ each: true, message: "Rol inválido" })
+  roles?: string[];
 
   @IsOptional()
   @IsNumber({}, { message: "Salario debe ser numérico" })
