@@ -8,6 +8,7 @@ import { NotFound } from "../core/common/pages/not-found";
 import { HomePage } from "../home/pages/home-page";
 import { UsersPage } from "../identity/users/pages/users-page";
 import { UserFormPage } from "../identity/users/pages/user-form-page";
+import { RolesPage } from "../identity/roles/pages/roles-page";
 import { LocalPage } from "../app_platform/local/pages/local-page";
 import { TenantsPage } from "../app_platform/billing/pages/tenants-page";
 import { BillingOverviewPage } from "../app_platform/billing/pages/billing-overview-page";
@@ -105,6 +106,10 @@ export const protectedRoutes = [
   {
     path: "/identity/users/:id/edit",
     element: <UserFormPage />,
+  },
+  {
+    path: "/identity/roles",
+    element: <RolesPage />,
   },
   {
     path: "/platform/local",

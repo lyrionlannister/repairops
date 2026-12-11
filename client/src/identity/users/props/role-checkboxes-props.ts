@@ -1,7 +1,9 @@
-import { type UserRole } from "../hooks/use-users";
+import type { TenantRole } from "@identity/roles/types/roles";
 
 export interface RoleCheckboxesProps {
-  roles: UserRole[];
+  roles: string[];
+  availableRoles: TenantRole[];
+  loading: boolean;
   disabled: boolean;
-  onChange: (roles: UserRole[]) => void;
+  onChange: (roles: string[]) => void;
 }

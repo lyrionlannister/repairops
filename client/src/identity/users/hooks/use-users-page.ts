@@ -2,9 +2,11 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useBranch } from "@common/hooks/use-branch";
 import { ALL_BRANCHES } from "@common/contexts/branch-context";
+import type { TenantRole } from "@identity/roles/types/roles";
 import type { UserRecord } from "../types/users";
+import { hasOwnerRole } from "../utils/roles";
 
-export const useUsersPage = (users: UserRecord[]) => {
+export const useUsersPage = (users: UserRecord[], tenantRoles: readonly TenantRole[]) => {
   const [search, setSearch] = useState("");
   const [searchParams] = useSearchParams();
   const [onlineOnly, setOnlineOnly] = useState(() => searchParams.get("filter") === "online");
@@ -16,7 +18,7 @@ export const useUsersPage = (users: UserRecord[]) => {
     const byBranch = users.filter(
       (user) =>
         (activeBranchId === ALL_BRANCHES ||
-          user.roles.includes("owner") ||
+          hasOwnerRole(user.roles, tenantRoles) ||
           user.branchIds.includes(activeBranchId)) &&
         (!onlineOnly || user.online),
     );
@@ -28,7 +30,7 @@ export const useUsersPage = (users: UserRecord[]) => {
         `${user.firstName} ${user.lastName}`.toLowerCase().includes(term) ||
         user.email.toLowerCase().includes(term),
     );
-  }, [search, users, activeBranchId, onlineOnly]);
+  }, [search, users, activeBranchId, onlineOnly, tenantRoles]);
 
   return { search, setSearch, onlineOnly, setOnlineOnly, filteredUsers };
 };

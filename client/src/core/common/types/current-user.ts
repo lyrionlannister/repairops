@@ -1,13 +1,11 @@
-import type { Permission, UserRole } from "./auth/permission";
+import type { Permission } from "./auth/permission";
 
 export interface CurrentUser {
   id: string;
-  roles: CurrentUserRole[];
+  roles: string[];
   permissions: Permission[];
   firstName: string;
   lastName: string;
   email: string;
   isPlatformAdmin: boolean;
 }
-
-export type CurrentUserRole = UserRole;

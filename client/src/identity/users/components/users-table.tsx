@@ -12,6 +12,7 @@ export const UsersTable: FC<UsersTableProps> = ({
   loading,
   error,
   pageItems,
+  tenantRoles,
   togglingId,
   page,
   pageSize,
@@ -95,7 +96,7 @@ export const UsersTable: FC<UsersTableProps> = ({
           </td>
           <td className="px-4 py-4 text-sm text-gray-500 dark:text-gray-400">{user.email}</td>
           <td className="px-4 py-4 text-sm text-gray-500 dark:text-gray-400">
-            {formatRoles(user.roles)}
+            {formatRoles(user.roles, tenantRoles)}
           </td>
           <td className="px-4 py-4 text-sm text-gray-500 dark:text-gray-400">
             {formatDate(user.createdAt)}

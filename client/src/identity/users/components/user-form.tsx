@@ -9,6 +9,7 @@ import { UserAccountSection } from "./user-account-section";
 import { UserFormSection } from "./user-form-section";
 import { UserPayFields } from "./user-pay-fields";
 import { UserSummaryCard } from "./user-summary-card";
+import { hasOwnerRole } from "../utils/roles";
 import type { UserFormProps } from "../props/user-form-props";
 
 export const UserForm: FC<UserFormProps> = ({
@@ -21,6 +22,7 @@ export const UserForm: FC<UserFormProps> = ({
   userSummary,
   permissionSummary,
   permissionsLoading,
+  tenantRoles,
   aside,
   onTogglePassword,
   onChange,
@@ -29,7 +31,7 @@ export const UserForm: FC<UserFormProps> = ({
   onSubmit,
   onCancel,
 }) => {
-  const isOwner = form.roles.includes("owner");
+  const isOwner = hasOwnerRole(form.roles, tenantRoles);
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col">
@@ -55,7 +57,13 @@ export const UserForm: FC<UserFormProps> = ({
             title="Rol"
             description="Define qué puede ver y hacer en el taller."
           >
-            <RoleCheckboxes roles={form.roles} disabled={disabled} onChange={onRolesChange} />
+            <RoleCheckboxes
+              roles={form.roles}
+              availableRoles={tenantRoles}
+              loading={permissionsLoading}
+              disabled={disabled}
+              onChange={onRolesChange}
+            />
           </UserFormSection>
 
           <UserFormSection

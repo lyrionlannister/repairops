@@ -3,6 +3,8 @@
 export type Permission =
   | "users.read"
   | "users.manage"
+  | "roles.read"
+  | "roles.manage"
   | "staff.list"
   | "branches.read"
   | "branches.manage"

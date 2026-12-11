@@ -5,6 +5,7 @@ import { useUsers } from "../hooks/use-users";
 import { usePlan } from "../../../app_platform/billing/hooks/use-plan";
 import { PlanUsageCard } from "../../../app_platform/billing/components/plan-usage-card";
 import { useUsersPage } from "../hooks/use-users-page";
+import { useTenantRoles } from "@identity/roles/hooks/use-tenant-roles";
 import { UsersTable } from "../components/users-table";
 import { Input } from "@ui/inputs/input";
 import { CheckboxField } from "@ui/checkbox/checkbox-field";
@@ -16,7 +17,11 @@ export const UsersPage: React.FC = () => {
   const navigate = useNavigate();
   const { users, loading, error, fetchUsers, toggleUserStatus, togglingId } = useUsers();
   const { summary: planSummary, fetchPlan } = usePlan();
-  const { search, setSearch, onlineOnly, setOnlineOnly, filteredUsers } = useUsersPage(users);
+  const { tenantRoles } = useTenantRoles();
+  const { search, setSearch, onlineOnly, setOnlineOnly, filteredUsers } = useUsersPage(
+    users,
+    tenantRoles,
+  );
 
   useEffect(() => {
     fetchUsers();
@@ -44,24 +49,27 @@ export const UsersPage: React.FC = () => {
 
       <div className="shrink-0 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-gray-400" />
-          <Input
-            name="search"
-            value={search}
-            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-            placeholder="Buscar usuario"
-            className="pl-9"
+          <div className="relative w-full sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-gray-400" />
+            <Input
+              name="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Buscar usuario"
+              className="pl-9"
+            />
+          </div>
+          <CheckboxField
+            label="Solo conectados ahora"
+            checked={onlineOnly}
+            onChange={(checked) => {
+              setOnlineOnly(checked);
+              setPage(1);
+            }}
           />
-        </div>
-        <CheckboxField
-          label="Solo conectados ahora"
-          checked={onlineOnly}
-          onChange={(checked) => {
-            setOnlineOnly(checked);
-            setPage(1);
-          }}
-        />
         </div>
       </div>
 
@@ -69,6 +77,7 @@ export const UsersPage: React.FC = () => {
         loading={loading}
         error={error}
         pageItems={pageItems}
+        tenantRoles={tenantRoles}
         togglingId={togglingId}
         page={page}
         pageSize={pageSize}
@@ -85,4 +94,3 @@ export const UsersPage: React.FC = () => {
     </PageShell>
   );
 };
-
