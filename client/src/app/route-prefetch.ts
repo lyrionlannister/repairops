@@ -1,5 +1,6 @@
 import type { RoutePrefetchArgs } from "@common/types/route-prefetch";
 import { ALL_BRANCHES } from "@common/utils/all-branches";
+import { readStoredBranch } from "@common/utils/active-branch-storage";
 import { prefetchGet } from "@common/utils/prefetch";
 import { buildQuery, serverListUrl } from "@common/utils/server-list";
 import { dashboardUrls } from "../home/utils/dashboard-urls";
@@ -11,10 +12,8 @@ const FIRST_PAGE_SIZE = 10;
 
 const hasSession = () => Boolean(sessionStorage.getItem("user"));
 
-const storedBranch = () => sessionStorage.getItem("activeBranchId") || null;
-
 const specificBranch = () => {
-  const branch = storedBranch();
+  const branch = readStoredBranch();
   return branch && branch !== ALL_BRANCHES ? branch : null;
 };
 
@@ -22,7 +21,7 @@ const firstPage = (path: string, filters: Record<string, string | undefined>) =>
   prefetchGet(serverListUrl(path, buildQuery(filters), 1, FIRST_PAGE_SIZE));
 
 export const dashboardPrefetch = () => {
-  const branch = storedBranch();
+  const branch = readStoredBranch();
   if (hasSession() && branch) {
     const urls = dashboardUrls(branch, new Date().getFullYear());
     prefetchGet(urls.summary);
@@ -32,7 +31,7 @@ export const dashboardPrefetch = () => {
 };
 
 export const repairNotesPrefetch = ({ search }: RoutePrefetchArgs) => {
-  const branch = storedBranch();
+  const branch = readStoredBranch();
   if (hasSession() && branch && !search) {
     firstPage("/repair-notes", { branchId: branch === ALL_BRANCHES ? undefined : branch });
   }
