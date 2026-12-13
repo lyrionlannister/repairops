@@ -7,6 +7,7 @@ import type { PriceListItemInput } from "../types/price-list-item-input.types.js
 import type { PriceListFilters } from "../types/price-list-page.types.js";
 import { containsPattern } from "../../../core/database/like-pattern.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
+import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
 
 @singleton()
 export class PriceListDao extends TenantScopedDao<PriceListItem> {
@@ -19,6 +20,7 @@ export class PriceListDao extends TenantScopedDao<PriceListItem> {
       .leftJoinAndSelect("entity.supplier", "supplier")
       .orderBy("entity.brand", "ASC")
       .addOrderBy("entity.model", "ASC")
+      .take(UNPAGED_LIST_LIMIT)
       .getMany();
   }
 

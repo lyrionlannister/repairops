@@ -15,6 +15,7 @@ function ownQuotesOnly(): string | null {
 
 const OWN_NOTES = `SELECT rn.id FROM repair_notes rn
   WHERE rn.tenant_id = :tenantId AND rn.id_empleado_asignado = :ownQuotesUserId`;
+import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
 
 @singleton()
 export class QuoteDao extends TenantScopedDao<Quote> {
@@ -62,6 +63,8 @@ export class QuoteDao extends TenantScopedDao<Quote> {
   async findAllOrdered(branchId?: string | null): Promise<Quote[]> {
     return this.scoped()
       .andWhere(branchId ? "entity.localId = :branchId" : "1 = 1", { branchId })
-      .orderBy("entity.createdAt", "DESC").getMany();
+      .orderBy("entity.createdAt", "DESC")
+      .take(UNPAGED_LIST_LIMIT)
+      .getMany();
   }
 }

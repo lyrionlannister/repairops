@@ -10,8 +10,9 @@ export class ServiceTypeDao extends TenantScopedDao<ServiceType> {
     super(repository);
   }
 
-  async findAllOrdered(): Promise<ServiceType[]> {
-    return this.scoped().orderBy("entity.name", "ASC").getMany();
+  async findAllOrdered(limit?: number): Promise<ServiceType[]> {
+    const query = this.scoped().orderBy("entity.name", "ASC");
+    return (limit ? query.take(limit) : query).getMany();
   }
 
   async findByName(name: string): Promise<ServiceType | null> {

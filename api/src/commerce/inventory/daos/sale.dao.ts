@@ -6,6 +6,7 @@ import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 import { containsPattern } from "../../../core/database/like-pattern.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import type { SaleFilters, SaleStats } from "../types/sale-page.types.js";
+import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
 
 @singleton()
 export class SaleDao extends TenantScopedDao<Sale> {
@@ -17,7 +18,9 @@ export class SaleDao extends TenantScopedDao<Sale> {
     return this.scoped()
       .andWhere(branchId ? "entity.localId = :branchId" : "1 = 1", { branchId })
       .andWhere(customerId ? "entity.customerId = :customerId" : "1 = 1", { customerId })
-      .orderBy("entity.createdAt", "DESC").getMany();
+      .orderBy("entity.createdAt", "DESC")
+      .take(UNPAGED_LIST_LIMIT)
+      .getMany();
   }
 
   async findPage(filters: SaleFilters, request: PageRequest): Promise<Page<Sale>> {
@@ -42,6 +45,9 @@ export class SaleDao extends TenantScopedDao<Sale> {
       builder.andWhere("entity.createdByEmployeeId = :createdByEmployeeId", {
         createdByEmployeeId: filters.createdByEmployeeId,
       });
+    }
+    if (filters.saleNumber !== undefined) {
+      builder.andWhere("entity.saleNumber = :saleNumber", { saleNumber: filters.saleNumber });
     }
     if (filters.currentMonthIn) {
       builder.andWhere(
