@@ -8,13 +8,14 @@ import { PageShell } from "@common/components/page-shell/page-shell";
 import { useRepairNoteDetail } from "../hooks/use-repair-note-detail";
 import { RepairNoteDetailSummary } from "../components/repair-note-detail-summary";
 import { RepairNoteDeliveryModal } from "../components/repair-note-delivery-modal";
+import { RepairNoteDetailSkeleton } from "../components/repair-note-detail-skeleton";
+import { PageShellSkeleton } from "@common/components/page-shell/page-shell-skeleton";
 
 export const RepairNoteDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     id,
     note,
-    loading,
     error,
     saved,
     technicianName,
@@ -33,11 +34,17 @@ export const RepairNoteDetailPage: React.FC = () => {
     deliveryModalProps,
   } = useRepairNoteDetail();
 
+  if (!note && !error) {
+    return (
+      <PageShellSkeleton>
+        <RepairNoteDetailSkeleton />
+      </PageShellSkeleton>
+    );
+  }
+
   if (!note) {
     return (
-      <div className={`p-8 text-center text-sm ${loading ? "text-gray-500 dark:text-gray-400" : "text-red-500"}`}>
-        {loading ? "Cargando nota..." : (error ?? "Nota no encontrada.")}
-      </div>
+      <div className="p-8 text-center text-sm text-red-500">{error ?? "Nota no encontrada."}</div>
     );
   }
 
