@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
-import { User } from "./user.entity.js";
+import { USER_ROLES, User, type UserRole } from "./user.entity.js";
 import { Role } from "../../authz/entities/role.entity.js";
 
 // Roles activos de un usuario; sus permisos son la unión (ver identity/authz). Que
@@ -32,6 +32,12 @@ export class UserRoleAssignment extends BaseEntity {
   @ManyToOne(() => Role, { onDelete: "CASCADE" })
   @JoinColumn({ name: "role_id", foreignKeyConstraintName: "FK_user_roles_role" })
   role?: Role;
+
+  // Columna legacy del enum global: la migración de roles por tenant la deja
+  // nullable para poder revertir; se dropea en una migración posterior. Se
+  // declara para que el schema gate no la vea como deriva.
+  @Column({ type: "enum", enum: USER_ROLES, enumName: "user_role", name: "role", nullable: true })
+  legacyRole!: UserRole | null;
 
   @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;

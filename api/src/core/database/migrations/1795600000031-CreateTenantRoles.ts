@@ -135,7 +135,7 @@ export class CreateTenantRoles1795600000031 implements MigrationInterface {
     await queryRunner.query(`
           CREATE TABLE "roles" (
             "id" BIGSERIAL NOT NULL,
-            "public_id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+            "public_id" uuid NOT NULL DEFAULT uuidv7(),
             "tenant_id" bigint NOT NULL,
             "nombre" character varying(60) NOT NULL,
             "slug" character varying(60) NOT NULL,
@@ -171,7 +171,7 @@ export class CreateTenantRoles1795600000031 implements MigrationInterface {
     await queryRunner.query(`
           CREATE TABLE "role_permissions" (
             "id" BIGSERIAL NOT NULL,
-            "public_id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+            "public_id" uuid NOT NULL DEFAULT uuidv7(),
             "role_id" bigint NOT NULL,
             "permission" character varying(60) NOT NULL,
             "fecha_creacion" TIMESTAMP NOT NULL DEFAULT now(),

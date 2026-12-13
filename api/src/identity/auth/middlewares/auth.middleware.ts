@@ -17,7 +17,10 @@ export interface AuthenticatedRequest extends Request {
     email: string;
     tenantId: string;
     tenantPublicId: string;
-    roles?: UserRole[];
+    // PublicIds de los roles del tenant; systemRoleKeys solo trae las claves
+    // de los roles del sistema (owner/cashier/technician/employee) que tenga.
+    roles?: string[];
+    systemRoleKeys?: UserRole[];
     permissions?: ReadonlySet<Permission>;
     isPlatformAdmin?: boolean;
   };

@@ -5,9 +5,11 @@ import { WebSocket, WebSocketServer } from "ws";
 import { requireJwtSecret } from "../../../identity/auth/jwt-secret.js";
 import { ACCESS_TOKEN_COOKIE } from "../../../identity/auth/constants/auth.constants.js";
 import { loadAccess } from "../../../core/tenancy/tenant.middleware.js";
-import { effectivePermissions } from "../../../identity/authz/permissions.js";
+import {
+  effectivePermissionsFromSets,
+  toPermissions,
+} from "../../../identity/authz/permissions.js";
 import type { Permission } from "../../../identity/authz/permissions.js";
-import type { UserRole } from "../../../identity/auth/entities/user.entity.js";
 import { runWithTenant } from "../../../core/tenancy/tenant-context.js";
 import { ChatMessageDao } from "../daos/chat-message.dao.js";
 import { canAccessConversation } from "../helpers/chats.helpers.js";
@@ -20,7 +22,7 @@ interface Connection {
   ws: WebSocket;
   tenantId: string;
   userId: string;
-  roles: readonly UserRole[];
+  roles: readonly string[];
   permissions: ReadonlySet<Permission>;
 }
 
@@ -109,7 +111,10 @@ export class ChatRealtimeService {
         tenantId: access.tenantId,
         userId: access.id,
         roles: access.roles,
-        permissions: effectivePermissions(access.roles, access.isPlatformAdmin),
+        permissions: effectivePermissionsFromSets(
+          [toPermissions(access.permissions)],
+          access.isPlatformAdmin,
+        ),
       };
     } catch {
       return null;

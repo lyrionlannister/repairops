@@ -410,12 +410,16 @@ export class AuthService {
   // Listado ligero para poblar los <Select> de empleado en otros modulos.
   async listEmployees(): Promise<
     Array<
-      Pick<User, "id" | "publicId" | "firstName" | "lastName" | "isActive"> & { roles: string[] }
+      Pick<User, "id" | "publicId" | "firstName" | "lastName" | "isActive"> & {
+        roles: string[];
+        systemRoleKeys: string[];
+      }
     >
   > {
-    const [users, roles] = await Promise.all([
+    const [users, roles, systemRoleKeys] = await Promise.all([
       this.userDao.findAll(),
       this.userRoleDao.findAllOfTenant(),
+      this.userRoleDao.findSystemRoleKeysOfTenant(),
     ]);
     return users.map(({ id, publicId, firstName, lastName, isActive }) => ({
       id,
@@ -424,6 +428,7 @@ export class AuthService {
       lastName,
       isActive,
       roles: roles.get(String(id)) ?? [],
+      systemRoleKeys: systemRoleKeys.get(String(id)) ?? [],
     }));
   }
 

@@ -53,6 +53,24 @@ export class UserRoleDao extends TenantScopedDao<UserRoleAssignment> {
     return result;
   }
 
+  // Claves de sistema de los roles de cada usuario (roles propios no aportan
+  // clave). Key: id interno del usuario. Para filtros por rol fijo del
+  // sistema, p. ej. técnicos asignables a una nota.
+  async findSystemRoleKeysOfTenant(): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    for (const assignment of await this.scoped("assignment")
+      .leftJoinAndSelect("assignment.role", "role")
+      .getMany()) {
+      const systemKey = assignment.role?.systemKey;
+      if (!systemKey) continue;
+      result.set(String(assignment.userId), [
+        ...(result.get(String(assignment.userId)) ?? []),
+        systemKey,
+      ]);
+    }
+    return result;
+  }
+
   async findUsersOfRole(roleId: string): Promise<string[]> {
     const assignments = await this.scoped("assignment")
       .andWhere("assignment.roleId = :roleId", { roleId })

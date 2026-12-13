@@ -1,5 +1,5 @@
 import { ArrayUnique, IsArray, IsIn, IsOptional, IsString, MaxLength } from "class-validator";
-import { TENANT_PERMISSIONS, type TenantPermission } from "../../permissions.js";
+import { TENANT_PERMISSIONS, type TenantPermission } from "../permissions.js";
 
 export class UpdateRoleDto {
   @IsOptional()

@@ -342,6 +342,21 @@ export function effectivePermissionsFromSets(
   return permissions;
 }
 
+const PERMISSION_CATALOG: ReadonlySet<string> = new Set([
+  ...TENANT_PERMISSIONS,
+  ...PLATFORM_PERMISSIONS,
+]);
+
+// La base guarda permisos como texto (role_permissions.permission): al leerlos
+// se descartan los que ya no estén en el catálogo en vez de confiar en el cast.
+export function toPermissions(values: readonly string[]): Permission[] {
+  return values.filter((value): value is Permission => PERMISSION_CATALOG.has(value));
+}
+
+export function isSystemRoleKey(value: string): value is SystemRoleKey {
+  return (SYSTEM_ROLE_KEYS as readonly string[]).includes(value);
+}
+
 export interface RoleCatalogEntry {
   role: UserRole;
   permissions: readonly TenantPermission[];

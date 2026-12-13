@@ -11,8 +11,7 @@ import {
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { User } from "../../auth/entities/user.entity.js";
-import type { SystemRoleKey } from "../permissions.js";
-import { RolePermission } from "./role-permission.entity.js";
+import type { SystemRoleKey, TenantPermission } from "../permissions.js";
 
 // Un rol pertenece a un solo tenant: editarlo solo afecta a ese taller.
 // `claveSistema` solo existe en los 4 roles sembrados (owner, cashier,
@@ -20,6 +19,10 @@ import { RolePermission } from "./role-permission.entity.js";
 @Entity("roles")
 @Index("IDX_roles_tenant", ["tenantId"])
 @Index("UQ_roles_tenant_slug", ["tenantId", "slug"], { unique: true })
+@Index("UQ_roles_tenant_clave_sistema", ["tenantId", "systemKey"], {
+  unique: true,
+  where: '"clave_sistema" IS NOT NULL',
+})
 export class Role extends BaseEntity {
   @Column({ type: "bigint", name: "tenant_id" })
   tenantId!: string;
@@ -50,8 +53,10 @@ export class Role extends BaseEntity {
   @JoinColumn({ name: "creado_por", foreignKeyConstraintName: "FK_roles_creado_por" })
   createdByUser?: User;
 
-  @OneToMany(() => RolePermission, (rolePermission) => rolePermission.role)
-  rolePermissions?: RolePermission[];
+  // Relación por nombre y tipo estructural: importar RolePermission aquí
+  // crearía un ciclo Role <-> RolePermission (gate de arquitectura).
+  @OneToMany("RolePermission", "role")
+  rolePermissions?: Array<{ permission: TenantPermission }>;
 
   @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;

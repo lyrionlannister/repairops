@@ -1,6 +1,10 @@
 import { Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../../identity/auth/middlewares/auth.middleware.js";
-import { effectivePermissionsFromSets } from "../../identity/authz/permissions.js";
+import {
+  effectivePermissionsFromSets,
+  isSystemRoleKey,
+  toPermissions,
+} from "../../identity/authz/permissions.js";
 import { runWithTenant, type BranchScope } from "./tenant-context.js";
 import { preparedQuery } from "../database/prepared-query.js";
 import { container } from "tsyringe";
@@ -19,6 +23,9 @@ export interface Access {
   tenantId: string;
   // PublicIds de los roles del usuario en este tenant (roles por tenant).
   roles: string[];
+  // Claves de sistema de esos roles (null en roles propios): lo que aún se
+  // decide por clave fija, como los topes de descuento por rol.
+  systemRoleKeys: string[];
   // ¿Tiene el rol owner del tenant? Solo el owner ve todas las sucursales;
   // un rol personalizado con los 57 permisos sigue limitado a su sucursal.
   isOwner: boolean;
@@ -42,6 +49,7 @@ export async function loadAccess(
             s.status AS "subscriptionStatus",
             (u.email_verificado_en IS NOT NULL) AS "emailVerified",
             COALESCE(array_agg(DISTINCT r.public_id::text) FILTER (WHERE r.public_id IS NOT NULL), '{}') AS "roles",
+            COALESCE(array_agg(DISTINCT r.clave_sistema) FILTER (WHERE r.clave_sistema IS NOT NULL), '{}') AS "systemRoleKeys",
             COALESCE(bool_or(r.clave_sistema = 'owner'), false) AS "isOwner",
             COALESCE(array_agg(DISTINCT rp.permission) FILTER (WHERE rp.permission IS NOT NULL), '{}') AS "permissions"
      FROM usuarios u
@@ -143,11 +151,15 @@ export const tenantMiddleware = async (
       });
       return;
     }
-    const permissions = effectivePermissionsFromSets([access.permissions], access.isPlatformAdmin);
+    const permissions = effectivePermissionsFromSets(
+      [toPermissions(access.permissions)],
+      access.isPlatformAdmin,
+    );
     user.id = access.id;
     user.tenantId = access.tenantId;
     const tenantId = access.tenantId;
     user.roles = access.roles;
+    user.systemRoleKeys = access.systemRoleKeys.filter(isSystemRoleKey);
     user.isPlatformAdmin = access.isPlatformAdmin;
     user.permissions = permissions;
     const branch = access.isOwner ? null : await loadBranchScope(tenantId, user.id);
