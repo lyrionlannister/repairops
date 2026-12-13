@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useNavigate } from "react-router";
 import { describeDevices } from "../utils/devices";
 import { Ban, Pencil, Printer, Trash2 } from "lucide-react";
@@ -7,9 +8,13 @@ import { ConfirmModal } from "@ui/modal/confirm-modal";
 import { PageShell } from "@common/components/page-shell/page-shell";
 import { useRepairNoteDetail } from "../hooks/use-repair-note-detail";
 import { RepairNoteDetailSummary } from "../components/repair-note-detail-summary";
-import { RepairNoteDeliveryModal } from "../components/repair-note-delivery-modal";
 import { RepairNoteDetailSkeleton } from "../components/repair-note-detail-skeleton";
 import { PageShellSkeleton } from "@common/components/page-shell/page-shell-skeleton";
+
+// El modal arrastra flatpickr (~53 KB); solo se baja al abrir la entrega.
+const RepairNoteDeliveryModal = lazy(async () => ({
+  default: (await import("../components/repair-note-delivery-modal")).RepairNoteDeliveryModal,
+}));
 
 export const RepairNoteDetailPage: React.FC = () => {
   const navigate = useNavigate();
@@ -103,7 +108,11 @@ export const RepairNoteDetailPage: React.FC = () => {
         }
       />
 
-      <RepairNoteDeliveryModal {...deliveryModalProps} />
+      {deliveryModalProps.isOpen && (
+        <Suspense fallback={null}>
+          <RepairNoteDeliveryModal {...deliveryModalProps} />
+        </Suspense>
+      )}
 
       <ConfirmModal
         isOpen={confirm === "cancel"}
