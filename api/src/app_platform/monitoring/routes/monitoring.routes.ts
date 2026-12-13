@@ -11,6 +11,11 @@ export const createMonitoringRouter = (controller: MonitoringController): Router
   const router = Router();
   router.use(authMiddleware, tenantMiddleware);
   router.get(
+    "/monitoring/system",
+    requirePlatformPermission("platform.monitoring.read"),
+    controller.system,
+  );
+  router.get(
     "/monitoring/queues",
     requirePlatformPermission("platform.monitoring.read"),
     controller.listQueues,

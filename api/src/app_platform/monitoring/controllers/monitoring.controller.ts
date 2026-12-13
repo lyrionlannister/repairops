@@ -2,12 +2,24 @@ import type { Request, Response } from "express";
 import { singleton } from "tsyringe";
 import { sendError } from "../../../core/http/error-response.js";
 import { QueueMonitoringService } from "../services/queue-monitoring.service.js";
+import { SystemMonitoringService } from "../services/system-monitoring.service.js";
 
 // Monitoreo de plataforma: las rutas exigen platform.monitoring.* (solo
 // isPlatformAdmin). Ningún usuario de tenant llega aquí.
 @singleton()
 export class MonitoringController {
-  constructor(private queueMonitoring: QueueMonitoringService) {}
+  constructor(
+    private queueMonitoring: QueueMonitoringService,
+    private systemMonitoring: SystemMonitoringService,
+  ) {}
+
+  system = async (_req: Request, res: Response): Promise<void> => {
+    try {
+      res.status(200).json(await this.systemMonitoring.report());
+    } catch (error) {
+      sendError(res, error, 500, "Error al consultar el estado del sistema");
+    }
+  };
 
   listQueues = async (_req: Request, res: Response): Promise<void> => {
     try {
