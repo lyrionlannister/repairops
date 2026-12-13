@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
+import { Column, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import type { TenantPermission } from "../permissions.js";
 import { Role } from "./role.entity.js";

@@ -484,7 +484,7 @@ describe("AuthService.createEmployee", () => {
         lastName: "Y",
         email: "x@example.com",
         password: "whatever123",
-        roles: roles as never,
+        roles,
       }),
     ).rejects.toThrow(message);
     expect(userDao.create).not.toHaveBeenCalled();

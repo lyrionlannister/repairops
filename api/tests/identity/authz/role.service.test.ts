@@ -24,7 +24,7 @@ const asRole = (partial: Partial<Role>): Role =>
     updatedAt: new Date(),
     rolePermissions: [],
     ...partial,
-  }) as Role;
+  });
 
 const ownerRole = (): Role =>
   asRole({
@@ -37,7 +37,7 @@ const ownerRole = (): Role =>
     rolePermissions: ROLE_PERMISSIONS.owner.map((permission) => ({
       roleId: "owner-id",
       permission,
-    })) as Role["rolePermissions"],
+    })),
   });
 
 const customRole = (): Role =>
