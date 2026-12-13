@@ -11,6 +11,7 @@ import type { ServiceTypeDao } from "../../../../src/commerce/service-types/daos
 import type { InventoryItemDao } from "../../../../src/commerce/inventory/daos/inventory-item.dao.js";
 import type { PriceListDao } from "../../../../src/commerce/price-list/daos/price-list.dao.js";
 import type { AuditLogService } from "../../../../src/core/audit/services/audit-log.service.js";
+import { findByIdsReturning } from "../../../support/find-by-ids.mock.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 
 // Transacción falsa instalada con spyOn sobre el AppDataSource real: ejecuta
@@ -49,7 +50,7 @@ function makeService(overrides: {
     { getById: vi.fn().mockResolvedValue(null) } as unknown as RepairNoteService,
     {} as unknown as ServiceTypeDao,
     {
-      findById: vi.fn().mockResolvedValue(overrides.inventoryItem ?? null),
+      findByIds: findByIdsReturning(overrides.inventoryItem),
     } as unknown as InventoryItemDao,
     {
       findBySupplierAndModel: vi.fn().mockResolvedValue(overrides.listPrice ?? null),

@@ -9,6 +9,7 @@ import type { SaleItemDao } from "../../../../src/commerce/inventory/daos/sale-i
 import type { CashSessionDao } from "../../../../src/commerce/cash/daos/cash-session.dao.js";
 import type { InventoryService } from "../../../../src/commerce/inventory/services/inventory.service.js";
 import type { LocalService } from "../../../../src/app_platform/local/services/local.service.js";
+import { findByIdsReturning } from "../../../support/find-by-ids.mock.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 
 // Transacción falsa instalada con spyOn sobre el AppDataSource real: ejecuta
@@ -54,7 +55,7 @@ function makeService() {
       findById: vi.fn().mockResolvedValue({ id: "sale-1", totalValue: "60.00" }),
     } as unknown as SaleDao,
     {
-      findById: vi.fn().mockResolvedValue({
+      findByIds: findByIdsReturning({
         id: "si-1",
         saleId: "sale-1",
         lineType: "inventory_item",

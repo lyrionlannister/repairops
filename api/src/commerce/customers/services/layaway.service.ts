@@ -60,8 +60,9 @@ export class LayawayService {
   // de la lista de precios aplicable del tenant (proveedor + modelo). Si no
   // coincide con ninguno, el cliente está intentando fijar el precio.
   private async validateItemPrices(items: LayawayItemInput[]): Promise<void> {
+    const inventoryItems = await this.itemDao.findByIds(items.map((item) => item.inventoryItemId));
     for (const item of items) {
-      const inventoryItem = await this.itemDao.findById(item.inventoryItemId);
+      const inventoryItem = inventoryItems.get(String(item.inventoryItemId));
       if (!inventoryItem) throw new BusinessError("No encontramos el producto en el inventario");
       const price = new Decimal(item.unitPrice);
       if (price.equals(new Decimal(inventoryItem.salePrice))) continue;

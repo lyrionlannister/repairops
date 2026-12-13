@@ -10,6 +10,7 @@ import type { CashSessionDao } from "../../../../src/commerce/cash/daos/cash-ses
 import type { InventoryItemDao } from "../../../../src/commerce/inventory/daos/inventory-item.dao.js";
 import type { InventoryReservationService } from "../../../../src/commerce/inventory/services/inventory-reservation.service.js";
 import type { PriceListDao } from "../../../../src/commerce/price-list/daos/price-list.dao.js";
+import { findByIdsReturning } from "../../../support/find-by-ids.mock.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 
 // Transacción falsa instalada con spyOn sobre el AppDataSource real: ejecuta
@@ -40,7 +41,7 @@ function makeService(inventoryItem: Record<string, unknown> | null) {
     {
       findById: vi.fn().mockResolvedValue({ localId: "local-1", status: "open" }),
     } as unknown as CashSessionDao,
-    { findById: vi.fn().mockResolvedValue(inventoryItem) } as unknown as InventoryItemDao,
+    { findByIds: findByIdsReturning(inventoryItem) } as unknown as InventoryItemDao,
     { reserve: vi.fn().mockResolvedValue(undefined) } as unknown as InventoryReservationService,
     { findBySupplierAndModel: vi.fn().mockResolvedValue(null) } as unknown as PriceListDao,
     { getConfig: vi.fn().mockResolvedValue({ timeZone: "America/Mexico_City" }) } as unknown as LocalService,
