@@ -19,7 +19,6 @@ import { inventoryDescription } from "../utils/stock";
 export const InventoryPage = () => {
   const { workingBranchId } = useBranch();
   const { saving, remove, bulkImport, registerMovement } = useInventory();
-  const supplierName = useSupplierName();
   const { can } = usePermissions();
   const canManage = can("inventory.manage");
   const navigate = useNavigate();
@@ -48,6 +47,7 @@ export const InventoryPage = () => {
     closeMovement,
     handleMovementSubmit,
   } = useInventoryPage({ branchId: workingBranchId, remove, bulkImport, registerMovement });
+  const supplierName = useSupplierName(list.items.map((item) => item.supplierId));
 
   return (
     <PageShell
