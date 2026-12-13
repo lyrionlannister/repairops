@@ -2,9 +2,15 @@ import { useLocation } from "react-router";
 
 import { Skeleton } from "@ui/skeleton/skeleton";
 import { PageShellFrame } from "./page-shell-frame";
+import { PageShellHeading } from "./page-shell-heading";
 import type { PageShellSkeletonProps } from "../../props/page-shell-skeleton-props";
 
-export const PageShellSkeleton = ({ scrollHeader, children }: PageShellSkeletonProps) => {
+export const PageShellSkeleton = ({
+  title,
+  description,
+  scrollHeader,
+  children,
+}: PageShellSkeletonProps) => {
   const { pathname } = useLocation();
 
   return (
@@ -12,10 +18,14 @@ export const PageShellSkeleton = ({ scrollHeader, children }: PageShellSkeletonP
       showBack={pathname !== "/home"}
       scrollHeader={scrollHeader}
       heading={
-        <>
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-5 w-72 max-w-full" />
-        </>
+        title && description ? (
+          <PageShellHeading title={title} description={description} />
+        ) : (
+          <>
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-5 w-72 max-w-full" />
+          </>
+        )
       }
     >
       <div aria-busy="true" className="flex flex-1 flex-col gap-6">

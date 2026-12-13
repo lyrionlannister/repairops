@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ConversationListSkeleton } from "../components/conversation-list-skeleton";
+import { CHATS_PAGE_META } from "../utils/page-meta";
 import { Skeleton } from "@ui/skeleton/skeleton";
 import { Search, Bot, User, ArrowLeftRight, ArrowLeft } from "lucide-react";
 import { useConversations } from "../hooks/use-conversations";
@@ -39,7 +40,7 @@ export const ChatsPage: React.FC = () => {
   const avatarColor = selectedConversation ? getAvatarColor(selectedConversation.sessionId) : "";
 
   return (
-    <PageShell title="Chats" description="Conversaciones de WhatsApp">
+    <PageShell {...CHATS_PAGE_META}>
       <div className="flex min-h-125 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-soft dark:border-gray-700 dark:bg-[#111B21]">
         <div className="flex flex-1 overflow-hidden">
           {/* Panel izquierdo -- en mobile es la pantalla completa hasta elegir un chat, luego se oculta */}

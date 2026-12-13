@@ -7,6 +7,20 @@ export const MAX_PAGE_SIZE = 100;
 
 // Orden estable de claves: el mismo filtro produce siempre la misma cadena, asi la
 // cadena sirve de dependencia de efectos sin re-disparar por un objeto nuevo.
+export const serverListUrl = (
+  path: string,
+  filterKey: string,
+  page: number,
+  pageSize: number,
+  search = "",
+): string => {
+  const params = new URLSearchParams(filterKey);
+  params.set("page", String(page));
+  params.set("pageSize", String(pageSize));
+  if (search.trim()) params.set("search", search.trim());
+  return `${path}?${params.toString()}`;
+};
+
 export const buildQuery = (filters: ServerListFilters): string => {
   const params = new URLSearchParams();
   for (const key of Object.keys(filters).sort()) {

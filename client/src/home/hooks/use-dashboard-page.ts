@@ -1,10 +1,10 @@
 import { useApiClient } from "@common/hooks/use-api-client";
 import { useBranch } from "@common/hooks/use-branch";
 import { usePermissions } from "@common/hooks/use-permissions";
-import { ALL_BRANCHES } from "@common/contexts/branch-context";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { dayLabel, formatLastInteraction, toChartValue } from "../utils/dashboard-metrics";
+import { dashboardUrls } from "../utils/dashboard-urls";
 import type {
   SummaryResponse,
   SeriesResponse,
@@ -54,27 +54,16 @@ export const useDashboardPage = () => {
     [apiClient],
   );
 
-  // "Todas" (solo owner) no manda branchId: el API suma todas las sucursales.
-  const branchQuery =
-    activeBranchId && activeBranchId !== ALL_BRANCHES
-      ? `&branchId=${encodeURIComponent(activeBranchId)}`
-      : "";
+  const urls = useMemo(() => dashboardUrls(activeBranchId, year), [activeBranchId, year]);
 
   useEffect(() => {
-    load<SummaryResponse>(`/dashboard/summary?${branchQuery.slice(1)}`, setSummary).catch(
-      console.error,
-    );
-    load<SeriesResponse>(`/dashboard/series?granularity=day${branchQuery}`, setDaily).catch(
-      console.error,
-    );
-  }, [load, branchQuery]);
+    load<SummaryResponse>(urls.summary, setSummary).catch(console.error);
+    load<SeriesResponse>(urls.daily, setDaily).catch(console.error);
+  }, [load, urls.summary, urls.daily]);
 
   useEffect(() => {
-    load<SeriesResponse>(
-      `/dashboard/series?granularity=month&year=${year}${branchQuery}`,
-      setMonthly,
-    ).catch(console.error);
-  }, [load, year, branchQuery]);
+    load<SeriesResponse>(urls.monthly, setMonthly).catch(console.error);
+  }, [load, urls.monthly]);
 
   // Por permiso y no por la respuesta: el grid queda fijo desde el primer render.
   const showMoney = can("dashboard.money");

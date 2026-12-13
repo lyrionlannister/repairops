@@ -2,6 +2,7 @@ import { useLocation } from "react-router";
 
 import { PageMeta } from "@common/pages/page-meta";
 import { PageShellFrame } from "./page-shell-frame";
+import { PageShellHeading } from "./page-shell-heading";
 import type { PageShellProps } from "../../props/page-shell-props";
 
 export const PageShell = ({
@@ -20,14 +21,7 @@ export const PageShell = ({
         showBack={pathname !== "/home"}
         scrollHeader={scrollHeader}
         action={action}
-        heading={
-          <>
-            <h1 className="text-2xl font-semibold tracking-tight text-brand-600 dark:text-brand-400">
-              {title}
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">{description}</p>
-          </>
-        }
+        heading={<PageShellHeading title={title} description={description} />}
       >
         {children}
       </PageShellFrame>

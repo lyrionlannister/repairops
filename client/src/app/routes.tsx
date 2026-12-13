@@ -1,55 +1,182 @@
 import { AuthPage } from "../identity/auth/pages/auth-page";
+import { DASHBOARD_PAGE_META } from "../home/utils/page-meta";
+import { CHATS_PAGE_META } from "../messaging/chats/utils/page-meta";
+import { REPAIR_NOTES_PAGE_META } from "../commerce/repair-notes/utils/page-meta";
+import { CASH_PAGE_META } from "../commerce/cash/utils/page-meta";
+import { QUICK_SALE_PAGE_META } from "../commerce/inventory/utils/page-meta";
 import { lazyPage } from "./lazy-page";
+import {
+  chatsPrefetch,
+  dashboardPrefetch,
+  inventoryPrefetch,
+  quickSalePrefetch,
+  repairNoteDetailPrefetch,
+  repairNotesPrefetch,
+} from "./route-prefetch";
 const ChatsPage = lazyPage(() => import("../messaging/chats/pages/chats-page"), "ChatsPage");
 const RegisterPage = lazyPage(() => import("../identity/auth/pages/register-page"), "RegisterPage");
-const VerifyEmailPage = lazyPage(() => import("../identity/auth/pages/verify-email-page"), "VerifyEmailPage");
-const OnboardingBusinessPage = lazyPage(() => import("../identity/auth/pages/onboarding-business-page"), "OnboardingBusinessPage");
-const OnboardingPlanPage = lazyPage(() => import("../identity/auth/pages/onboarding-plan-page"), "OnboardingPlanPage");
+const VerifyEmailPage = lazyPage(
+  () => import("../identity/auth/pages/verify-email-page"),
+  "VerifyEmailPage",
+);
+const OnboardingBusinessPage = lazyPage(
+  () => import("../identity/auth/pages/onboarding-business-page"),
+  "OnboardingBusinessPage",
+);
+const OnboardingPlanPage = lazyPage(
+  () => import("../identity/auth/pages/onboarding-plan-page"),
+  "OnboardingPlanPage",
+);
 const NotFound = lazyPage(() => import("../core/common/pages/not-found"), "NotFound");
 const HomePage = lazyPage(() => import("../home/pages/home-page"), "HomePage");
 const UsersPage = lazyPage(() => import("../identity/users/pages/users-page"), "UsersPage");
-const UserFormPage = lazyPage(() => import("../identity/users/pages/user-form-page"), "UserFormPage");
+const UserFormPage = lazyPage(
+  () => import("../identity/users/pages/user-form-page"),
+  "UserFormPage",
+);
 const LocalPage = lazyPage(() => import("../app_platform/local/pages/local-page"), "LocalPage");
-const TenantsPage = lazyPage(() => import("../app_platform/billing/pages/tenants-page"), "TenantsPage");
-const BillingOverviewPage = lazyPage(() => import("../app_platform/billing/pages/billing-overview-page"), "BillingOverviewPage");
-const TenantSubscriptionPage = lazyPage(() => import("../app_platform/billing/pages/tenant-subscription-page"), "TenantSubscriptionPage");
+const TenantsPage = lazyPage(
+  () => import("../app_platform/billing/pages/tenants-page"),
+  "TenantsPage",
+);
+const BillingOverviewPage = lazyPage(
+  () => import("../app_platform/billing/pages/billing-overview-page"),
+  "BillingOverviewPage",
+);
+const TenantSubscriptionPage = lazyPage(
+  () => import("../app_platform/billing/pages/tenant-subscription-page"),
+  "TenantSubscriptionPage",
+);
 const ProfilePage = lazyPage(() => import("../identity/auth/pages/profile-page"), "ProfilePage");
-const RepairNotesPage = lazyPage(() => import("../commerce/repair-notes/pages/repair-notes-page"), "RepairNotesPage");
-const RepairNoteFormPage = lazyPage(() => import("../commerce/repair-notes/pages/repair-note-form-page"), "RepairNoteFormPage");
-const RepairNotePrintPage = lazyPage(() => import("../commerce/repair-notes/pages/repair-note-print-page"), "RepairNotePrintPage");
-const RepairNoteDetailPage = lazyPage(() => import("../commerce/repair-notes/pages/repair-note-detail-page"), "RepairNoteDetailPage");
-const MessageTemplatesPage = lazyPage(() => import("../messaging/message-templates/pages/message-templates-page"), "MessageTemplatesPage");
-const MessageTemplateFormPage = lazyPage(() => import("../messaging/message-templates/pages/message-template-form-page"), "MessageTemplateFormPage");
-const WhatsappOfficialPage = lazyPage(() => import("../messaging/whatsapp-official/pages/whatsapp-official-page"), "WhatsappOfficialPage");
-const PriceListPage = lazyPage(() => import("../commerce/price-list/pages/price-list-page"), "PriceListPage");
-const PriceListItemFormPage = lazyPage(() => import("../commerce/price-list/pages/price-list-item-form-page"), "PriceListItemFormPage");
-const ImportPriceListPage = lazyPage(() => import("../commerce/price-list/pages/import-price-list-page"), "ImportPriceListPage");
-const InventoryPage = lazyPage(() => import("../commerce/inventory/pages/inventory-page"), "InventoryPage");
-const InventoryItemFormPage = lazyPage(() => import("../commerce/inventory/pages/inventory-item-form-page"), "InventoryItemFormPage");
-const QuickSalePage = lazyPage(() => import("../commerce/inventory/pages/quick-sale-page"), "QuickSalePage");
+const RepairNotesPage = lazyPage(
+  () => import("../commerce/repair-notes/pages/repair-notes-page"),
+  "RepairNotesPage",
+);
+const RepairNoteFormPage = lazyPage(
+  () => import("../commerce/repair-notes/pages/repair-note-form-page"),
+  "RepairNoteFormPage",
+);
+const RepairNotePrintPage = lazyPage(
+  () => import("../commerce/repair-notes/pages/repair-note-print-page"),
+  "RepairNotePrintPage",
+);
+const RepairNoteDetailPage = lazyPage(
+  () => import("../commerce/repair-notes/pages/repair-note-detail-page"),
+  "RepairNoteDetailPage",
+);
+const MessageTemplatesPage = lazyPage(
+  () => import("../messaging/message-templates/pages/message-templates-page"),
+  "MessageTemplatesPage",
+);
+const MessageTemplateFormPage = lazyPage(
+  () => import("../messaging/message-templates/pages/message-template-form-page"),
+  "MessageTemplateFormPage",
+);
+const WhatsappOfficialPage = lazyPage(
+  () => import("../messaging/whatsapp-official/pages/whatsapp-official-page"),
+  "WhatsappOfficialPage",
+);
+const PriceListPage = lazyPage(
+  () => import("../commerce/price-list/pages/price-list-page"),
+  "PriceListPage",
+);
+const PriceListItemFormPage = lazyPage(
+  () => import("../commerce/price-list/pages/price-list-item-form-page"),
+  "PriceListItemFormPage",
+);
+const ImportPriceListPage = lazyPage(
+  () => import("../commerce/price-list/pages/import-price-list-page"),
+  "ImportPriceListPage",
+);
+const InventoryPage = lazyPage(
+  () => import("../commerce/inventory/pages/inventory-page"),
+  "InventoryPage",
+);
+const InventoryItemFormPage = lazyPage(
+  () => import("../commerce/inventory/pages/inventory-item-form-page"),
+  "InventoryItemFormPage",
+);
+const QuickSalePage = lazyPage(
+  () => import("../commerce/inventory/pages/quick-sale-page"),
+  "QuickSalePage",
+);
 const SalesPage = lazyPage(() => import("../commerce/inventory/pages/sales-page"), "SalesPage");
 const ReturnPage = lazyPage(() => import("../commerce/returns/pages/return-page"), "ReturnPage");
-const InventoryTransfersPage = lazyPage(() => import("../commerce/inventory/pages/inventory-transfers-page"), "InventoryTransfersPage");
-const InventoryCountPage = lazyPage(() => import("../commerce/inventory/pages/inventory-count-page"), "InventoryCountPage");
-const LayawaysPage = lazyPage(() => import("../commerce/customers/pages/layaways-page"), "LayawaysPage");
-const LayawayFormPage = lazyPage(() => import("../commerce/customers/pages/layaway-form-page"), "LayawayFormPage");
+const InventoryTransfersPage = lazyPage(
+  () => import("../commerce/inventory/pages/inventory-transfers-page"),
+  "InventoryTransfersPage",
+);
+const InventoryCountPage = lazyPage(
+  () => import("../commerce/inventory/pages/inventory-count-page"),
+  "InventoryCountPage",
+);
+const LayawaysPage = lazyPage(
+  () => import("../commerce/customers/pages/layaways-page"),
+  "LayawaysPage",
+);
+const LayawayFormPage = lazyPage(
+  () => import("../commerce/customers/pages/layaway-form-page"),
+  "LayawayFormPage",
+);
 const QuotesPage = lazyPage(() => import("../commerce/quotes/pages/quotes-page"), "QuotesPage");
-const QuoteFormPage = lazyPage(() => import("../commerce/quotes/pages/quote-form-page"), "QuoteFormPage");
-const QuotePrintPage = lazyPage(() => import("../commerce/quotes/pages/quote-print-page"), "QuotePrintPage");
+const QuoteFormPage = lazyPage(
+  () => import("../commerce/quotes/pages/quote-form-page"),
+  "QuoteFormPage",
+);
+const QuotePrintPage = lazyPage(
+  () => import("../commerce/quotes/pages/quote-print-page"),
+  "QuotePrintPage",
+);
 const CashPage = lazyPage(() => import("../commerce/cash/pages/cash-page"), "CashPage");
-const CashCutPrintPage = lazyPage(() => import("../commerce/cash/pages/cash-cut-print-page"), "CashCutPrintPage");
-const SuppliersPage = lazyPage(() => import("../commerce/suppliers/pages/suppliers-page"), "SuppliersPage");
-const SupplierFormPage = lazyPage(() => import("../commerce/suppliers/pages/supplier-form-page"), "SupplierFormPage");
-const BranchesPage = lazyPage(() => import("../identity/branches/pages/branches-page"), "BranchesPage");
-const BranchFormPage = lazyPage(() => import("../identity/branches/pages/branch-form-page"), "BranchFormPage");
-const CustomersPage = lazyPage(() => import("../commerce/customers/pages/customers-page"), "CustomersPage");
-const ReportsPage = lazyPage(() => import("../reporting/reports/pages/reports-page"), "ReportsPage");
-const CustomerFormPage = lazyPage(() => import("../commerce/customers/pages/customer-form-page"), "CustomerFormPage");
-const CustomerDetailPage = lazyPage(() => import("../commerce/customers/pages/customer-detail-page"), "CustomerDetailPage");
-const CustomerDevicesPage = lazyPage(() => import("../commerce/customers/pages/customer-devices-page"), "CustomerDevicesPage");
+const CashCutPrintPage = lazyPage(
+  () => import("../commerce/cash/pages/cash-cut-print-page"),
+  "CashCutPrintPage",
+);
+const SuppliersPage = lazyPage(
+  () => import("../commerce/suppliers/pages/suppliers-page"),
+  "SuppliersPage",
+);
+const SupplierFormPage = lazyPage(
+  () => import("../commerce/suppliers/pages/supplier-form-page"),
+  "SupplierFormPage",
+);
+const BranchesPage = lazyPage(
+  () => import("../identity/branches/pages/branches-page"),
+  "BranchesPage",
+);
+const BranchFormPage = lazyPage(
+  () => import("../identity/branches/pages/branch-form-page"),
+  "BranchFormPage",
+);
+const CustomersPage = lazyPage(
+  () => import("../commerce/customers/pages/customers-page"),
+  "CustomersPage",
+);
+const ReportsPage = lazyPage(
+  () => import("../reporting/reports/pages/reports-page"),
+  "ReportsPage",
+);
+const CustomerFormPage = lazyPage(
+  () => import("../commerce/customers/pages/customer-form-page"),
+  "CustomerFormPage",
+);
+const CustomerDetailPage = lazyPage(
+  () => import("../commerce/customers/pages/customer-detail-page"),
+  "CustomerDetailPage",
+);
+const CustomerDevicesPage = lazyPage(
+  () => import("../commerce/customers/pages/customer-devices-page"),
+  "CustomerDevicesPage",
+);
 
-const ForgotPasswordPage = lazyPage(() => import("../identity/auth/pages/forgot-password-page"), "ForgotPasswordPage");
-const ResetPasswordPage = lazyPage(() => import("../identity/auth/pages/reset-password-page"), "ResetPasswordPage");
+const ForgotPasswordPage = lazyPage(
+  () => import("../identity/auth/pages/forgot-password-page"),
+  "ForgotPasswordPage",
+);
+const ResetPasswordPage = lazyPage(
+  () => import("../identity/auth/pages/reset-password-page"),
+  "ResetPasswordPage",
+);
 
 export const publicRoutes = [
   {
@@ -89,11 +216,15 @@ export const publicRoutes = [
 export const protectedRoutes = [
   {
     path: "/home",
+    meta: DASHBOARD_PAGE_META,
     element: <HomePage />,
+    prefetch: dashboardPrefetch,
   },
   {
     path: "/messaging/chats",
+    meta: CHATS_PAGE_META,
     element: <ChatsPage />,
+    prefetch: chatsPrefetch,
   },
   {
     path: "/identity/users",
@@ -129,7 +260,9 @@ export const protectedRoutes = [
   },
   {
     path: "/commerce/repair-notes",
+    meta: REPAIR_NOTES_PAGE_META,
     element: <RepairNotesPage />,
+    prefetch: repairNotesPrefetch,
   },
   {
     path: "/commerce/repair-notes/new",
@@ -138,6 +271,7 @@ export const protectedRoutes = [
   {
     path: "/commerce/repair-notes/:id",
     element: <RepairNoteDetailPage />,
+    prefetch: repairNoteDetailPrefetch,
   },
   {
     path: "/commerce/repair-notes/:id/edit",
@@ -226,6 +360,7 @@ export const protectedRoutes = [
   {
     path: "/commerce/inventory",
     element: <InventoryPage />,
+    prefetch: inventoryPrefetch,
   },
   {
     path: "/commerce/inventory/new",
@@ -237,7 +372,9 @@ export const protectedRoutes = [
   },
   {
     path: "/commerce/sales/new",
+    meta: QUICK_SALE_PAGE_META,
     element: <QuickSalePage />,
+    prefetch: quickSalePrefetch,
   },
   {
     path: "/commerce/sales",
@@ -281,6 +418,7 @@ export const protectedRoutes = [
   },
   {
     path: "/commerce/cash",
+    meta: CASH_PAGE_META,
     element: <CashPage />,
   },
   {

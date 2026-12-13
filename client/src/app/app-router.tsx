@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 
 import { AppShell } from "../core/common/layouts/app-shell";
+import { RoutePrefetch } from "../core/common/components/route-prefetch";
+import { PageShellSkeleton } from "../core/common/components/page-shell/page-shell-skeleton";
 import { LoginOnlyWhenLoggedOut, ProtectedRoute } from "./auth-guards";
 import { protectedRoutes, publicRoutes } from "./routes";
 
@@ -52,7 +54,19 @@ export const AppRouter = () => {
           }
         >
           {protectedRoutes.map((route, index) => (
-            <Route key={`protected-${index}`} path={route.path} element={route.element} />
+            <Route
+              key={`protected-${index}`}
+              path={route.path}
+              element={
+                <RoutePrefetch prefetch={"prefetch" in route ? route.prefetch : undefined}>
+                  <Suspense
+                    fallback={<PageShellSkeleton {...("meta" in route ? route.meta : {})} />}
+                  >
+                    {route.element}
+                  </Suspense>
+                </RoutePrefetch>
+              }
+            />
           ))}
         </Route>
       </Routes>

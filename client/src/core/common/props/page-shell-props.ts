@@ -16,3 +16,8 @@ export type PageShellFrameProps = {
   scrollHeader?: boolean;
   children: ReactNode;
 };
+
+export type PageShellHeadingProps = {
+  title: string;
+  description: string;
+};

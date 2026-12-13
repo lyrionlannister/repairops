@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApiClient } from "./use-api-client";
 import { useBranch } from "./use-branch";
 import { readApiError } from "../utils/api-error";
-import { SEARCH_DEBOUNCE_MS, buildQuery } from "../utils/server-list";
+import { SEARCH_DEBOUNCE_MS, buildQuery, serverListUrl } from "../utils/server-list";
 import type { PageResponse, ServerListOptions } from "../types/server-list";
 
 // Lista paginada y filtrada en el servidor: una pantalla con miles de filas descarga
@@ -39,12 +39,8 @@ export const useServerList = <T>(path: string, options: ServerListOptions) => {
     const seq = ++requestSeq.current;
     setLoading(true);
     setError(null);
-    const params = new URLSearchParams(filterKey);
-    params.set("page", String(page));
-    params.set("pageSize", String(pageSize));
-    if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
     try {
-      const response = await apiClient(`${path}?${params.toString()}`);
+      const response = await apiClient(serverListUrl(path, filterKey, page, pageSize, debouncedSearch));
       if (!response.ok) throw new Error(await readApiError(response, errorText));
       const data = (await response.json()) as PageResponse<T>;
       if (seq !== requestSeq.current) return;

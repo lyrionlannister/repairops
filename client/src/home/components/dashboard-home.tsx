@@ -1,5 +1,6 @@
 import { MXN_FORMATTER } from "../utils/format";
 import { PageShell } from "@common/components/page-shell/page-shell";
+import { DASHBOARD_PAGE_META } from "../utils/page-meta";
 import { useDashboardPage } from "../hooks/use-dashboard-page";
 import { DashboardRevenueCards } from "./dashboard-revenue-cards";
 import { DashboardSecondaryStats } from "./dashboard-secondary-stats";
@@ -36,11 +37,7 @@ export const DashboardHome: React.FC = () => {
   const currencyFormatter = MXN_FORMATTER;
 
   return (
-    <PageShell
-      scrollHeader
-      title="Panel inicial"
-      description="Métricas operativas del negocio y la atención."
-    >
+    <PageShell {...DASHBOARD_PAGE_META}>
       <section className="grid grid-cols-1 items-start gap-4 md:gap-6 xl:grid-cols-3">
         {showMoney && (
           <div className="flex min-w-0 flex-col gap-4 md:gap-6 xl:col-span-2">

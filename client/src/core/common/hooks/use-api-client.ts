@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { useToast } from "./use-toast";
 import { apiErrorText } from "../utils/api-error";
+import { takePrefetched } from "../utils/prefetch";
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -122,7 +123,10 @@ export const useApiClient = () => {
       // que armar, solo pedirle al navegador que la mande.
       let response: Response;
       try {
-        response = await sendRequest(url, { ...options, credentials: "include" });
+        const prefetched = method === "GET" && !options.body ? takePrefetched(endpoint) : null;
+        response = prefetched
+          ? await prefetched.catch(() => sendRequest(url, { ...options, credentials: "include" }))
+          : await sendRequest(url, { ...options, credentials: "include" });
       } catch (error) {
         if (notify)
           showToast({

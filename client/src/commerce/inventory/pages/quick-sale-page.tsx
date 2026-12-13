@@ -19,6 +19,7 @@ import { SaleCartTotals } from "../components/sale-cart-totals";
 import { SalePaymentsSection } from "../components/sale-payments-section";
 import { QuickSaleLayout } from "../components/quick-sale-layout";
 import { QuickSaleSkeleton } from "../components/quick-sale-skeleton";
+import { QUICK_SALE_PAGE_META } from "../utils/page-meta";
 
 export const QuickSalePage: React.FC = () => {
   const { queue: offlineQueue, isOnline, syncing, submitOrQueue, sync } = useOfflineSalesQueue();
@@ -141,8 +142,7 @@ export const QuickSalePage: React.FC = () => {
 
   return (
     <PageShell
-      title="Venta Rápida"
-      description="Venta de mostrador: cada producto descuenta su stock automáticamente."
+      {...QUICK_SALE_PAGE_META}
     >
       {!isOnline && (
         <Alert
