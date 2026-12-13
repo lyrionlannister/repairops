@@ -28,6 +28,7 @@ export const DashboardHome: React.FC = () => {
     monthDelta,
     recentActivity,
     credit,
+    loading,
   } = useDashboardPage();
 
   const currencyFormatter = MXN_FORMATTER;
@@ -48,6 +49,7 @@ export const DashboardHome: React.FC = () => {
               weeklyRepairRevenue={businessMetrics.weeklyRepairRevenue}
               monthDelta={monthDelta}
               todayDelta={todayDelta}
+              loading={loading}
             />
             <DashboardMainChart
               dailyBusinessSeries={dailyBusinessSeries}
@@ -60,6 +62,7 @@ export const DashboardHome: React.FC = () => {
               weekCount={weekCount}
               totalYear={totalYear}
               year={year}
+              loading={loading}
             />
           </div>
         )}
@@ -73,10 +76,12 @@ export const DashboardHome: React.FC = () => {
               openCashSessions={businessMetrics.openCashSessions}
               onlineUsers={businessMetrics.onlineUsers}
               credit={credit}
+              showCredit={showMoney}
+              loading={loading}
             />
           </div>
           <div className="min-h-0 flex-1">
-            <DashboardRecentActivity recentActivity={recentActivity} />
+            <DashboardRecentActivity recentActivity={recentActivity} loading={loading} />
           </div>
         </div>
       </section>
@@ -88,6 +93,7 @@ export const DashboardHome: React.FC = () => {
           weekCount={weekCount}
           totalYear={totalYear}
           year={year}
+          loading={loading}
         />
       )}
 

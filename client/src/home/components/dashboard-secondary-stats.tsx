@@ -1,3 +1,4 @@
+import { Skeleton } from "@ui/skeleton/skeleton";
 import type { FC } from "react";
 import { Link } from "react-router";
 import { PackageOpen, AlertTriangle, Landmark, Users, ChevronRight, HandCoins } from "lucide-react";
@@ -15,6 +16,8 @@ export const DashboardSecondaryStats: FC<DashboardSecondaryStatsProps> = ({
   openCashSessions,
   onlineUsers,
   credit,
+  showCredit = false,
+  loading = false,
 }) => {
   const { canAny } = usePermissions();
   const rows: OperationRow[] = [
@@ -51,7 +54,19 @@ export const DashboardSecondaryStats: FC<DashboardSecondaryStatsProps> = ({
             tone: OVERDUE_ICON_TONE[credit.overdueLevel],
           },
         ]
-      : []),
+      : loading && showCredit
+        ? [
+            {
+              label: "Créditos",
+              hint: "",
+              value: "",
+              valueClassName: "text-lg",
+              link: OPERATION_LINKS.pendingCredit,
+              icon: <HandCoins />,
+              tone: OVERDUE_ICON_TONE.none,
+            },
+          ]
+        : []),
     {
       label: "Usuarios conectados",
       value: onlineUsers,
@@ -80,7 +95,7 @@ export const DashboardSecondaryStats: FC<DashboardSecondaryStatsProps> = ({
                 <span
                   className={`font-bold ${row.valueClassName ?? "text-xl text-gray-800 dark:text-white/90"}`}
                 >
-                  {row.value}
+                  {loading ? <Skeleton className="h-6 w-10" /> : row.value}
                 </span>
                 {canAny(...row.link.permissions) && (
                   <Link
@@ -93,8 +108,10 @@ export const DashboardSecondaryStats: FC<DashboardSecondaryStatsProps> = ({
                 )}
               </div>
             </div>
-            {row.hint && (
-              <p className="mt-1 pl-13 text-xs text-gray-500 dark:text-gray-400">{row.hint}</p>
+            {row.hint !== undefined && (
+              <p className="mt-1 pl-13 text-xs text-gray-500 dark:text-gray-400">
+                {loading ? <Skeleton className="h-4 w-40" /> : row.hint}
+              </p>
             )}
           </div>
         ))}

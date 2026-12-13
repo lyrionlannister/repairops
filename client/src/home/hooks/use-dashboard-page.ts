@@ -1,5 +1,6 @@
 import { useApiClient } from "@common/hooks/use-api-client";
 import { useBranch } from "@common/hooks/use-branch";
+import { usePermissions } from "@common/hooks/use-permissions";
 import { ALL_BRANCHES } from "@common/contexts/branch-context";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -39,6 +40,7 @@ const EMPTY_COUNTS = {
 export const useDashboardPage = () => {
   const { apiClient } = useApiClient();
   const { activeBranchId } = useBranch();
+  const { can } = usePermissions();
   const year = new Date().getFullYear();
   const [summary, setSummary] = useState<SummaryResponse | null>(null);
   const [daily, setDaily] = useState<SeriesResponse | null>(null);
@@ -74,7 +76,8 @@ export const useDashboardPage = () => {
     ).catch(console.error);
   }, [load, year, branchQuery]);
 
-  const showMoney = Boolean(summary?.money);
+  // Por permiso y no por la respuesta: el grid queda fijo desde el primer render.
+  const showMoney = can("dashboard.money");
 
   const businessMetrics = useMemo(
     () => ({
@@ -131,6 +134,9 @@ export const useDashboardPage = () => {
     monthLabels: MONTH_LABELS,
     year,
     showMoney,
+    loading: summary === null,
+    dailyLoading: daily === null,
+    monthlyLoading: monthly === null,
     businessMetrics,
     dailyBusinessSeries,
     monthlyBusinessSeries,
