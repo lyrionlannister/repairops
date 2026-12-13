@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import Chart from "react-apexcharts";
+import { ApexChart } from "@ui/chart/apex-chart";
 import { buildSubscriptionStatusDonutOptions } from "../utils/chart-options";
 import { STATUS_CHART_COLOR, STATUS_LABELS } from "../utils/format";
 import type { SubscriptionStatus } from "../types/plan";
@@ -22,7 +22,7 @@ export const SubscriptionStatusDonut: FC<SubscriptionStatusDonutProps> = ({
           Todavía no hay talleres registrados.
         </p>
       ) : (
-        <Chart
+        <ApexChart
           options={buildSubscriptionStatusDonutOptions(
             entries.map(([status]) => STATUS_LABELS[status]),
             entries.map(([status]) => STATUS_CHART_COLOR[status]),

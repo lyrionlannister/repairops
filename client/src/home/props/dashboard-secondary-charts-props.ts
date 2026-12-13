@@ -9,4 +9,6 @@ export interface DashboardSecondaryChartsProps {
   // null cuando el rol no ve importes: la gráfica de dinero no se pinta.
   monthlyBusinessSeries: { salesData: number[]; repairsData: number[] } | null;
   currencyFormatter: Intl.NumberFormat;
+  dailyLoading?: boolean;
+  monthlyLoading?: boolean;
 }

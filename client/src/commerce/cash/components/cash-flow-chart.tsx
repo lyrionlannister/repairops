@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import Chart from "react-apexcharts";
+import { ApexChart } from "@ui/chart/apex-chart";
 import { BarChart3 } from "lucide-react";
 import { buildCashFlowOptions } from "../utils/chart-options";
 import type { CashFlowChartProps } from "../props/cash-flow-chart-props";
@@ -16,7 +16,7 @@ export const CashFlowChart: FC<CashFlowChartProps> = ({ flow }) => (
       </div>
     ) : (
       <div className="-mx-2 mt-2 min-w-0 flex-1">
-        <Chart
+        <ApexChart
           options={buildCashFlowOptions(flow.categories)}
           series={[
             { name: "Ingresos", data: flow.income },

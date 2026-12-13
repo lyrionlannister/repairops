@@ -29,6 +29,8 @@ export const DashboardHome: React.FC = () => {
     recentActivity,
     credit,
     loading,
+    dailyLoading,
+    monthlyLoading,
   } = useDashboardPage();
 
   const currencyFormatter = MXN_FORMATTER;
@@ -55,6 +57,7 @@ export const DashboardHome: React.FC = () => {
               dailyBusinessSeries={dailyBusinessSeries}
               dailyBusinessCategories={dailyBusinessCategories}
               currencyFormatter={currencyFormatter}
+              loading={dailyLoading}
             />
             <DashboardConversationStats
               lastInteraction={lastInteraction}
@@ -105,6 +108,8 @@ export const DashboardHome: React.FC = () => {
         year={year}
         monthlyBusinessSeries={showMoney ? monthlyBusinessSeries : null}
         currencyFormatter={currencyFormatter}
+        dailyLoading={dailyLoading}
+        monthlyLoading={monthlyLoading}
       />
     </PageShell>
   );
