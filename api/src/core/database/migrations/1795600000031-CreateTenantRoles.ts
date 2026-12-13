@@ -144,7 +144,7 @@ export class CreateTenantRoles1795600000031 implements MigrationInterface {
             "clave_sistema" character varying(20),
             "creado_por" bigint,
             "fecha_creacion" TIMESTAMP NOT NULL DEFAULT now(),
-            "fecha_actualizacion" TIMESTAMP,
+            "fecha_actualizacion" TIMESTAMP DEFAULT now(),
             CONSTRAINT "UQ_roles_public_id" UNIQUE ("public_id"),
             CONSTRAINT "PK_roles" PRIMARY KEY ("id")
           )
