@@ -8,6 +8,7 @@ import { lazyPage } from "./lazy-page";
 import { prefetchJson } from "@common/utils/prefetch";
 import type { RoutePrefetchArgs } from "@common/types/route-prefetch";
 import {
+  cashPrefetch,
   chatsPrefetch,
   dashboardPrefetch,
   inventoryPrefetch,
@@ -424,6 +425,7 @@ export const protectedRoutes = [
   {
     path: "/commerce/cash",
     meta: CASH_PAGE_META,
+    prefetch: cashPrefetch,
     element: <CashPage />,
   },
   {

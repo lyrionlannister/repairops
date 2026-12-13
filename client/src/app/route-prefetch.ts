@@ -1,7 +1,7 @@
 import type { RoutePrefetchArgs } from "@common/types/route-prefetch";
 import { ALL_BRANCHES } from "@common/utils/all-branches";
 import { readStoredBranch } from "@common/utils/active-branch-storage";
-import { prefetchGet } from "@common/utils/prefetch";
+import { peekPrefetched, prefetchGet, prefetchJson } from "@common/utils/prefetch";
 import { buildQuery, serverListUrl } from "@common/utils/server-list";
 import { dashboardUrls } from "../home/utils/dashboard-urls";
 
@@ -62,4 +62,35 @@ export const quickSalePrefetch = () => {
 
 export const chatsPrefetch = () => {
   if (hasSession()) prefetchGet("/chats");
+};
+
+const hasPermission = (permission: string): boolean => {
+  try {
+    const user = JSON.parse(sessionStorage.getItem("user") ?? "null") as { permissions?: string[] } | null;
+    return Boolean(user?.permissions?.includes(permission));
+  } catch {
+    return false;
+  }
+};
+
+// Movimientos y resumen dependen del id de la sesión abierta: se piden en cuanto llega, sin
+// esperar al chunk de la vista (que trae ApexCharts y es el más pesado).
+export const cashPrefetch = () => {
+  const branch = specificBranch();
+  if (!hasSession() || !branch) return;
+  const query = `?branchId=${encodeURIComponent(branch)}`;
+  const openSession = `/cash/sessions/open?localId=${encodeURIComponent(branch)}`;
+  prefetchGet("/local");
+  prefetchGet("/auth/employees");
+  prefetchGet(`/cash/cuts/last${query}`);
+  if (hasPermission("cash.authorize-variance")) {
+    prefetchGet(`/cash/cuts/variance-stats${query}`);
+    firstPage("/cash/cuts", { branchId: branch });
+  }
+  void prefetchJson(openSession).then(() => {
+    const session = peekPrefetched<{ id?: string } | null>(openSession);
+    if (!session?.id) return;
+    prefetchGet(`/cash/sessions/${session.id}/movements`);
+    prefetchGet(`/cash/sessions/${session.id}/summary`);
+  });
 };
