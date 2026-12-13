@@ -15,6 +15,7 @@ import { InventoryTable } from "../components/inventory-table";
 import { InventoryMovementModal } from "../components/inventory-movement-modal";
 import { InventoryImportModal } from "../components/inventory-import-modal";
 import { inventoryDescription } from "../utils/stock";
+import { INVENTORY_PAGE_META } from "../utils/page-meta";
 
 export const InventoryPage = () => {
   const { workingBranchId } = useBranch();
@@ -51,7 +52,7 @@ export const InventoryPage = () => {
 
   return (
     <PageShell
-      title="Inventario"
+      title={INVENTORY_PAGE_META.title}
       description={inventoryDescription(list.total, hasFilters, list.loading)}
       action={
         canManage && (

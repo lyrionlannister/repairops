@@ -3,7 +3,7 @@ import { DASHBOARD_PAGE_META } from "../home/utils/page-meta";
 import { CHATS_PAGE_META } from "../messaging/chats/utils/page-meta";
 import { REPAIR_NOTES_PAGE_META } from "../commerce/repair-notes/utils/page-meta";
 import { CASH_PAGE_META } from "../commerce/cash/utils/page-meta";
-import { QUICK_SALE_PAGE_META } from "../commerce/inventory/utils/page-meta";
+import { INVENTORY_PAGE_META, QUICK_SALE_PAGE_META } from "../commerce/inventory/utils/page-meta";
 import { lazyPage } from "./lazy-page";
 import {
   chatsPrefetch,
@@ -359,6 +359,7 @@ export const protectedRoutes = [
   },
   {
     path: "/commerce/inventory",
+    meta: INVENTORY_PAGE_META,
     element: <InventoryPage />,
     prefetch: inventoryPrefetch,
   },
