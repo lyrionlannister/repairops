@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { User as UserIcon, LogOut } from "lucide-react";
 
-import { useMe } from "@identity/auth/hooks/use-me";
+import { useCurrentUser } from "@common/hooks/use-current-user";
 import { useLogout } from "@common/hooks/use-logout";
 import { Avatar } from "../ui/avatar/Avatar";
 import { Dropdown } from "../ui/dropdown/dropdown";
@@ -9,12 +9,8 @@ import { DropdownItem } from "../ui/dropdown/dropdown-item";
 
 export const UserDropdown: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const { me, fetchMe } = useMe();
+  const me = useCurrentUser();
   const handleLogout = useLogout();
-
-  useEffect(() => {
-    fetchMe();
-  }, [fetchMe]);
 
   const toggleDropdown = () => setIsOpen((prev) => !prev);
   const closeDropdown = () => setIsOpen(false);
