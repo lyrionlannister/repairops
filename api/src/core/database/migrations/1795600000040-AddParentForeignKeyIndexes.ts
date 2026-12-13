@@ -10,18 +10,20 @@ const INDEXES: Array<[string, string, string]> = [
   ["IDX_quotes_nota_reparacion", "quotes", "id_nota_reparacion"],
 ];
 
-export class AddParentForeignKeyIndexes1795600000031 implements MigrationInterface {
-  name = "AddParentForeignKeyIndexes1795600000031";
+export class AddParentForeignKeyIndexes1795600000040 implements MigrationInterface {
+  name = "AddParentForeignKeyIndexes1795600000040";
 
+  // IF NOT EXISTS: la primera version de esta migracion (timestamp ...031, ya usado por otras
+  // ramas) pudo crear estos indices en bases locales; aqui debe ser un no-op.
   public async up(queryRunner: QueryRunner): Promise<void> {
     for (const [name, table, column] of INDEXES) {
-      await queryRunner.query(`CREATE INDEX "${name}" ON "${table}" ("${column}")`);
+      await queryRunner.query(`CREATE INDEX IF NOT EXISTS "${name}" ON "${table}" ("${column}")`);
     }
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     for (const [name] of [...INDEXES].reverse()) {
-      await queryRunner.query(`DROP INDEX "${name}"`);
+      await queryRunner.query(`DROP INDEX IF EXISTS "${name}"`);
     }
   }
 }
