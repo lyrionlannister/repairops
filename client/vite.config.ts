@@ -21,6 +21,18 @@ export default defineConfig({
       "@website": path.resolve(__dirname, "./src/config/website"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => {
+          if (!id.includes("node_modules")) return undefined;
+          if (/[\\/]node_modules[\\/](\.pnpm[\\/])?(react-apexcharts|apexcharts)/.test(id)) return "charts";
+          if (/[\\/]node_modules[\\/](\.pnpm[\\/])?(react|react-dom|react-router|scheduler)@/.test(id)) return "vendor-react";
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     port: 4300,
     proxy: {

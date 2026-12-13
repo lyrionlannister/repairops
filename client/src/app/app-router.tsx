@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 
 import { AppShell } from "../core/common/layouts/app-shell";
@@ -24,17 +25,19 @@ export const AppRouter = () => {
           const isOpenRoute =
             route.path === "/identity/verify-email" || route.path === "/identity/reset-password";
 
+          const element = <Suspense fallback={null}>{route.element}</Suspense>;
+
           return (
             <Route
               key={`public-${index}`}
               path={route.path}
               element={
                 isAuthRoute ? (
-                  <LoginOnlyWhenLoggedOut>{route.element}</LoginOnlyWhenLoggedOut>
+                  <LoginOnlyWhenLoggedOut>{element}</LoginOnlyWhenLoggedOut>
                 ) : isOpenRoute || route.path === "*" ? (
-                  route.element
+                  element
                 ) : (
-                  <ProtectedRoute>{route.element}</ProtectedRoute>
+                  <ProtectedRoute>{element}</ProtectedRoute>
                 )
               }
             />
