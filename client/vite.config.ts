@@ -1,10 +1,30 @@
 import path from "path";
-import { defineConfig } from "vite";
+import { writeFile } from "fs/promises";
+import { brotliCompressSync, constants, gzipSync } from "zlib";
+import { defineConfig, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react-swc";
 
+// nginx sirve el .br o el .gz ya comprimido (client/nginx.conf); brotli q11 deja el
+// arranque ~15% más chico que el gzip al vuelo y Cloudflare lo pasa tal cual.
+const precompress = (): Plugin => ({
+  name: "precompress",
+  apply: "build",
+  async writeBundle(options, bundle) {
+    const files = Object.values(bundle).filter((file) => /\.(js|css)$/.test(file.fileName));
+    await Promise.all(
+      files.map(async (file) => {
+        const source = file.type === "chunk" ? file.code : file.source;
+        const target = path.join(options.dir ?? "dist", file.fileName);
+        await writeFile(`${target}.br`, brotliCompressSync(source, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }));
+        await writeFile(`${target}.gz`, gzipSync(source, { level: 9 }));
+      }),
+    );
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), precompress()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
