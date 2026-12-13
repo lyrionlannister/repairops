@@ -7,7 +7,7 @@ import {
 import { queueOptions, retainJobs } from "../../../core/config/queue.js";
 import { runWithTenant } from "../../../core/tenancy/tenant-context.js";
 
-const QUEUE_NAME = "whatsapp-automation";
+export const WHATSAPP_AUTOMATION_QUEUE_NAME = "whatsapp-automation";
 
 // Sin el access token de Meta: el job vive en Redis en texto plano, el worker
 // recarga la cuenta (cifrada en Postgres) por id.
@@ -36,7 +36,7 @@ export class WhatsappAutomationQueueService {
 
   start(): void {
     this.worker = new Worker<AutomationJob>(
-      QUEUE_NAME,
+      WHATSAPP_AUTOMATION_QUEUE_NAME,
       ({ data }) =>
         runWithTenant(data.tenantId, () => this.whatsappAutomationReplyService.reply(data)),
       { ...queueOptions, concurrency: CONCURRENCY },
@@ -51,8 +51,20 @@ export class WhatsappAutomationQueueService {
     await this.queue?.close();
   }
 
+  // Solo lectura para el monitoreo de plataforma: nombre, cola y worker
+  // salen de aquí para no duplicar literales ni crear otra conexión.
+  readonly queueName = WHATSAPP_AUTOMATION_QUEUE_NAME;
+
+  monitoringQueue(): Queue<never> {
+    return this.getQueue() as unknown as Queue<never>;
+  }
+
+  isWorkerRunning(): boolean {
+    return this.worker !== null && this.worker.isRunning();
+  }
+
   private getQueue(): Queue<AutomationJob> {
-    this.queue ??= new Queue<AutomationJob>(QUEUE_NAME, queueOptions);
+    this.queue ??= new Queue<AutomationJob>(WHATSAPP_AUTOMATION_QUEUE_NAME, queueOptions);
     return this.queue;
   }
 }

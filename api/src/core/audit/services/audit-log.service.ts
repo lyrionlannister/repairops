@@ -22,6 +22,7 @@ export const AUDIT_ACTIONS = {
   CASH_VARIANCE_AUTHORIZED: "cash.variance_authorized",
   SALES_CREATED: "sales.created",
   SALES_PRICE_SET: "sales.price_set",
+  MONITORING_JOB_RETRIED: "monitoring.job_retried",
   SALES_UPDATED: "sales.updated",
 } as const;
 

@@ -69,6 +69,8 @@ export const PLATFORM_PERMISSIONS = [
   "platform.tenants.manage",
   "platform.plans.manage",
   "platform.subscriptions.manage",
+  "platform.monitoring.read",
+  "platform.monitoring.manage",
 ] as const;
 
 export type TenantPermission = (typeof TENANT_PERMISSIONS)[number];
