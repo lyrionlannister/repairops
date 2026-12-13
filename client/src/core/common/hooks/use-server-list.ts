@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApiClient } from "./use-api-client";
+import { useBranch } from "./use-branch";
 import { readApiError } from "../utils/api-error";
 import { SEARCH_DEBOUNCE_MS, buildQuery } from "../utils/server-list";
 import type { PageResponse, ServerListOptions } from "../types/server-list";
@@ -9,13 +10,17 @@ import type { PageResponse, ServerListOptions } from "../types/server-list";
 // se descarta, y si el total se reduce la pagina actual se recorta a la ultima valida.
 export const useServerList = <T>(path: string, options: ServerListOptions) => {
   const { apiClient } = useApiClient();
-  const { search = "", filters, errorText, enabled = true, initialPageSize = 10 } = options;
+  const { search = "", filters, errorText, initialPageSize = 10 } = options;
+  const { ready: branchReady } = useBranch();
+  // Con filtro de sucursal se espera a /branches: antes se pedía la lista sin branchId y
+  // otra vez al resolverse la sucursal activa.
+  const enabled = (options.enabled ?? true) && (!(filters && "branchId" in filters) || branchReady);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSizeState] = useState(initialPageSize);
   const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [items, setItems] = useState<T[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(enabled);
+  const [loading, setLoading] = useState(options.enabled ?? true);
   const [error, setError] = useState<string | null>(null);
   const requestSeq = useRef(0);
   const filterKey = useMemo(() => buildQuery(filters ?? {}), [filters]);

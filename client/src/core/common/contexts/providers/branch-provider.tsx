@@ -17,6 +17,7 @@ export const BranchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     () => sessionStorage.getItem(STORAGE_KEY) ?? "",
   );
   const [lastSpecificBranchId, setLastSpecificBranchId] = useState<string>("");
+  const [ready, setReady] = useState(false);
 
   const setActiveBranchId = useCallback(
     (id: string) => {
@@ -52,6 +53,8 @@ export const BranchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
     } catch {
       // noop: la app sigue usable, solo sin selector de sucursal poblado
+    } finally {
+      setReady(true);
     }
   }, [apiClient, isOwner]);
 
@@ -67,8 +70,8 @@ export const BranchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         : lastSpecificBranchId && branches.some((b) => b.id === lastSpecificBranchId)
           ? lastSpecificBranchId
           : firstActive;
-    return { branches, activeBranchId, workingBranchId, canSwitch: isOwner, setActiveBranchId, refreshBranches };
-  }, [branches, activeBranchId, lastSpecificBranchId, isOwner, setActiveBranchId, refreshBranches]);
+    return { branches, activeBranchId, workingBranchId, ready, canSwitch: isOwner, setActiveBranchId, refreshBranches };
+  }, [branches, activeBranchId, lastSpecificBranchId, ready, isOwner, setActiveBranchId, refreshBranches]);
 
   return <BranchContext.Provider value={value}>{children}</BranchContext.Provider>;
 };

@@ -16,6 +16,8 @@ export type BranchContextType = {
   // Sucursal concreta en la que se registra algo (ventas, notas, caja...). Igual a la activa;
   // si el owner mira "Todas", la última sucursal concreta que eligió (o la primera activa).
   workingBranchId: string;
+  // true cuando /branches ya respondió (o falló): antes de eso activeBranchId puede cambiar.
+  ready: boolean;
   // Solo el owner cambia de sucursal; el personal tiene la suya fija.
   canSwitch: boolean;
   setActiveBranchId: (id: string) => void;
