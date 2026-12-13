@@ -3,7 +3,7 @@ import type { AuthenticatedRequest } from "../../identity/auth/middlewares/auth.
 import type { UserRole } from "../../identity/auth/entities/user.entity.js";
 import { effectivePermissions } from "../../identity/authz/permissions.js";
 import { runWithTenant, type BranchScope } from "./tenant-context.js";
-import AppDataSource from "../config/data-source.js";
+import { preparedQuery } from "../database/prepared-query.js";
 import { container } from "tsyringe";
 import { PresenceService } from "../../identity/auth/services/presence.service.js";
 import { publicIdResponses } from "../http/public-id/public-id-response.js";
@@ -32,7 +32,7 @@ export async function loadAccess(
   userPublicId: string,
 ): Promise<Access | null> {
   if (!UUID.test(userPublicId) || !UUID.test(tenantPublicId)) return null;
-  const rows: Access[] = await AppDataSource.query(
+  const rows = await preparedQuery<Access>(
     `SELECT u.id::text AS "id", u.tenant_id::text AS "tenantId", u.es_platform_admin AS "isPlatformAdmin",
             s.status AS "subscriptionStatus",
             (u.email_verificado_en IS NOT NULL) AS "emailVerified",
@@ -83,7 +83,7 @@ export function subscriptionBlockedMessage(status: string): string {
 // Sucursales del personal (no owner): se leen de la base en cada petición porque las
 // asignaciones cambian en caliente y el JWT no las lleva. Solo cuentan las activas.
 async function loadBranchScope(tenantId: string, userId: string): Promise<BranchScope> {
-  const rows: Array<{ branchId: string; isPrimary: boolean }> = await AppDataSource.query(
+  const rows = await preparedQuery<{ branchId: string; isPrimary: boolean }>(
     `SELECT ub.branch_id::text AS "branchId", ub.is_primary AS "isPrimary"
      FROM user_branches ub JOIN branches b ON b.id = ub.branch_id AND b.tenant_id = ub.tenant_id
      WHERE ub.tenant_id = $1 AND ub.user_id = $2 AND b.activa = true`,

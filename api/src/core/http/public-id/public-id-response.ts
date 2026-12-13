@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import AppDataSource from "../../config/data-source.js";
+import { preparedQuery } from "../../database/prepared-query.js";
 import {
   INTERNAL_ID,
   UUID,
@@ -85,7 +86,7 @@ async function lookup(pending: IdsByTable): Promise<PublicIdsByTable> {
   const found: PublicIdsByTable = new Map();
   await Promise.all(
     [...pending].map(async ([table, ids]) => {
-      const rows: Array<{ id: string; publicId: string }> = await AppDataSource.query(
+      const rows = await preparedQuery<{ id: string; publicId: string }>(
         `SELECT id::text AS id, public_id::text AS "publicId" FROM ${AppDataSource.driver.escape(table)}
          WHERE id = ANY($1::bigint[])`,
         [[...ids]],
