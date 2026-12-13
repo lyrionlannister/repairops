@@ -1,5 +1,5 @@
 import type { RoutePrefetchArgs } from "@common/types/route-prefetch";
-import { ALL_BRANCHES } from "@common/contexts/branch-context";
+import { ALL_BRANCHES } from "@common/utils/all-branches";
 import { prefetchGet } from "@common/utils/prefetch";
 import { buildQuery, serverListUrl } from "@common/utils/server-list";
 import { dashboardUrls } from "../home/utils/dashboard-urls";

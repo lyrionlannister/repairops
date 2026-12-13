@@ -1,4 +1,4 @@
-import { ALL_BRANCHES } from "@common/contexts/branch-context";
+import { ALL_BRANCHES } from "@common/utils/all-branches";
 
 // "Todas" (solo owner) no manda branchId: el API suma todas las sucursales.
 export const dashboardUrls = (activeBranchId: string | null, year: number) => {

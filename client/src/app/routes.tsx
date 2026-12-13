@@ -5,6 +5,8 @@ import { REPAIR_NOTES_PAGE_META } from "../commerce/repair-notes/utils/page-meta
 import { CASH_PAGE_META } from "../commerce/cash/utils/page-meta";
 import { INVENTORY_PAGE_META, QUICK_SALE_PAGE_META } from "../commerce/inventory/utils/page-meta";
 import { lazyPage } from "./lazy-page";
+import { prefetchJson } from "@common/utils/prefetch";
+import type { RoutePrefetchArgs } from "@common/types/route-prefetch";
 import {
   chatsPrefetch,
   dashboardPrefetch,
@@ -272,6 +274,8 @@ export const protectedRoutes = [
     path: "/commerce/repair-notes/:id",
     element: <RepairNoteDetailPage />,
     prefetch: repairNoteDetailPrefetch,
+    bootPreload: ({ id }: RoutePrefetchArgs["params"]) =>
+      Promise.all([RepairNoteDetailPage.preload(), prefetchJson(`/repair-notes/${id}`)]),
   },
   {
     path: "/commerce/repair-notes/:id/edit",

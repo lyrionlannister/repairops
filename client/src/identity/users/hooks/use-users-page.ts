@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useBranch } from "@common/hooks/use-branch";
-import { ALL_BRANCHES } from "@common/contexts/branch-context";
+import { ALL_BRANCHES } from "@common/utils/all-branches";
 import type { UserRecord } from "../types/users";
 
 export const useUsersPage = (users: UserRecord[]) => {

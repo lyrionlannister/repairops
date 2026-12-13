@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApiClient } from "../../hooks/use-api-client";
 import { usePermissions } from "../../hooks/use-permissions";
-import { ALL_BRANCHES, BranchContext } from "../branch-context";
+import { BranchContext } from "../branch-context";
+import { ALL_BRANCHES } from "../../utils/all-branches";
 import type { BranchRecord } from "../../types/branch-context";
 
 const STORAGE_KEY = "activeBranchId";

@@ -23,8 +23,31 @@ const precompress = (): Plugin => ({
   },
 });
 
+// Vite junta los <script type="module"> del HTML en una sola entrada: early-prefetch va como
+// entrada propia de Rollup y aquí se le agrega su <script async> al head.
+const earlyPrefetchScript = (): Plugin => ({
+  name: "early-prefetch-script",
+  apply: "build",
+  transformIndexHtml: {
+    order: "post",
+    handler: (_html, ctx) => {
+      const chunk = Object.values(ctx.bundle ?? {}).find(
+        (file) => file.type === "chunk" && file.isEntry && file.name === "early-prefetch",
+      );
+      if (!chunk) return [];
+      return [
+        {
+          tag: "script",
+          attrs: { type: "module", async: true, crossorigin: true, src: `/${chunk.fileName}` },
+          injectTo: "head-prepend",
+        },
+      ];
+    },
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), precompress()],
+  plugins: [react(), tailwindcss(), precompress(), earlyPrefetchScript()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
@@ -44,6 +67,10 @@ export default defineConfig({
   build: {
     target: "es2022",
     rollupOptions: {
+      input: {
+        index: path.resolve(__dirname, "index.html"),
+        "early-prefetch": path.resolve(__dirname, "src/app/early-prefetch.ts"),
+      },
       output: {
         manualChunks: (id) => {
           if (!id.includes("node_modules")) return undefined;
