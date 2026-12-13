@@ -18,7 +18,7 @@ export const DashboardRecentActivity: FC<DashboardRecentActivityProps> = ({
         {Array.from({ length: SKELETON_ROWS }, (_, index) => (
           <div key={index} className="flex items-center justify-between gap-3 py-3">
             <div className="flex items-center gap-3">
-              <Skeleton variant="circle" className="size-9!" />
+              <Skeleton variant="circle" className="size-9" />
               <div className="space-y-1.5">
                 <Skeleton className="w-32" />
                 <Skeleton className="h-3 w-20" />
