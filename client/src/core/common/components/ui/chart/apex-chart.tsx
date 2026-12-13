@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo } from "react";
 import type { FC } from "react";
 import type { Props } from "react-apexcharts";
 import { ChartPlaceholder } from "./chart-placeholder";
+import "./apex-chart.css";
 
 const ReactApexChart = lazy(() => import("react-apexcharts"));
 
