@@ -31,11 +31,11 @@ describe("permisos de monitoreo", () => {
       return { res, next };
     };
 
-    const denied = run(effectivePermissions(["owner"], false) as Set<string>);
+    const denied = run(effectivePermissions(["owner"], false));
     expect(denied.res.status).toHaveBeenCalledWith(403);
     expect(denied.next).not.toHaveBeenCalled();
 
-    const allowed = run(effectivePermissions([], true) as Set<string>);
+    const allowed = run(effectivePermissions([], true));
     expect(allowed.next).toHaveBeenCalledOnce();
   });
 });

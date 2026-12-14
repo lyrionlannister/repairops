@@ -4,7 +4,6 @@ import { HealthController } from "../../../../src/app_platform/monitoring/contro
 import {
   runHealthChecks,
   type HealthReport,
-  type HealthService,
 } from "../../../../src/app_platform/monitoring/services/health.service.js";
 
 // /health debe decir la verdad: 200 solo si Postgres y Redis responden.
@@ -73,7 +72,7 @@ describe("HealthController", () => {
     };
     const controller = new HealthController({
       check: async () => report,
-    } as unknown as HealthService);
+    });
     const res = makeRes();
 
     await controller.check({} as Request, res);
@@ -89,7 +88,7 @@ describe("HealthController", () => {
     };
     const controller = new HealthController({
       check: async () => report,
-    } as unknown as HealthService);
+    });
     const res = makeRes();
 
     await controller.check({} as Request, res);
