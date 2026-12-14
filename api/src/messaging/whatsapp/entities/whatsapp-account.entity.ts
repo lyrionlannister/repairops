@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, UpdateDateColumn, ManyToOne, JoinColumn } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
-import { encryptedColumnTransformer } from "../../../core/security/encrypted-column.transformer.js";
+import { encryptedColumn } from "../../../core/security/encrypted-column.transformer.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 
 export type WhatsappAccountStatus = "connected" | "disconnected";
@@ -29,7 +29,7 @@ export class WhatsappAccount extends BaseEntity {
     type: "text",
     nullable: false,
     name: "access_token",
-    transformer: encryptedColumnTransformer,
+    transformer: encryptedColumn("whatsapp_accounts.access_token"),
   })
   accessToken!: string;
 
