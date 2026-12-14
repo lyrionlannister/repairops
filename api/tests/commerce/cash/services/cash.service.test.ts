@@ -14,6 +14,7 @@ import { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 import { ensureFixtureTenant } from "../../../support/tenant-fixture.subscriber.js";
 import { makeUserRoleDao, makeAuditLogStub } from "../../../support/authz-deps.js";
+import { ensureSystemRoles } from "../../../support/staff.js";
 import { effectivePermissions } from "../../../../src/identity/authz/permissions.js";
 
 // Integration test against a real Postgres (same reasoning as
@@ -177,7 +178,10 @@ describe("CashService", () => {
         password: "x",
       }),
     );
-    await runWithTenant(authorizedTenant, () => makeUserRoleDao().replaceForUser(authorizer.id, ["owner"]));
+    const systemRoles = await ensureSystemRoles(AppDataSource, authorizedTenant);
+    await runWithTenant(authorizedTenant, () =>
+      makeUserRoleDao().replaceForUser(authorizer.id, [systemRoles.owner.id]),
+    );
     const session = await runWithTenant(authorizedTenant, () => service.openSession("1", 500));
 
     const closed = await runWithTenant(authorizedTenant, () =>

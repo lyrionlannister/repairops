@@ -50,10 +50,11 @@ export class PlanLimitService {
 
   // fn corre en la misma transacción que bloquea la suscripción del taller: dos altas
   // simultáneas esperan una a la otra, y la segunda ya cuenta la fila de la primera.
-  // Solo "users"/"branches": whatsapp_messages no es capacidad-al-crear, es una
-  // cuota por periodo -- ver WhatsappQuotaService.
+  // Solo "users"/"branches": whatsapp_messages es cuota por periodo (ver
+  // WhatsappQuotaService) y "roles" se valida en RoleService contra
+  // plans.max_roles, sin bloquear la suscripción.
   async withCapacity<T>(
-    resource: Exclude<PlanResource, "whatsapp_messages">,
+    resource: Exclude<PlanResource, "whatsapp_messages" | "roles">,
     fn: () => Promise<T>,
   ): Promise<T> {
     return runInTransaction(async () => {

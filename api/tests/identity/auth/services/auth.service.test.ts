@@ -17,6 +17,9 @@ import type { RefreshTokenDao } from "../../../../src/identity/auth/daos/refresh
 import type { TenantInvitationDao } from "../../../../src/identity/auth/daos/tenant-invitation.dao.js";
 import type { EmailVerificationTokenDao } from "../../../../src/identity/auth/daos/email-verification-token.dao.js";
 import type { AuditLogService } from "../../../../src/core/audit/services/audit-log.service.js";
+import type { RoleService } from "../../../../src/identity/authz/services/role.service.js";
+import { BusinessError } from "../../../../src/core/http/business-error.js";
+import { ROLE_PERMISSIONS } from "../../../../src/identity/authz/permissions.js";
 
 // Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
 // pool vmThreads el servicio queda ligado a la instancia del primer
@@ -37,11 +40,46 @@ import { resendClientMock } from "../../../support/resend-client.mock.js";
 
 function makeUserRoleDao(rolesByUser: Record<string, string[]> = {}): UserRoleDao {
   return {
-    findRolesOf: vi.fn((id: string) => Promise.resolve(rolesByUser[id] ?? ["owner"])),
+    findRolesOf: vi.fn((id: string) =>
+      Promise.resolve(
+        (rolesByUser[id] ?? ["owner"]).map((key) => ({
+          id: key,
+          publicId: key,
+          systemKey: key,
+          rolePermissions: (ROLE_PERMISSIONS[key as keyof typeof ROLE_PERMISSIONS] ?? []).map(
+            (permission) => ({ permission }),
+          ),
+        })),
+      ),
+    ),
     findAllOfTenant: vi.fn().mockResolvedValue(new Map(Object.entries(rolesByUser))),
+    findSystemRoleKeysOfTenant: vi.fn().mockResolvedValue(new Map(Object.entries(rolesByUser))),
     replaceForUser: vi.fn().mockResolvedValue(undefined),
     countActiveOwners: vi.fn().mockResolvedValue(1),
   } as unknown as UserRoleDao;
+}
+
+// Roles del sistema como entidades mínimas: id y publicId son la clave, para
+// que las aserciones viejas sobre ["employee", "cashier"] sigan legibles.
+function makeRoleService(): RoleService {
+  const systemRole = (key: string) => ({ id: key, publicId: key, systemKey: key });
+  return {
+    seedSystemRoles: vi.fn().mockResolvedValue({
+      owner: systemRole("owner"),
+      cashier: systemRole("cashier"),
+      technician: systemRole("technician"),
+      employee: systemRole("employee"),
+    }),
+    resolveRoles: vi.fn((publicIds: readonly string[] | undefined) => {
+      const unique = [...new Set(publicIds ?? [])];
+      if (unique.length === 0) return Promise.reject(new BusinessError("Elige al menos un rol"));
+      if (unique.includes("owner") && unique.length > 1) {
+        return Promise.reject(new BusinessError("El administrador no se combina con otros roles"));
+      }
+      return Promise.resolve(unique.map(systemRole));
+    }),
+    listRoles: vi.fn().mockResolvedValue([]),
+  } as unknown as RoleService;
 }
 
 function makeBillingService(): BillingService {
@@ -149,6 +187,7 @@ function makeAuthService(deps: {
     deps.stripePriceDao ?? makeStripePriceDao(),
     makeSubscriptionDao(),
     deps.userRoleDao ?? makeUserRoleDao(),
+    makeRoleService(),
     deps.refreshTokenDao ?? makeRefreshTokenDao(),
     deps.tenantInvitationDao ?? makeTenantInvitationDao(),
     deps.emailVerificationTokenDao ?? makeEmailVerificationTokenDao(),
@@ -247,8 +286,28 @@ describe("AuthService.login", () => {
     expect(result.user).not.toHaveProperty("password");
     expect(result.user.email).toBe("admin@example.com");
     expect(result.user.roles).toEqual(["owner"]);
+    expect(result.user.isOwner).toBe(true);
     expect(result.user.permissions).toContain("cash.authorize-variance");
     expect(result.user.permissions).not.toContain("platform.templates.manage");
+  });
+
+  it("la sesión marca isOwner solo si tiene el rol owner del tenant", async () => {
+    const hashed = await hash("correct-password", 10);
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(makeUser({ password: hashed })),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      userRoleDao: makeUserRoleDao({ "1": ["cashier"] }),
+    });
+
+    const result = await service.login({
+      email: "admin@example.com",
+      password: "correct-password",
+    });
+
+    expect(result.user.roles).toEqual(["cashier"]);
+    expect(result.user.isOwner).toBe(false);
   });
 
   it("el JWT solo lleva identidad: ni roles ni flag de plataforma", async () => {
@@ -445,7 +504,7 @@ describe("AuthService.createEmployee", () => {
         lastName: "Y",
         email: "x@example.com",
         password: "whatever123",
-        roles: roles as never,
+        roles,
       }),
     ).rejects.toThrow(message);
     expect(userDao.create).not.toHaveBeenCalled();
@@ -477,6 +536,7 @@ describe("AuthService.listEmployees", () => {
         lastName: "User",
         isActive: true,
         roles: ["owner"],
+        systemRoleKeys: ["owner"],
       },
       {
         id: "2",
@@ -485,6 +545,7 @@ describe("AuthService.listEmployees", () => {
         lastName: "User",
         isActive: true,
         roles: ["employee", "cashier"],
+        systemRoleKeys: ["employee", "cashier"],
       },
     ]);
   });

@@ -81,7 +81,7 @@ export class SaleController {
         return;
       }
       dto.localId = await this.branchAccess.resolveWriteBranch(dto.localId);
-      const sale = await this.service.create(dto, req.user!.roles ?? []);
+      const sale = await this.service.create(dto, req.user!.systemRoleKeys ?? []);
       res.status(201).json(sale);
     } catch (error) {
       sendError(res, error, 400);

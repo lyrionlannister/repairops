@@ -29,6 +29,9 @@ import { RefreshTokenDao } from "../../../../src/identity/auth/daos/refresh-toke
 import type { TenantInvitationDao } from "../../../../src/identity/auth/daos/tenant-invitation.dao.js";
 import type { EmailVerificationTokenDao } from "../../../../src/identity/auth/daos/email-verification-token.dao.js";
 import { makeAuditLogStub } from "../../../support/authz-deps.js";
+import { Role } from "../../../../src/identity/authz/entities/role.entity.js";
+import { RoleDao } from "../../../../src/identity/authz/daos/role.dao.js";
+import { RoleService } from "../../../../src/identity/authz/services/role.service.js";
 
 // Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
 // pool vmThreads el servicio queda ligado a la instancia del primer
@@ -54,12 +57,13 @@ describe("reglas de roles de usuario", () => {
   let branchId = "";
   let foreignOwnerId = "";
   let roleDao: ReturnType<typeof makeUserRoleDao>;
+  let rolePublicIds: Record<string, string> = {};
 
   beforeAll(async () => {
     await AppDataSource.initialize();
     roleDao = makeUserRoleDao();
     const staff = await setupStaff(AppDataSource, tenantId, ["owner", "cashier"]);
-    ({ branchId } = staff);
+    ({ branchId, rolePublicIds } = staff);
     ownerId = staff.userIds["owner"];
     cashierId = staff.userIds["cashier"];
     foreignOwnerId = (await setupStaff(AppDataSource, otherTenantId, ["owner"])).userIds["owner"];
@@ -82,6 +86,12 @@ describe("reglas de roles de usuario", () => {
       new StripePriceDao(AppDataSource.getRepository(StripePrice)),
       subscriptionDao,
       roleDao,
+      new RoleService(
+        new RoleDao(AppDataSource.getRepository(Role)),
+        roleDao,
+        subscriptionDao,
+        makeAuditLogStub(),
+      ),
       new RefreshTokenDao(AppDataSource.getRepository(RefreshToken)),
       {} as TenantInvitationDao,
       {} as EmailVerificationTokenDao,
@@ -106,25 +116,29 @@ describe("reglas de roles de usuario", () => {
   it("un usuario puede tener varios roles y los guarda todos", async () => {
     const created = await inTenant(() =>
       service.createEmployee(
-        employeeData(`multi.${tenantId}@test.local`, ["cashier", "technician"]),
+        employeeData(`multi.${tenantId}@test.local`, [
+          rolePublicIds.cashier,
+          rolePublicIds.technician,
+        ]),
       ),
     );
-    expect(created.roles).toEqual(["cashier", "technician"]);
-    expect(await inTenant(() => roleDao.findRolesOf(created.id))).toEqual([
-      "cashier",
-      "technician",
-    ]);
+    expect(created.roles).toEqual([rolePublicIds.cashier, rolePublicIds.technician]);
+    expect(
+      (await inTenant(() => roleDao.findRolesOf(created.id))).map((role) => role.systemKey),
+    ).toEqual(["cashier", "technician"]);
   });
 
   it("no deja quitar el rol de dueño al último dueño activo", async () => {
     await expect(
       inTenant(() =>
         service.updateEmployee(ownerId, {
-          ...employeeData(`owner.${tenantId}@test.local`, ["cashier"]),
+          ...employeeData(`owner.${tenantId}@test.local`, [rolePublicIds.cashier]),
         }),
       ),
     ).rejects.toBeInstanceOf(UserRoleRuleError);
-    expect(await inTenant(() => roleDao.findRolesOf(ownerId))).toEqual(["owner"]);
+    expect(
+      (await inTenant(() => roleDao.findRolesOf(ownerId))).map((role) => role.systemKey),
+    ).toEqual(["owner"]);
   });
 
   it("no deja desactivar al último dueño activo", async () => {
@@ -136,15 +150,15 @@ describe("reglas de roles de usuario", () => {
   it("con otro dueño activo sí se puede degradar al primero", async () => {
     await inTenant(() =>
       service.updateEmployee(cashierId, {
-        ...employeeData(`cashier.${tenantId}@test.local`, ["owner"]),
+        ...employeeData(`cashier.${tenantId}@test.local`, [rolePublicIds.owner]),
       }),
     );
     const demoted = await inTenant(() =>
       service.updateEmployee(ownerId, {
-        ...employeeData(`owner.${tenantId}@test.local`, ["employee"]),
+        ...employeeData(`owner.${tenantId}@test.local`, [rolePublicIds.employee]),
       }),
     );
-    expect(demoted?.roles).toEqual(["employee"]);
+    expect(demoted?.roles).toEqual([rolePublicIds.employee]);
   });
 
   it("los dueños de otro taller no cuentan", async () => {
@@ -158,12 +172,14 @@ describe("reglas de roles de usuario", () => {
       await inTenant(() =>
         service.updateEmployee(
           foreignOwnerId,
-          employeeData(`x.${tenantId}@test.local`, ["cashier"]),
+          employeeData(`x.${tenantId}@test.local`, [rolePublicIds.cashier]),
         ),
       ),
     ).toBeNull();
-    expect(await runWithTenant(otherTenantId, () => roleDao.findRolesOf(foreignOwnerId))).toEqual([
-      "owner",
-    ]);
+    expect(
+      (await runWithTenant(otherTenantId, () => roleDao.findRolesOf(foreignOwnerId))).map(
+        (role) => role.systemKey,
+      ),
+    ).toEqual(["owner"]);
   });
 });

@@ -376,9 +376,10 @@ export class RepairNoteService {
     const roles = user
       ? await AppDataSource.manager.find(UserRoleAssignment, {
           where: { userId: user.id, tenantId },
+          relations: { role: true },
         })
       : [];
-    if (!roles.some((r) => r.role === "technician" || r.role === "owner")) {
+    if (!roles.some((r) => r.role?.systemKey === "technician" || r.role?.systemKey === "owner")) {
       throw new BusinessError("Asigna la nota a un técnico activo");
     }
   }

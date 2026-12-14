@@ -4,6 +4,7 @@ import type { BranchDao } from "../../../../src/identity/branches/daos/branch.da
 import type { Branch } from "../../../../src/identity/branches/entities/branch.entity.js";
 import type { PlanLimitService } from "../../../../src/app_platform/billing/services/plan-limit.service.js";
 import { mockEntity } from "../../../support/mock-entity.js";
+import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 
 function makePlanLimit() {
   return {
@@ -22,6 +23,26 @@ function makeDao() {
 }
 
 describe("BranchService", () => {
+  it("getAll limita al personal a sus sucursales y marca la principal; el owner ve todas", async () => {
+    const dao = makeDao();
+    const all = () => ["1", "2", "3"].map((id) => mockEntity<Branch>({ id, name: `S${id}` }));
+    vi.mocked(dao.findAll).mockImplementation(() => Promise.resolve(all()));
+    const service = new BranchService(dao, makePlanLimit());
+
+    const staff = await runWithTenant("10", () => service.getAll(), {
+      readIds: ["2"],
+      writeIds: ["2", "3"],
+      primaryId: "2",
+    });
+    expect(staff.map((b) => [b.id, b.isPrimary])).toEqual([
+      ["2", true],
+      ["3", false],
+    ]);
+
+    const owner = await runWithTenant("10", () => service.getAll());
+    expect(owner.map((b) => b.id)).toEqual(["1", "2", "3"]);
+  });
+
   it("create rejects a blank name", async () => {
     const dao = makeDao();
     const service = new BranchService(dao, makePlanLimit());

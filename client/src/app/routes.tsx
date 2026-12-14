@@ -37,6 +37,7 @@ const UserFormPage = lazyPage(
   () => import("../identity/users/pages/user-form-page"),
   "UserFormPage",
 );
+const RolesPage = lazyPage(() => import("../identity/roles/pages/roles-page"), "RolesPage");
 const LocalPage = lazyPage(() => import("../app_platform/local/pages/local-page"), "LocalPage");
 const TenantsPage = lazyPage(
   () => import("../app_platform/billing/pages/tenants-page"),
@@ -240,6 +241,10 @@ export const protectedRoutes = [
   {
     path: "/identity/users/:id/edit",
     element: <UserFormPage />,
+  },
+  {
+    path: "/identity/roles",
+    element: <RolesPage />,
   },
   {
     path: "/platform/local",

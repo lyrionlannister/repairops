@@ -31,6 +31,7 @@ export const UserFormPage: React.FC = () => {
         userSummary={page.userSummary}
         permissionSummary={page.permissionSummary}
         permissionsLoading={page.permissionsLoading}
+        tenantRoles={page.tenantRoles}
         aside={page.isEdit ? <EmployeeContextPanel {...context} /> : null}
         onTogglePassword={page.togglePassword}
         onChange={page.setField}

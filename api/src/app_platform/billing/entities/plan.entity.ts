@@ -8,7 +8,7 @@ export type PlanKey = "basico" | "crecimiento" | "cadena" | "platform";
 @Entity("plans")
 @Check(
   "CHK_plans_limits",
-  `("max_users" IS NULL OR "max_users" > 0) AND ("max_branches" IS NULL OR "max_branches" > 0)`,
+  `("max_users" IS NULL OR "max_users" > 0) AND ("max_branches" IS NULL OR "max_branches" > 0) AND ("max_roles" IS NULL OR "max_roles" > 0)`,
 )
 @Check(
   "CHK_plans_whatsapp_quota",
@@ -27,6 +27,11 @@ export class Plan extends BaseEntity {
 
   @Column({ type: "integer", nullable: true, name: "max_branches" })
   maxBranches!: number | null;
+
+  // Máximo de roles personalizados del taller (los 4 del sistema no cuentan).
+  // null = sin límite; valor por defecto para todos los planes hasta ajustarlo.
+  @Column({ type: "integer", nullable: true, name: "max_roles" })
+  maxRoles!: number | null;
 
   @Column({ type: "boolean", default: true, name: "publico" })
   isPublic!: boolean;

@@ -140,8 +140,14 @@ export class AuthController {
     }
   };
 
-  listRoles = (_req: Request, res: Response): void => {
-    res.status(200).json(this.authService.listRoles());
+  // Roles del tenant (dinámicos) para poblar los checkboxes de roles en
+  // el front. La gestión (crear/editar/borrar) vive en GET /roles.
+  listRoles = async (_req: Request, res: Response): Promise<void> => {
+    try {
+      res.status(200).json(await this.authService.listRoles());
+    } catch (error) {
+      sendError(res, error, 500, "No se pudieron cargar los roles");
+    }
   };
 
   listEmployees = async (_req: Request, res: Response): Promise<void> => {

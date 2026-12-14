@@ -12,6 +12,15 @@ const FIRST_PAGE_SIZE = 10;
 
 const hasSession = () => Boolean(sessionStorage.getItem("user"));
 
+const hasPermission = (permission: string): boolean => {
+  try {
+    const user = JSON.parse(sessionStorage.getItem("user") ?? "null") as { permissions?: string[] } | null;
+    return Boolean(user?.permissions?.includes(permission));
+  } catch {
+    return false;
+  }
+};
+
 const specificBranch = () => {
   const branch = readStoredBranch();
   return branch && branch !== ALL_BRANCHES ? branch : null;
@@ -41,7 +50,7 @@ export const repairNoteDetailPrefetch = ({ params }: RoutePrefetchArgs) => {
   if (hasSession() && params.id) {
     prefetchGet(`/repair-notes/${params.id}`);
     prefetchGet(`/repair-notes/${params.id}/items`);
-    prefetchGet("/auth/employees");
+    if (hasPermission("staff.list")) prefetchGet("/auth/employees");
     prefetchGet("/service-types");
   }
 };
@@ -56,7 +65,7 @@ export const quickSalePrefetch = () => {
   if (hasSession() && branch) {
     prefetchGet("/local");
     prefetchGet(`/cash/sessions/open?localId=${encodeURIComponent(branch)}`);
-    prefetchGet("/auth/employees");
+    if (hasPermission("staff.list")) prefetchGet("/auth/employees");
   }
 };
 
@@ -64,14 +73,6 @@ export const chatsPrefetch = () => {
   if (hasSession()) prefetchGet("/chats");
 };
 
-const hasPermission = (permission: string): boolean => {
-  try {
-    const user = JSON.parse(sessionStorage.getItem("user") ?? "null") as { permissions?: string[] } | null;
-    return Boolean(user?.permissions?.includes(permission));
-  } catch {
-    return false;
-  }
-};
 
 // Movimientos y resumen dependen del id de la sesión abierta: se piden en cuanto llega, sin
 // esperar al chunk de la vista (que trae ApexCharts y es el más pesado).
@@ -81,7 +82,7 @@ export const cashPrefetch = () => {
   const query = `?branchId=${encodeURIComponent(branch)}`;
   const openSession = `/cash/sessions/open?localId=${encodeURIComponent(branch)}`;
   prefetchGet("/local");
-  prefetchGet("/auth/employees");
+  if (hasPermission("staff.list")) prefetchGet("/auth/employees");
   prefetchGet(`/cash/cuts/last${query}`);
   if (hasPermission("cash.authorize-variance")) {
     prefetchGet(`/cash/cuts/variance-stats${query}`);

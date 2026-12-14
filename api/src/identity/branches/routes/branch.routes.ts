@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { BranchController } from "../controllers/branch.controller.js";
 import { authMiddleware } from "../../auth/middlewares/auth.middleware.js";
-import { requirePermission } from "../../../identity/authz/require-permission.middleware.js";
+import { authenticatedOnly, requirePermission } from "../../../identity/authz/require-permission.middleware.js";
 import { tenantMiddleware } from "../../../core/tenancy/tenant.middleware.js";
 import { publicIdParam } from "../../../core/http/public-id/public-id-request.js";
 
@@ -9,7 +9,9 @@ export const createBranchRouter = (controller: BranchController): Router => {
   const router = Router();
   router.param("id", publicIdParam("branches"));
   router.use(authMiddleware, tenantMiddleware);
-  router.get("/", requirePermission("branches.read"), controller.getAll);
+  // Sin permiso a propósito: el shell necesita la sucursal de trabajo de cualquier rol, y
+  // BranchService.getAll ya limita al personal a sus propias sucursales.
+  router.get("/", authenticatedOnly, controller.getAll);
   router.get("/:id", requirePermission("branches.read"), controller.getById);
   router.post("/", requirePermission("branches.manage"), controller.create);
   router.patch("/:id", requirePermission("branches.manage"), controller.update);

@@ -11,5 +11,6 @@ export const selectableEmployees = (
   employees.filter(
     (e) =>
       e.id === selectedId ||
-      (e.isActive !== false && (!roles || e.roles.some((role) => roles.includes(role)))),
+      (e.isActive !== false &&
+        (!roles || e.systemRoleKeys.some((key) => roles.includes(key as UserRole)))),
   );

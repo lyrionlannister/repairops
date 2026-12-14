@@ -17,7 +17,20 @@ export const createCashRouter = (controller: CashController): Router => {
   router.get("/cuts/variance-stats", requirePermission("cash.authorize-variance"), controller.getVarianceStats);
   router.get("/cuts/:id", requirePermission("cash.read"), controller.getCut);
   router.get("/cuts/:id/pdf", requirePermission("cash.read"), controller.getCutPdf);
-  router.get("/sessions/open", requirePermission("cash.read"), controller.getOpenSession);
+  // Vender, devolver, apartar y entregar mandan el id de la sesión abierta: quien cobra
+  // necesita leerla aunque su rol no vea la pantalla de caja.
+  router.get(
+    "/sessions/open",
+    requirePermission(
+      "cash.read",
+      "sales.create",
+      "returns.create",
+      "layaways.write",
+      "repair-notes.deliver",
+      "repair-notes.deliver.own",
+    ),
+    controller.getOpenSession,
+  );
   router.get("/sessions/:id", requirePermission("cash.read"), controller.getSessionById);
   router.post("/sessions", requirePermission("cash.operate"), controller.openSession);
   router.post("/sessions/:id/close", requirePermission("cash.operate"), controller.closeSession);

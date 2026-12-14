@@ -1,9 +1,16 @@
 import { useState, useCallback } from "react";
 import { useApiClient } from "../../../core/common/hooks/use-api-client";
 import { formToPayload } from "../utils/user-to-form";
+import type { TenantRole } from "@identity/roles/types/roles";
 
 import type { UserRole } from "@common/types/auth/permission";
-import type { UserFormData, UserRecord, CreateUserPayload, UpdateUserPayload, PayCycle } from "../types/users";
+import type {
+  UserFormData,
+  UserRecord,
+  CreateUserPayload,
+  UpdateUserPayload,
+  PayCycle,
+} from "../types/users";
 import { apiErrorText } from "@common/utils/api-error";
 
 export type { UserRole };
@@ -54,12 +61,15 @@ export const useUsers = () => {
   // /auth/register (que crea un tenant nuevo cada vez), este endpoint
   // requiere sesion y nunca aisla al usuario creado en otra empresa.
   const createUser = useCallback(
-    async (form: UserFormData): Promise<UserRecord | null> => {
+    async (form: UserFormData, tenantRoles: readonly TenantRole[]): Promise<UserRecord | null> => {
       setCreating(true);
       setCreateError(null);
       setCreateSuccess(false);
       try {
-        const payload: CreateUserPayload = { ...formToPayload(form), password: form.password };
+        const payload: CreateUserPayload = {
+          ...formToPayload(form, tenantRoles),
+          password: form.password,
+        };
         const response = await apiClient("/auth/employees", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -83,13 +93,17 @@ export const useUsers = () => {
   );
 
   const updateUser = useCallback(
-    async (id: string, form: UserFormData): Promise<UserRecord | null> => {
+    async (
+      id: string,
+      form: UserFormData,
+      tenantRoles: readonly TenantRole[],
+    ): Promise<UserRecord | null> => {
       setUpdating(true);
       setUpdateError(null);
       try {
         // password vacío en edición = no cambiar la contraseña actual.
         const payload: UpdateUserPayload = {
-          ...formToPayload(form),
+          ...formToPayload(form, tenantRoles),
           ...(form.password ? { password: form.password } : {}),
         };
         const response = await apiClient(`/auth/users/${id}`, {
