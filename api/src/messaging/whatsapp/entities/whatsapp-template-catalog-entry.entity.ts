@@ -1,22 +1,27 @@
-import { Column, CreateDateColumn, Entity, Index, Unique, UpdateDateColumn, ManyToOne, JoinColumn } from "typeorm";
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, Unique, UpdateDateColumn } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
+import type {
+  TemplateComponent,
+  TemplateHeaderValue,
+  WhatsappTemplateCategory,
+} from "../types/whatsapp-template.types.js";
 
-export type WhatsappTemplateCategory = "UTILITY" | "MARKETING" | "AUTHENTICATION";
+export type { WhatsappTemplateCategory } from "../types/whatsapp-template.types.js";
 
-// Fuente de verdad del catalogo de plantillas proactivas (ver plan Fase 4,
-// Checkpoint 7) -- reemplaza al arreglo hardcodeado templates/catalog.ts.
-// `tenantId` NULL identifica una fila "de sistema" (configuracion de la
-// plataforma misma, no de ningun taller -- ej. a futuro, la cuenta propia de
-// RepairOps). Esta es la excepcion documentada a la convencion de
-// "tenant_id en cada tabla": global y deliberado, no un olvido. La unicidad
-// de filas de sistema (dos NULL nunca son iguales para un UNIQUE normal) la
-// protegen los indices parciales que crea la migracion, no este decorator.
+// `tenantId` NULL = plantilla de plataforma (vive en la WABA de plataforma y
+// la administra el admin de plataforma); con valor = plantilla de un taller
+// con cuenta propia. Dos NULL nunca chocan en un UNIQUE normal: la unicidad
+// de las filas de plataforma la dan los índices parciales.
 @Entity("whatsapp_template_catalog_entries")
-@Unique(["tenantId", "key"])
-@Unique(["tenantId", "metaName"])
-@Index("UQ_wa_template_catalog_system_key", ["key"], { unique: true, where: '"tenant_id" IS NULL' })
-@Index("UQ_wa_template_catalog_system_meta_name", ["metaName"], { unique: true, where: '"tenant_id" IS NULL' })
+@Unique("UQ_wa_template_catalog_tenant_key_language", ["tenantId", "key", "language"])
+@Unique("UQ_wa_template_catalog_tenant_meta_name_language", ["tenantId", "metaName", "language"])
+@Index("UQ_wa_template_catalog_system_key_language", ["key", "language"], { unique: true, where: '"tenant_id" IS NULL' })
+@Index("UQ_wa_template_catalog_system_meta_name_language", ["metaName", "language"], {
+  unique: true,
+  where: '"tenant_id" IS NULL',
+})
+@Index("IDX_whatsapp_template_catalog_entries_imported_from_id", ["importedFromId"])
 export class WhatsappTemplateCatalogEntry extends BaseEntity {
   @Column({ type: "bigint", nullable: true, name: "tenant_id" })
   tenantId!: string | null;
@@ -31,37 +36,36 @@ export class WhatsappTemplateCatalogEntry extends BaseEntity {
   @Column({ type: "varchar", length: 100, nullable: false, name: "meta_name" })
   metaName!: string;
 
-  @Column({ type: "enum", enum: ["UTILITY", "MARKETING", "AUTHENTICATION"], enumName: "whatsapp_template_category", name: "category" })
+  @Column({
+    type: "enum",
+    enum: ["UTILITY", "MARKETING", "AUTHENTICATION"],
+    enumName: "whatsapp_template_category",
+    name: "category",
+  })
   category!: WhatsappTemplateCategory;
 
   @Column({ type: "varchar", length: 20, nullable: false, name: "language" })
   language!: string;
 
-  @Column({ type: "text", nullable: false, name: "text" })
-  text!: string;
+  @Column({ type: "jsonb", nullable: false, name: "components" })
+  components!: TemplateComponent[];
 
-  @Column({ type: "jsonb", nullable: false, default: () => "'[]'", name: "variables" })
-  variables!: string[];
+  // Lo que se manda en el encabezado de cada envío (archivo guardado o
+  // ubicación); el `header_handle` de los componentes solo sirve para que
+  // Meta revise la plantilla.
+  @Column({ type: "jsonb", nullable: true, name: "header_value" })
+  headerValue!: TemplateHeaderValue | null;
 
-  // Solo las filas con disparador automatico (ej. order_ready) lo tienen --
-  // una plantilla creada a mano por el admin no dispara nada sola.
-  @Column({ type: "varchar", length: 100, nullable: true, name: "trigger_event" })
-  triggerEvent!: string | null;
+  @Column({ type: "bigint", nullable: true, name: "imported_from_id" })
+  importedFromId!: string | null;
 
-  @Column({ type: "boolean", nullable: false, default: true, name: "enabled" })
-  enabled!: boolean;
+  @ManyToOne(() => WhatsappTemplateCatalogEntry, { onDelete: "SET NULL" })
+  @JoinColumn({ name: "imported_from_id", foreignKeyConstraintName: "FK_whatsapp_template_catalog_entries_imported_from" })
+  importedFrom?: WhatsappTemplateCatalogEntry;
 
-  @CreateDateColumn({
-    name: "fecha_creacion",
-    default: () => "CURRENT_TIMESTAMP",
-  })
+  @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;
 
-  @UpdateDateColumn({
-    name: "fecha_actualizacion",
-    default: null,
-    onUpdate: "CURRENT_TIMESTAMP",
-    nullable: true,
-  })
+  @UpdateDateColumn({ name: "fecha_actualizacion", default: null, onUpdate: "CURRENT_TIMESTAMP", nullable: true })
   updatedAt!: Date;
 }

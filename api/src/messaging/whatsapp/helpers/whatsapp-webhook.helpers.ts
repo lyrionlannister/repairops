@@ -114,3 +114,37 @@ export function extractStatusUpdates(payload: unknown): WhatsappStatusUpdate[] {
 
   return updates;
 }
+
+export type WhatsappTemplateEvent =
+  | { kind: "status"; wabaId: string; metaTemplateId: string; event: string; reason: string | null }
+  | { kind: "quality"; wabaId: string; metaTemplateId: string; qualityScore: string }
+  | { kind: "category"; wabaId: string; metaTemplateId: string; category: string };
+
+// Meta manda el cambio de estado y el de calidad bajo el mismo `field`
+// (message_template_status_update); se distinguen por el contenido.
+export function extractTemplateEvents(payload: unknown): WhatsappTemplateEvent[] {
+  const events: WhatsappTemplateEvent[] = [];
+  const entries = (payload as MetaWebhookPayload | null)?.entry;
+  if (!Array.isArray(entries)) return events;
+
+  for (const entry of entries) {
+    const wabaId = entry?.id;
+    if (typeof wabaId !== "string") continue;
+    for (const change of entry.changes ?? []) {
+      const value = change?.value;
+      const id = value?.message_template_id;
+      if (!value || (typeof id !== "number" && typeof id !== "string")) continue;
+      const metaTemplateId = String(id);
+      if (change.field === "template_category_update" && value.new_category) {
+        events.push({ kind: "category", wabaId, metaTemplateId, category: value.new_category });
+      } else if (change.field === "message_template_quality_update" || value.new_quality_score) {
+        if (value.new_quality_score) {
+          events.push({ kind: "quality", wabaId, metaTemplateId, qualityScore: value.new_quality_score });
+        }
+      } else if (change.field === "message_template_status_update" && value.event) {
+        events.push({ kind: "status", wabaId, metaTemplateId, event: value.event, reason: value.reason ?? null });
+      }
+    }
+  }
+  return events;
+}

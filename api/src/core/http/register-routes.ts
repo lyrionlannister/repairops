@@ -25,8 +25,12 @@ import { WhatsappAccountController } from "../../messaging/whatsapp/controllers/
 import { createWhatsappAccountRouter } from "../../messaging/whatsapp/routes/whatsapp-account.routes.js";
 import { WhatsappWebhookController } from "../../messaging/whatsapp/controllers/whatsapp-webhook.controller.js";
 import { createWhatsappWebhookRouter } from "../../messaging/whatsapp/routes/whatsapp-webhook.routes.js";
-import { WhatsappTemplateCatalogController } from "../../messaging/whatsapp/controllers/whatsapp-template-catalog.controller.js";
-import { createWhatsappTemplateCatalogRouter } from "../../messaging/whatsapp/routes/whatsapp-template-catalog.routes.js";
+import { WhatsappPlatformTemplateController } from "../../messaging/whatsapp/controllers/whatsapp-platform-template.controller.js";
+import { createWhatsappPlatformTemplateRouter } from "../../messaging/whatsapp/routes/whatsapp-platform-template.routes.js";
+import { WhatsappTenantTemplateController } from "../../messaging/whatsapp/controllers/whatsapp-tenant-template.controller.js";
+import { createWhatsappTenantTemplateRouter } from "../../messaging/whatsapp/routes/whatsapp-tenant-template.routes.js";
+import { WhatsappTemplateUsageController } from "../../messaging/whatsapp/controllers/whatsapp-template-usage.controller.js";
+import { createWhatsappTemplateUsageRouter } from "../../messaging/whatsapp/routes/whatsapp-template-usage.routes.js";
 import { RepairNoteController } from "../../commerce/repair-notes/controllers/repair-note.controller.js";
 import { createRepairNoteRouter } from "../../commerce/repair-notes/routes/repair-note.routes.js";
 import { MessageTemplateController } from "../../messaging/message-templates/controllers/message-template.controller.js";
@@ -130,8 +134,16 @@ export function registerRoutes(app: Express): void {
     createWhatsappPlatformAccountRouter(container.resolve(WhatsappPlatformAccountController)),
   );
   app.use(
-    "/api/v1/whatsapp/catalog",
-    createWhatsappTemplateCatalogRouter(container.resolve(WhatsappTemplateCatalogController)),
+    "/api/v1/platform/whatsapp-templates",
+    createWhatsappPlatformTemplateRouter(container.resolve(WhatsappPlatformTemplateController)),
+  );
+  app.use(
+    "/api/v1/whatsapp/templates",
+    createWhatsappTenantTemplateRouter(container.resolve(WhatsappTenantTemplateController)),
+  );
+  app.use(
+    "/api/v1/whatsapp/template-usages",
+    createWhatsappTemplateUsageRouter(container.resolve(WhatsappTemplateUsageController)),
   );
   app.use("/api/v1/repair-notes", createRepairNoteRouter(container.resolve(RepairNoteController)));
   app.use(

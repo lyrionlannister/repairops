@@ -44,11 +44,16 @@ export interface MetaWebhookStatus {
 
 export interface MetaWebhookValue {
   metadata?: { phone_number_id?: string };
+  event?: string;
+  reason?: string;
+  message_template_id?: number | string;
+  new_category?: string;
+  new_quality_score?: string;
   contacts?: MetaWebhookContact[];
   messages?: MetaWebhookMessage[];
   statuses?: MetaWebhookStatus[];
 }
 
 export interface MetaWebhookPayload {
-  entry?: Array<{ changes?: Array<{ value?: MetaWebhookValue }> }>;
+  entry?: Array<{ id?: string; changes?: Array<{ field?: string; value?: MetaWebhookValue }> }>;
 }

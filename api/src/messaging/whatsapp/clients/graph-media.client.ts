@@ -40,3 +40,41 @@ export async function downloadMedia(url: string, accessToken: string, maxBytes: 
   }
   return Buffer.concat(chunks);
 }
+
+export interface UploadableFile {
+  body: Buffer;
+  mimeType: string;
+  fileName: string;
+}
+
+// Resumable Upload API: el handle que devuelve es el ejemplo que Meta exige
+// para revisar una plantilla con encabezado de archivo. La segunda llamada
+// autentica con "OAuth", no con "Bearer".
+export async function uploadTemplateSample(appId: string, accessToken: string, file: UploadableFile): Promise<string> {
+  const query = new URLSearchParams({
+    file_name: file.fileName,
+    file_length: String(file.body.length),
+    file_type: file.mimeType,
+  });
+  const session = await graphFetch<{ id?: string }>(`/${appId}/uploads?${query.toString()}`, accessToken, {
+    method: "POST",
+  });
+  if (!session.id) throw new WhatsappGraphApiError("Meta no abrió la sesión de carga", 502, session);
+  const uploaded = await graphFetch<{ h?: string }>(`/${session.id}`, accessToken, {
+    method: "POST",
+    headers: { Authorization: `OAuth ${accessToken}`, file_offset: "0" },
+    body: new Uint8Array(file.body),
+  });
+  if (!uploaded.h) throw new WhatsappGraphApiError("Meta no devolvió el handle del archivo", 502, uploaded);
+  return uploaded.h;
+}
+
+export async function uploadMessageMedia(phoneNumberId: string, accessToken: string, file: UploadableFile): Promise<string> {
+  const form = new FormData();
+  form.append("messaging_product", "whatsapp");
+  form.append("type", file.mimeType);
+  form.append("file", new Blob([new Uint8Array(file.body)], { type: file.mimeType }), file.fileName);
+  const body = await graphFetch<{ id?: string }>(`/${phoneNumberId}/media`, accessToken, { method: "POST", body: form });
+  if (!body.id) throw new WhatsappGraphApiError("Meta no devolvió el id del archivo", 502, body);
+  return body.id;
+}

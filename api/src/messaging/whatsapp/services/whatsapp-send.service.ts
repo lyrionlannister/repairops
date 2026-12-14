@@ -3,8 +3,9 @@ import { singleton } from "tsyringe";
 import { QueryFailedError } from "typeorm";
 import { WhatsappOutboundMessageDao } from "../daos/whatsapp-outbound-message.dao.js";
 import { WhatsappTemplateStatusDao } from "../daos/whatsapp-template-status.dao.js";
-import { WhatsappTemplateCatalogEntryDao } from "../daos/whatsapp-template-catalog-entry.dao.js";
-import { WhatsappChannelService } from "./whatsapp-channel.service.js";
+import { WhatsappTemplateMediaService } from "./whatsapp-template-media.service.js";
+import { WhatsappTemplateCatalogEntry } from "../entities/whatsapp-template-catalog-entry.entity.js";
+import { buildTemplateMessageComponents } from "../utils/template-message.js";
 import type { WhatsappChannel } from "../types/whatsapp-channel.types.js";
 import { WhatsappQuotaService } from "./whatsapp-quota.service.js";
 import { WhatsappOutboundMessage } from "../entities/whatsapp-outbound-message.entity.js";
@@ -29,32 +30,22 @@ export class WhatsappWindowClosedError extends Error {
   }
 }
 
-export interface RepairNoteReadyNotification {
-  id: string;
-  customerName: string;
-  model: string;
-  contactNumber?: string | null;
-}
-
 @singleton()
 export class WhatsappSendService {
   constructor(
     private whatsappOutboundMessageDao: WhatsappOutboundMessageDao,
     private whatsappTemplateStatusDao: WhatsappTemplateStatusDao,
-    private whatsappTemplateCatalogEntryDao: WhatsappTemplateCatalogEntryDao,
-    private whatsappChannelService: WhatsappChannelService,
+    private whatsappTemplateMediaService: WhatsappTemplateMediaService,
     private whatsappQuotaService: WhatsappQuotaService,
   ) {}
 
   // Idempotente por `idempotencyKey`: una causa que dispara el mismo envío
-  // dos veces (ej. guardar la nota otra vez) encuentra la fila existente y
-  // nunca vuelve a llamar a Meta. Si la plantilla no está APPROVED todavía,
-  // la fila queda `blocked_not_approved`; si el admin borró la entrada del
-  // catálogo que un disparador automático (ej. order_ready) intenta usar,
-  // queda `blocked_catalog_missing` -- nunca lanza, nunca tumba a quien
-  // llamó (ver plan Fase 4, Checkpoint 7).
+  // dos veces encuentra la fila existente y nunca vuelve a llamar a Meta. Sin
+  // plantilla queda `blocked_catalog_missing`; si no está APPROVED en la WABA
+  // del canal, `blocked_not_approved`. Nunca lanza: no tumba a quien llamó.
   async sendTemplate(
     channel: WhatsappChannel,
+    entry: WhatsappTemplateCatalogEntry | null,
     catalogKey: string,
     to: string,
     variables: Record<string, string>,
@@ -64,8 +55,7 @@ export class WhatsappSendService {
     if (existing) return existing;
 
     const accountId = channel.account.id;
-    const { phoneNumberId, accessToken } = channel.credentials;
-    const entry = await this.whatsappTemplateCatalogEntryDao.findByKeyForTenant(catalogKey);
+    const { credentials } = channel;
     if (!entry) {
       return this.whatsappOutboundMessageDao.create({
         accountId,
@@ -79,7 +69,7 @@ export class WhatsappSendService {
       });
     }
 
-    const templateStatus = await this.whatsappTemplateStatusDao.findByCatalogEntryId(entry.id);
+    const templateStatus = await this.whatsappTemplateStatusDao.findForEntry(credentials.wabaId, entry.id);
     if (templateStatus?.status !== "APPROVED") {
       return this.whatsappOutboundMessageDao.create({
         accountId,
@@ -96,7 +86,9 @@ export class WhatsappSendService {
     await this.whatsappQuotaService.assertCanSend();
 
     try {
-      const result = await sendTemplateMessage(phoneNumberId, accessToken, to, entry, variables);
+      const headerMediaId = await this.whatsappTemplateMediaService.mediaIdForSend(entry.headerValue, credentials);
+      const components = buildTemplateMessageComponents(entry, variables, entry.headerValue, headerMediaId);
+      const result = await sendTemplateMessage(credentials.phoneNumberId, credentials.accessToken, to, entry, components);
       return this.whatsappOutboundMessageDao.create({
         accountId,
         catalogKey,
@@ -240,21 +232,5 @@ export class WhatsappSendService {
         });
       throw error;
     }
-  }
-
-  // Sin número de contacto no hay a quién avisar -- no es un error, la nota
-  // se guarda igual (ver RepairNoteService.update).
-  async notifyOrderReady(
-    note: RepairNoteReadyNotification,
-  ): Promise<WhatsappOutboundMessage | null> {
-    if (!note.contactNumber) return null;
-
-    return this.sendTemplate(
-      await this.whatsappChannelService.forCurrentTenant(),
-      "order_ready",
-      note.contactNumber,
-      { nombre: note.customerName, modelo: note.model },
-      `order-ready:${note.id}`,
-    );
   }
 }

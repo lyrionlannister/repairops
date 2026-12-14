@@ -3,8 +3,6 @@ import { Request, Response } from "express";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { WhatsappAccountService } from "../services/whatsapp-account.service.js";
-import { WhatsappTemplateService } from "../services/whatsapp-template.service.js";
-import { WhatsappChannelService } from "../services/whatsapp-channel.service.js";
 import { ConnectWhatsappAccountDto } from "../dtos/connect-whatsapp-account.dto.js";
 import { WhatsappGraphApiError } from "../clients/graph-http.js";
 import { flattenValidationErrors as validationErrors } from "../../../core/common/utils/validation-errors.js";
@@ -12,11 +10,7 @@ import { sendError } from "../../../core/http/error-response.js";
 
 @singleton()
 export class WhatsappAccountController {
-  constructor(
-    private whatsappAccountService: WhatsappAccountService,
-    private whatsappTemplateService: WhatsappTemplateService,
-    private whatsappChannelService: WhatsappChannelService,
-  ) {}
+  constructor(private whatsappAccountService: WhatsappAccountService) {}
 
   getStatus = async (_req: Request, res: Response): Promise<void> => {
     try {
@@ -50,16 +44,6 @@ export class WhatsappAccountController {
         sendError(res, error, 400);
         return;
       }
-      sendError(res, error, 500);
-    }
-  };
-
-  getTemplates = async (_req: Request, res: Response): Promise<void> => {
-    try {
-      const channel = await this.whatsappChannelService.forCurrentTenant();
-      const templates = await this.whatsappTemplateService.reconcile(channel);
-      res.status(200).json(templates);
-    } catch (error) {
       sendError(res, error, 500);
     }
   };

@@ -1,5 +1,5 @@
 import { graphFetch } from "./graph-http.js";
-import type { TemplateDefinition } from "./graph-templates.client.js";
+import type { TemplateMessageComponent } from "../utils/template-message.js";
 
 export async function sendTextMessage(
   phoneNumberId: string,
@@ -22,8 +22,8 @@ export async function sendTemplateMessage(
   phoneNumberId: string,
   accessToken: string,
   to: string,
-  entry: TemplateDefinition,
-  variables: Record<string, string>,
+  template: { metaName: string; language: string },
+  components: TemplateMessageComponent[],
 ): Promise<{ messages: Array<{ id: string }> }> {
   return graphFetch(`/${phoneNumberId}/messages`, accessToken, {
     method: "POST",
@@ -32,18 +32,9 @@ export async function sendTemplateMessage(
       to,
       type: "template",
       template: {
-        name: entry.metaName,
-        language: { code: entry.language },
-        components: [
-          {
-            type: "body",
-            parameters: entry.variables.map((name) => ({
-              type: "text",
-              parameter_name: name,
-              text: variables[name] ?? "",
-            })),
-          },
-        ],
+        name: template.metaName,
+        language: { code: template.language },
+        ...(components.length > 0 ? { components } : {}),
       },
     }),
   });

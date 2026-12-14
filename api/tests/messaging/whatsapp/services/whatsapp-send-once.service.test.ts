@@ -2,8 +2,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { WhatsappSendService } from "../../../../src/messaging/whatsapp/services/whatsapp-send.service.js";
 import type { WhatsappOutboundMessageDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-outbound-message.dao.js";
 import type { WhatsappTemplateStatusDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-template-status.dao.js";
-import type { WhatsappTemplateCatalogEntryDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-template-catalog-entry.dao.js";
-import type { WhatsappChannelService } from "../../../../src/messaging/whatsapp/services/whatsapp-channel.service.js";
+import type { WhatsappTemplateMediaService } from "../../../../src/messaging/whatsapp/services/whatsapp-template-media.service.js";
 import type { WhatsappAccount } from "../../../../src/messaging/whatsapp/entities/whatsapp-account.entity.js";
 import type { WhatsappChannel } from "../../../../src/messaging/whatsapp/types/whatsapp-channel.types.js";
 import type { WhatsappQuotaService } from "../../../../src/messaging/whatsapp/services/whatsapp-quota.service.js";
@@ -38,8 +37,7 @@ function build(dao: WhatsappOutboundMessageDao) {
   return new WhatsappSendService(
     dao,
     {} as WhatsappTemplateStatusDao,
-    {} as WhatsappTemplateCatalogEntryDao,
-    {} as WhatsappChannelService,
+    {} as WhatsappTemplateMediaService,
     { assertCanSend: vi.fn().mockResolvedValue(undefined) } as unknown as WhatsappQuotaService,
   );
 }

@@ -10,6 +10,5 @@ export const createWhatsappAccountRouter = (controller: WhatsappAccountControlle
   router.use(authMiddleware, tenantMiddleware);
   router.get("/status", requirePermission("whatsapp.read"), controller.getStatus);
   router.post("/account", requirePermission("whatsapp.manage"), controller.connectAccount);
-  router.get("/templates", requirePermission("whatsapp.read"), controller.getTemplates);
   return router;
 };

@@ -5,9 +5,11 @@ import {
   type IncomingWhatsappMessage,
 } from "./whatsapp-webhook.service.js";
 import { WhatsappMessageCostService } from "./whatsapp-message-cost.service.js";
+import { WhatsappTemplateEventService } from "./whatsapp-template-event.service.js";
 import {
   extractIncomingMessages,
   extractStatusUpdates,
+  extractTemplateEvents,
 } from "../helpers/whatsapp-webhook.helpers.js";
 import { queueOptions, retainJobs } from "../../../core/config/queue.js";
 
@@ -23,6 +25,7 @@ export class WhatsappInboundQueueService {
   constructor(
     private whatsappWebhookService: WhatsappWebhookService,
     private whatsappMessageCostService: WhatsappMessageCostService,
+    private whatsappTemplateEventService: WhatsappTemplateEventService,
   ) {}
 
   async enqueuePayload(payload: unknown): Promise<void> {
@@ -35,6 +38,14 @@ export class WhatsappInboundQueueService {
         await this.whatsappMessageCostService.recordStatusUpdate(update);
       } catch (error) {
         console.error("Error registrando costo de status de WhatsApp:", error);
+      }
+    }
+
+    for (const event of extractTemplateEvents(payload)) {
+      try {
+        await this.whatsappTemplateEventService.apply(event);
+      } catch (error) {
+        console.error("Error aplicando aviso de plantilla de WhatsApp:", error);
       }
     }
 

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
 import { WhatsappAccountController } from "../../../../src/messaging/whatsapp/controllers/whatsapp-account.controller.js";
 import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
-import type { WhatsappTemplateService } from "../../../../src/messaging/whatsapp/services/whatsapp-template.service.js";
 import type { WhatsappAccount } from "../../../../src/messaging/whatsapp/entities/whatsapp-account.entity.js";
 import { WhatsappGraphApiError } from "../../../../src/messaging/whatsapp/clients/graph-http.js";
 import { mockEntity } from "../../../support/mock-entity.js";
@@ -29,8 +28,7 @@ const validBody = {
 describe("WhatsappAccountController.connectAccount", () => {
   it("returns 400 with validation errors when the body is incomplete", async () => {
     const accountService = { connectOwnAccount: vi.fn() } as unknown as WhatsappAccountService;
-    const templateService = {} as unknown as WhatsappTemplateService;
-    const controller = new WhatsappAccountController(accountService, templateService, {} as never);
+    const controller = new WhatsappAccountController(accountService);
 
     await controller.connectAccount(makeReq({ wabaId: "waba-own" }), makeRes());
 
@@ -48,8 +46,7 @@ describe("WhatsappAccountController.connectAccount", () => {
         }),
       ),
     } as unknown as WhatsappAccountService;
-    const templateService = {} as unknown as WhatsappTemplateService;
-    const controller = new WhatsappAccountController(accountService, templateService, {} as never);
+    const controller = new WhatsappAccountController(accountService);
     const res = makeRes();
 
     await controller.connectAccount(makeReq(validBody), res);
@@ -68,8 +65,7 @@ describe("WhatsappAccountController.connectAccount", () => {
         new WhatsappGraphApiError("Invalid OAuth access token", 401, {}),
       ),
     } as unknown as WhatsappAccountService;
-    const templateService = {} as unknown as WhatsappTemplateService;
-    const controller = new WhatsappAccountController(accountService, templateService, {} as never);
+    const controller = new WhatsappAccountController(accountService);
     const res = makeRes();
 
     await controller.connectAccount(makeReq(validBody), res);

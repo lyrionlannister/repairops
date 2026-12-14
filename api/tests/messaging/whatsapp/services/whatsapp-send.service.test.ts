@@ -5,8 +5,7 @@ import {
 } from "../../../../src/messaging/whatsapp/services/whatsapp-send.service.js";
 import type { WhatsappOutboundMessageDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-outbound-message.dao.js";
 import type { WhatsappTemplateStatusDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-template-status.dao.js";
-import type { WhatsappTemplateCatalogEntryDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-template-catalog-entry.dao.js";
-import type { WhatsappChannelService } from "../../../../src/messaging/whatsapp/services/whatsapp-channel.service.js";
+import type { WhatsappTemplateMediaService } from "../../../../src/messaging/whatsapp/services/whatsapp-template-media.service.js";
 import type { WhatsappChannel } from "../../../../src/messaging/whatsapp/types/whatsapp-channel.types.js";
 import type { WhatsappQuotaService } from "../../../../src/messaging/whatsapp/services/whatsapp-quota.service.js";
 import type { WhatsappOutboundMessage } from "../../../../src/messaging/whatsapp/entities/whatsapp-outbound-message.entity.js";
@@ -31,9 +30,8 @@ const orderReadyEntry = mockEntity<WhatsappTemplateCatalogEntry>({
   metaName: "orden_lista_recoger",
   category: "UTILITY",
   language: "es_MX",
-  text: "Hola {{nombre}}, tu equipo {{modelo}} ya está listo para recoger en nuestra sucursal.",
-  variables: ["nombre", "modelo"],
-  enabled: true,
+  components: [{ type: "BODY", text: "Hola {{nombre}}, tu equipo {{modelo}} ya está listo para recoger en nuestra sucursal." }],
+  headerValue: null,
 });
 
 function makeDaos() {
@@ -42,26 +40,23 @@ function makeDaos() {
     create: vi.fn(),
   } as unknown as WhatsappOutboundMessageDao;
   const templateStatusDao = {
-    findByCatalogEntryId: vi.fn(),
+    findForEntry: vi.fn(),
   } as unknown as WhatsappTemplateStatusDao;
-  const catalogEntryDao = {
-    findByKeyForTenant: vi.fn().mockResolvedValue(orderReadyEntry),
-  } as unknown as WhatsappTemplateCatalogEntryDao;
-  const channelService = {
-    forCurrentTenant: vi.fn().mockResolvedValue(channel),
-  } as unknown as WhatsappChannelService;
+  const mediaService = {
+    mediaIdForSend: vi.fn().mockResolvedValue(null),
+  } as unknown as WhatsappTemplateMediaService;
   const quotaService = {
     assertCanSend: vi.fn().mockResolvedValue(undefined),
   } as unknown as WhatsappQuotaService;
-  return { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService };
+  return { outboundDao, templateStatusDao, mediaService, quotaService };
 }
 
 describe("WhatsappSendService.sendTemplate", () => {
   it("blocks without calling Meta when the template is not APPROVED", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     vi.mocked(outboundDao.findByIdempotencyKey).mockResolvedValue(null);
-    vi.mocked(templateStatusDao.findByCatalogEntryId).mockResolvedValue(
+    vi.mocked(templateStatusDao.findForEntry).mockResolvedValue(
       mockEntity<WhatsappTemplateStatus>({ status: "PENDING" }),
     );
     vi.mocked(outboundDao.create).mockResolvedValue(
@@ -73,12 +68,12 @@ describe("WhatsappSendService.sendTemplate", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
     const result = await service.sendTemplate(
       channel,
+      orderReadyEntry,
       "order_ready",
       "5215500000000",
       { nombre: "Ana", modelo: "A52" },
@@ -93,10 +88,10 @@ describe("WhatsappSendService.sendTemplate", () => {
   });
 
   it("sends via Graph API and stores the message id when the template is APPROVED", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     vi.mocked(outboundDao.findByIdempotencyKey).mockResolvedValue(null);
-    vi.mocked(templateStatusDao.findByCatalogEntryId).mockResolvedValue(
+    vi.mocked(templateStatusDao.findForEntry).mockResolvedValue(
       mockEntity<WhatsappTemplateStatus>({ status: "APPROVED" }),
     );
     vi.mocked(outboundDao.create).mockResolvedValue(
@@ -112,12 +107,12 @@ describe("WhatsappSendService.sendTemplate", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
     const result = await service.sendTemplate(
       channel,
+      orderReadyEntry,
       "order_ready",
       "5215500000000",
       { nombre: "Ana", modelo: "A52" },
@@ -128,13 +123,27 @@ describe("WhatsappSendService.sendTemplate", () => {
       expect.objectContaining({ status: "sent", metaMessageId: "wamid-1" }),
     );
     expect(result.metaMessageId).toBe("wamid-1");
+    expect(templateStatusDao.findForEntry).toHaveBeenCalledWith("waba-1", "entry-1");
+    const [, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string).template).toEqual({
+      name: "orden_lista_recoger",
+      language: { code: "es_MX" },
+      components: [
+        {
+          type: "body",
+          parameters: [
+            { type: "text", parameter_name: "nombre", text: "Ana" },
+            { type: "text", parameter_name: "modelo", text: "A52" },
+          ],
+        },
+      ],
+    });
   });
 
   it("blocks without calling Meta when the catalog entry no longer exists", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     vi.mocked(outboundDao.findByIdempotencyKey).mockResolvedValue(null);
-    vi.mocked(catalogEntryDao.findByKeyForTenant).mockResolvedValue(null);
     vi.mocked(outboundDao.create).mockResolvedValue(
       mockEntity<WhatsappOutboundMessage>({ status: "blocked_catalog_missing" }),
     );
@@ -144,12 +153,12 @@ describe("WhatsappSendService.sendTemplate", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
     const result = await service.sendTemplate(
       channel,
+      null,
       "order_ready",
       "5215500000000",
       { nombre: "Ana", modelo: "A52" },
@@ -157,7 +166,7 @@ describe("WhatsappSendService.sendTemplate", () => {
     );
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(templateStatusDao.findByCatalogEntryId).not.toHaveBeenCalled();
+    expect(templateStatusDao.findForEntry).not.toHaveBeenCalled();
     expect(outboundDao.create).toHaveBeenCalledWith(
       expect.objectContaining({ status: "blocked_catalog_missing" }),
     );
@@ -165,7 +174,7 @@ describe("WhatsappSendService.sendTemplate", () => {
   });
 
   it("does not resend when the idempotency key already has a row", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     vi.mocked(outboundDao.findByIdempotencyKey).mockResolvedValue(
       mockEntity<WhatsappOutboundMessage>({ status: "sent" }),
@@ -176,12 +185,12 @@ describe("WhatsappSendService.sendTemplate", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
     const result = await service.sendTemplate(
       channel,
+      orderReadyEntry,
       "order_ready",
       "5215500000000",
       { nombre: "Ana", modelo: "A52" },
@@ -196,7 +205,7 @@ describe("WhatsappSendService.sendTemplate", () => {
 
 describe("WhatsappSendService.sendFreeText", () => {
   it("sends via Graph API when the last inbound message was within 24h", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     const fetchMock = vi
       .fn()
@@ -206,8 +215,7 @@ describe("WhatsappSendService.sendFreeText", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
     const lastInboundAt = new Date(Date.now() - 60_000);
@@ -221,7 +229,7 @@ describe("WhatsappSendService.sendFreeText", () => {
   });
 
   it("crea la fila sent para que la cuota la descuente (igual que una plantilla)", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     vi.mocked(outboundDao.create).mockResolvedValue(
       mockEntity<WhatsappOutboundMessage>({ status: "sent", metaMessageId: "wamid-2" }),
@@ -234,8 +242,7 @@ describe("WhatsappSendService.sendFreeText", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
     const lastInboundAt = new Date(Date.now() - 60_000);
@@ -268,7 +275,7 @@ describe("WhatsappSendService.sendFreeText", () => {
   });
 
   it("cada envío a Meta crea su propia fila con idempotencyKey distinto", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     vi.mocked(outboundDao.create).mockResolvedValue(
       mockEntity<WhatsappOutboundMessage>({ status: "sent" }),
@@ -283,8 +290,7 @@ describe("WhatsappSendService.sendFreeText", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
     const lastInboundAt = new Date(Date.now() - 60_000);
@@ -303,7 +309,7 @@ describe("WhatsappSendService.sendFreeText", () => {
   });
 
   it("si Meta falla, crea la fila failed con el mismo status que las plantillas y propaga el error", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     vi.mocked(outboundDao.create).mockResolvedValue(
       mockEntity<WhatsappOutboundMessage>({ status: "failed" }),
@@ -314,8 +320,7 @@ describe("WhatsappSendService.sendFreeText", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
     const lastInboundAt = new Date(Date.now() - 60_000);
@@ -336,7 +341,7 @@ describe("WhatsappSendService.sendFreeText", () => {
   });
 
   it("si la cuota no permite enviar, no llama a Meta ni crea fila", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     vi.mocked(quotaService.assertCanSend).mockRejectedValue(new Error("Cuota agotada"));
     const fetchMock = vi.fn();
@@ -345,8 +350,7 @@ describe("WhatsappSendService.sendFreeText", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
     const lastInboundAt = new Date(Date.now() - 60_000);
@@ -359,7 +363,7 @@ describe("WhatsappSendService.sendFreeText", () => {
   });
 
   it("rejects without calling Meta when the window is closed", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -367,8 +371,7 @@ describe("WhatsappSendService.sendFreeText", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
     const lastInboundAt = new Date(Date.now() - 25 * 60 * 60 * 1000);
@@ -380,7 +383,7 @@ describe("WhatsappSendService.sendFreeText", () => {
   });
 
   it("rejects without calling Meta when there is no prior inbound message", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
+    const { outboundDao, templateStatusDao, mediaService, quotaService } =
       makeDaos();
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -388,8 +391,7 @@ describe("WhatsappSendService.sendFreeText", () => {
     const service = new WhatsappSendService(
       outboundDao,
       templateStatusDao,
-      catalogEntryDao,
-      channelService,
+      mediaService,
       quotaService,
     );
 
@@ -397,29 +399,5 @@ describe("WhatsappSendService.sendFreeText", () => {
       service.sendFreeText(channel, "5215500000000", "hola", null),
     ).rejects.toThrow(WhatsappWindowClosedError);
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
-describe("WhatsappSendService.notifyOrderReady", () => {
-  it("does nothing when the note has no contact number", async () => {
-    const { outboundDao, templateStatusDao, catalogEntryDao, channelService, quotaService } =
-      makeDaos();
-    const service = new WhatsappSendService(
-      outboundDao,
-      templateStatusDao,
-      catalogEntryDao,
-      channelService,
-      quotaService,
-    );
-
-    const result = await service.notifyOrderReady({
-      id: "note-1",
-      customerName: "Ana",
-      model: "A52",
-      contactNumber: null,
-    });
-
-    expect(result).toBeNull();
-    expect(channelService.forCurrentTenant).not.toHaveBeenCalled();
   });
 });

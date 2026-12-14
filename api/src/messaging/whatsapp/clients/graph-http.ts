@@ -15,7 +15,7 @@ export async function graphFetch<T>(path: string, accessToken: string, init?: Re
   const response = await fetch(`${GRAPH_API_BASE}${path}`, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...(typeof init?.body === "string" ? { "Content-Type": "application/json" } : {}),
       Authorization: `Bearer ${accessToken}`,
       ...(init?.headers ?? {}),
     },
