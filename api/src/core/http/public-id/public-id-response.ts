@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import AppDataSource from "../../config/data-source.js";
+import { preparedQuery } from "../../database/prepared-query.js";
 import {
   INTERNAL_ID,
   UUID,
@@ -81,16 +82,44 @@ function collect(value: unknown, pending: IdsByTable): void {
   }
 }
 
+// id -> public_id no cambia nunca (public_id se fija al insertar y los ids no se reutilizan)
+// y aquí no decide acceso: los ids ya vienen de datos autorizados. Se cachea por proceso con
+// tope, y solo los que faltan van a la base (antes, cada respuesta consultaba tenants,
+// branches, customers... aunque fueran siempre los mismos).
+const KNOWN_PUBLIC_IDS_MAX = 50_000;
+const knownPublicIds = new Map<string, string>();
+
+const rememberPublicId = (key: string, publicId: string): void => {
+  if (knownPublicIds.size >= KNOWN_PUBLIC_IDS_MAX) {
+    const oldest = knownPublicIds.keys().next().value;
+    if (oldest !== undefined) knownPublicIds.delete(oldest);
+  }
+  knownPublicIds.set(key, publicId);
+};
+
 async function lookup(pending: IdsByTable): Promise<PublicIdsByTable> {
   const found: PublicIdsByTable = new Map();
   await Promise.all(
     [...pending].map(async ([table, ids]) => {
-      const rows: Array<{ id: string; publicId: string }> = await AppDataSource.query(
-        `SELECT id::text AS id, public_id::text AS "publicId" FROM ${AppDataSource.driver.escape(table)}
-         WHERE id = ANY($1::bigint[])`,
-        [[...ids]],
-      );
-      found.set(table, new Map(rows.map((row) => [row.id, row.publicId])));
+      const byId = new Map<string, string>();
+      const missing: string[] = [];
+      for (const id of ids) {
+        const known = knownPublicIds.get(`${table}:${id}`);
+        if (known) byId.set(id, known);
+        else missing.push(id);
+      }
+      if (missing.length > 0) {
+        const rows = await preparedQuery<{ id: string; publicId: string }>(
+          `SELECT id::text AS id, public_id::text AS "publicId" FROM ${AppDataSource.driver.escape(table)}
+           WHERE id = ANY($1::bigint[])`,
+          [missing],
+        );
+        for (const row of rows) {
+          byId.set(row.id, row.publicId);
+          rememberPublicId(`${table}:${row.id}`, row.publicId);
+        }
+      }
+      found.set(table, byId);
     }),
   );
   return found;

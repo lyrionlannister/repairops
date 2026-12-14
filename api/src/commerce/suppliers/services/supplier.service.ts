@@ -11,7 +11,7 @@ export class SupplierService {
   constructor(private dao: SupplierDao) {}
 
   async getAll(): Promise<Supplier[]> {
-    return this.dao.findAll();
+    return this.dao.findAllOrdered();
   }
 
   async getById(id: string): Promise<Supplier | null> {

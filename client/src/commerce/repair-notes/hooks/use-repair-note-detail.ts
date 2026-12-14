@@ -8,7 +8,8 @@ import { useEmployees } from "@identity/users/hooks/use-employees";
 import { NEXT_STATUS, useRepairNotes } from "./use-repair-notes";
 import { useRepairNoteDelivery } from "./use-repair-note-delivery";
 import { deviceServiceTypeNames } from "../utils/devices";
-import type { RepairNoteItemRecord } from "../types/repair-notes";
+import { peekPrefetched } from "@common/utils/prefetch";
+import type { RepairNoteItemRecord, RepairNoteRecord } from "../types/repair-notes";
 import type { DetailItemLine, SavedKind } from "../types/repair-note-detail";
 
 export const useRepairNoteDetail = () => {
@@ -26,7 +27,7 @@ export const useRepairNoteDetail = () => {
     cancelNote,
     deleteNote,
     changeStatus,
-  } = useRepairNotes();
+  } = useRepairNotes(peekPrefetched<RepairNoteRecord>(`/repair-notes/${id}`) ?? null);
   const { employees, fetchAll: fetchEmployees } = useEmployees();
   const { serviceTypes, fetchAll: fetchServiceTypes } = useServiceTypes();
 

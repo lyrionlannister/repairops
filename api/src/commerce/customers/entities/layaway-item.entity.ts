@@ -6,6 +6,7 @@ import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 
 @Entity("layaway_items")
 @Index("IDX_layaway_items_tenant", ["tenantId"])
+@Index("IDX_layaway_items_apartado", ["layawayId"])
 export class LayawayItem extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;

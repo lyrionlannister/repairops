@@ -138,9 +138,14 @@ export class SaleService {
   // renglones con precio fijado por un humano, para dejarlos en bitácora.
   private async validateLinePrices(items: SaleItemInput[]): Promise<HumanPricedLine[]> {
     const humanPriced: HumanPricedLine[] = [];
+    const isService = (item: SaleItemInput) => item.lineType === "service_type";
+    const [serviceTypes, inventoryItems] = await Promise.all([
+      this.serviceTypeDao.findByIds(items.filter(isService).map((item) => item.referenceId)),
+      this.itemDao.findByIds(items.filter((item) => !isService(item)).map((item) => item.referenceId)),
+    ]);
     for (const item of items) {
-      if (item.lineType === "service_type") {
-        const serviceType = await this.serviceTypeDao.findById(item.referenceId);
+      if (isService(item)) {
+        const serviceType = serviceTypes.get(String(item.referenceId));
         if (!serviceType) throw new BusinessError("Tipo de servicio no encontrado");
         const price = new Decimal(item.unitPrice);
         if (serviceType.basePrice !== null && serviceType.basePrice !== undefined) {
@@ -156,7 +161,7 @@ export class SaleService {
           humanPriced.push({ lineKind: "service_type", unitPrice: toMoney(price) });
         }
       } else {
-        const inventoryItem = await this.itemDao.findById(item.referenceId);
+        const inventoryItem = inventoryItems.get(String(item.referenceId));
         if (!inventoryItem) throw new BusinessError("No encontramos el producto en el inventario");
         await this.assertInventoryPrice(inventoryItem, item.unitPrice);
       }

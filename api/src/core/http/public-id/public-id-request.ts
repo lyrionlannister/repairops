@@ -1,5 +1,6 @@
 import type { Request, RequestHandler, RequestParamHandler } from "express";
 import AppDataSource from "../../config/data-source.js";
+import { preparedQuery } from "../../database/prepared-query.js";
 import { getCurrentTenantId } from "../../tenancy/tenant-context.js";
 import {
   UUID,
@@ -35,7 +36,7 @@ async function internalIds(table: string, publicIds: string[]): Promise<Map<stri
     : tenantColumn.isNullable
       ? " AND (tenant_id = $2 OR tenant_id IS NULL)"
       : " AND tenant_id = $2";
-  const rows: Array<{ id: string; publicId: string }> = await AppDataSource.query(
+  const rows = await preparedQuery<{ id: string; publicId: string }>(
     `SELECT id::text AS id, public_id::text AS "publicId" FROM ${AppDataSource.driver.escape(table)}
      WHERE public_id = ANY($1::uuid[])${tenantFilter}`,
     tenantColumn ? [valid, getCurrentTenantId()] : [valid],

@@ -252,6 +252,20 @@ describe("public ids en la frontera HTTP (clientes)", () => {
     expect(body.serviceTypeIds).toEqual([serviceTypeId]);
   });
 
+  it("una traduccion repetida sale de la cache y sigue siendo la del registro", async () => {
+    const first = (await toPublicIds({ a: { customerId: customerA.id }, b: { customerId: customerB.id } })) as {
+      a: Record<string, unknown>;
+      b: Record<string, unknown>;
+    };
+    const again = (await toPublicIds({ b: { customerId: customerB.id }, a: { customerId: customerA.id } })) as {
+      a: Record<string, unknown>;
+      b: Record<string, unknown>;
+    };
+    expect(first.a["customerId"]).toBe(customerA.publicId);
+    expect(again.a["customerId"]).toBe(customerA.publicId);
+    expect(again.b["customerId"]).toBe(customerB.publicId);
+  });
+
   it("traducir dos veces no cambia el resultado", async () => {
     const once = await toPublicIds({ customerId: customerA.id });
     expect(await toPublicIds(once)).toEqual(once);

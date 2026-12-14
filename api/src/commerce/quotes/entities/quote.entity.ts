@@ -13,6 +13,7 @@ export type QuoteKind = "product" | "repair";
 @Index("IDX_quotes_local", ["localId"])
 @Index("IDX_quotes_tenant_created", ["tenantId", "createdAt"])
 @Index("IDX_quotes_customer", ["customerId"])
+@Index("IDX_quotes_nota_reparacion", ["repairNoteId"])
 // Indices GIN trigram (pg_trgm, migracion 029): TypeORM no sabe declararlos, se ignoran en la sincronizacion.
 @Index("IDX_quotes_nombre_cliente_trgm", { synchronize: false })
 @Unique("UQ_quotes_tenant_numero", ["tenantId", "quoteNumber"])

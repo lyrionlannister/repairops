@@ -3,6 +3,10 @@ import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-validato
 
 export const MAX_PAGE_SIZE = 100;
 
+// Tope de la rama sin `page` de los listados (consumidores que aun piden el array
+// completo): ninguna respuesta descarga la tabla entera de un tenant grande.
+export const UNPAGED_LIST_LIMIT = 500;
+
 export class PageQueryDto {
   @Type(() => Number)
   @IsInt({ message: "La página debe ser un número entero" })

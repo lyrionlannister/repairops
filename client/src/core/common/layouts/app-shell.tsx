@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Outlet, useLocation } from "react-router";
 
 import { useSidebar } from "../hooks/use-sidebar";
@@ -13,6 +14,7 @@ import { useLayoutResizeNotifier } from "../hooks/use-layout-resize-notifier";
 import { requiredPermissionsFor, visibleNavItems } from "../utils/visible-nav-items";
 import { useCurrentUser } from "../hooks/use-current-user";
 import { AccessDenied } from "../components/access-denied";
+import { PageShellSkeleton } from "../components/page-shell/page-shell-skeleton";
 
 const LayoutContent: React.FC = () => {
   useAuthGuard("/identity/sign-in");
@@ -35,14 +37,20 @@ const LayoutContent: React.FC = () => {
         <Backdrop />
       </div>
       <div
-        className={`flex min-h-0 min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out ${
+        className={`flex min-h-0 min-w-0 flex-1 flex-col transition-[margin-left] duration-300 ease-in-out ${
           isExpanded || isHovered ? "lg:ml-72.5" : "lg:ml-22.5"
         } ${isMobileOpen ? "ml-0" : ""}`}
         onTransitionEnd={notifyLayoutResize}
       >
         <NavbarMenu />
         <div className="custom-scrollbar flex w-full flex-1 flex-col overflow-y-auto p-4 md:p-6">
-          {denied ? <AccessDenied /> : <Outlet />}
+          {denied ? (
+            <AccessDenied />
+          ) : (
+            <Suspense fallback={<PageShellSkeleton />}>
+              <Outlet />
+            </Suspense>
+          )}
         </div>
       </div>
     </div>

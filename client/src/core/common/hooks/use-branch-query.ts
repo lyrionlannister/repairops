@@ -1,5 +1,5 @@
 import { useBranch } from "./use-branch";
-import { ALL_BRANCHES } from "../contexts/branch-context";
+import { ALL_BRANCHES } from "../utils/all-branches";
 
 // Parámetro de sucursal para los listados: "?branchId=3" cuando se mira una sucursal
 // concreta, y nada cuando el owner mira "Todas". El personal no necesita mandarlo: el API

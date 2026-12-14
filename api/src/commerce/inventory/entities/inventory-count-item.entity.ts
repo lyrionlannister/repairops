@@ -10,6 +10,7 @@ import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 // (InventoryCountService.close), mismo criterio que CashService.closeSession.
 @Entity("inventory_count_items")
 @Index("IDX_inventory_count_items_tenant", ["tenantId"])
+@Index("IDX_inventory_count_items_conteo", ["countId"])
 export class InventoryCountItem extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;

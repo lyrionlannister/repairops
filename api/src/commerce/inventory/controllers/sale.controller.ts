@@ -9,6 +9,7 @@ import { flattenValidationErrors } from "../../../core/common/utils/validation-e
 import { BranchAccessService } from "../../../identity/branches/services/branch-access.service.js";
 import { sendError, queryString } from "../../../core/http/error-response.js";
 import { readPageQuery } from "../../../core/common/utils/page-query.js";
+import { BusinessError } from "../../../core/http/business-error.js";
 import type { SaleFilters } from "../types/sale-page.types.js";
 
 @singleton()
@@ -42,10 +43,15 @@ export class SaleController {
   };
 
   private async filtersOf(req: AuthenticatedRequest): Promise<SaleFilters> {
+    const saleNumber = queryString(req.query["saleNumber"]);
+    if (saleNumber !== undefined && !/^\d{1,9}$/.test(saleNumber)) {
+      throw new BusinessError("El folio de la venta debe ser un número entero", 400);
+    }
     return {
       branchId: await this.branchAccess.resolveReadBranch(queryString(req.query["branchId"])),
       customerId: queryString(req.query["customerId"]) || undefined,
       createdByEmployeeId: queryString(req.query["employeeId"]) || undefined,
+      saleNumber: saleNumber !== undefined ? Number(saleNumber) : undefined,
     };
   }
 

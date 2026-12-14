@@ -17,14 +17,25 @@ import { OfflineSalesQueueBanner } from "../components/offline-sales-queue-banne
 import { SaleCartLinesSection } from "../components/sale-cart-lines-section";
 import { SaleCartTotals } from "../components/sale-cart-totals";
 import { SalePaymentsSection } from "../components/sale-payments-section";
+import { QuickSaleLayout } from "../components/quick-sale-layout";
+import { QuickSaleSkeleton } from "../components/quick-sale-skeleton";
+import { QUICK_SALE_PAGE_META } from "../utils/page-meta";
 
 export const QuickSalePage: React.FC = () => {
   const { queue: offlineQueue, isOnline, syncing, submitOrQueue, sync } = useOfflineSalesQueue();
   const { showToast } = useToast();
   const [creating, setCreating] = useState(false);
   const { workingBranchId } = useBranch();
-  const { session: cashSession, loading: loadingCashSession, fetchOpenSession } = useCash();
-  const { local, fetchLocal } = useLocal();
+  const {
+    session: cashSession,
+    loading: loadingCashSession,
+    sessionChecked,
+    fetchOpenSession,
+  } = useCash();
+  const { local, error: localError, fetchLocal } = useLocal();
+  // La alerta de caja y la fila de IVA dependen de estas dos respuestas: hasta tenerlas se
+  // muestra el skeleton para que nada se inserte arriba del formulario ya pintado.
+  const ready = (sessionChecked || !workingBranchId) && (local !== null || localError !== null);
 
   const [customerId, setCustomerId] = useState("");
   const [customerName, setCustomerName] = useState("");
@@ -76,7 +87,13 @@ export const QuickSalePage: React.FC = () => {
 
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!workingBranchId || !cashSession || !paymentsMatchTotal || hasCreditoWithoutCustomer || hasCreditoWithoutDueDate)
+    if (
+      !workingBranchId ||
+      !cashSession ||
+      !paymentsMatchTotal ||
+      hasCreditoWithoutCustomer ||
+      hasCreditoWithoutDueDate
+    )
       return;
     if (validLines.length === 0) return;
 
@@ -125,8 +142,7 @@ export const QuickSalePage: React.FC = () => {
 
   return (
     <PageShell
-      title="Venta Rápida"
-      description="Venta de mostrador: cada producto descuenta su stock automáticamente."
+      {...QUICK_SALE_PAGE_META}
     >
       {!isOnline && (
         <Alert
@@ -143,7 +159,7 @@ export const QuickSalePage: React.FC = () => {
           onSync={sync}
         />
       )}
-      {!loadingCashSession && !cashSession && (
+      {ready && !loadingCashSession && !cashSession && (
         <Alert
           variant="warning"
           title="Sin sesión de caja"
@@ -151,80 +167,95 @@ export const QuickSalePage: React.FC = () => {
         />
       )}
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        <div className="space-y-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3 lg:col-span-2">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <Label className="text-gray-500">
-                Nombre del cliente (opcional, solo para el ticket)
-              </Label>
-              <Input
-                placeholder="Opcional"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
+      {!ready ? (
+        <QuickSaleSkeleton key="skeleton" />
+      ) : (
+        <QuickSaleLayout
+          key="form"
+          onSubmit={handleSubmit}
+          main={
+            <>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <Label className="text-gray-500">
+                    Nombre del cliente (opcional, solo para el ticket)
+                  </Label>
+                  <Input
+                    placeholder="Opcional"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Label className="text-gray-500">Empleado</Label>
+                  <EmployeeSelect value={createdByEmployeeId} onChange={setCreatedByEmployeeId} />
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-gray-500">
+                  Cliente registrado (requerido para vender a crédito)
+                </Label>
+                <CustomerSelect
+                  value={customerId}
+                  onChange={(id) => setCustomerId(id)}
+                  placeholder="Busca un cliente (opcional)"
+                />
+              </div>
+
+              <SaleCartLinesSection
+                lines={lines}
+                branchId={workingBranchId}
+                onItemChange={handleItemChange}
+                onLineChange={updateLine}
+                onAddLine={addLine}
+                onRemoveLine={removeLine}
               />
-            </div>
-            <div>
-              <Label className="text-gray-500">Empleado</Label>
-              <EmployeeSelect value={createdByEmployeeId} onChange={setCreatedByEmployeeId} />
-            </div>
-          </div>
+            </>
+          }
+          aside={
+            <>
+              <SaleCartTotals
+                subtotal={subtotal}
+                taxRate={taxRate}
+                taxAmount={taxAmount}
+                total={total}
+                applyTax={applyTax}
+                onApplyTaxChange={setApplyTax}
+              />
 
-          <div>
-            <Label className="text-gray-500">
-              Cliente registrado (requerido para vender a crédito)
-            </Label>
-            <CustomerSelect
-              value={customerId}
-              onChange={(id) => setCustomerId(id)}
-              placeholder="Busca un cliente (opcional)"
-            />
-          </div>
+              <SalePaymentsSection
+                payments={payments}
+                isOnline={isOnline}
+                paymentsSum={paymentsSum}
+                paymentsMatchTotal={paymentsMatchTotal}
+                hasCreditoWithoutCustomer={hasCreditoWithoutCustomer}
+                hasCreditoWithoutDueDate={hasCreditoWithoutDueDate}
+                total={total}
+                onPaymentChange={updatePayment}
+                onAddPayment={addPayment}
+                onRemovePayment={removePayment}
+              />
 
-          <SaleCartLinesSection
-            lines={lines}
-            branchId={workingBranchId}
-            onItemChange={handleItemChange}
-            onLineChange={updateLine}
-            onAddLine={addLine}
-            onRemoveLine={removeLine}
-          />
-        </div>
-
-        <div className="space-y-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
-          <SaleCartTotals
-            subtotal={subtotal}
-            taxRate={taxRate}
-            taxAmount={taxAmount}
-            total={total}
-            applyTax={applyTax}
-            onApplyTaxChange={setApplyTax}
-          />
-
-          <SalePaymentsSection
-            payments={payments}
-            isOnline={isOnline}
-            paymentsSum={paymentsSum}
-            paymentsMatchTotal={paymentsMatchTotal}
-            hasCreditoWithoutCustomer={hasCreditoWithoutCustomer}
-            hasCreditoWithoutDueDate={hasCreditoWithoutDueDate}
-            total={total}
-            onPaymentChange={updatePayment}
-            onAddPayment={addPayment}
-            onRemovePayment={removePayment}
-          />
-
-          <Button
-            type="submit"
-            variant="primary"
-            className="w-full"
-            disabled={creating || !cashSession || !paymentsMatchTotal || hasCreditoWithoutCustomer || hasCreditoWithoutDueDate}
-          >
-            <ShoppingCart className="mr-1.5 size-4" />
-            {creating ? "Registrando..." : "Registrar venta"}
-          </Button>
-        </div>
-      </form>
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full"
+                disabled={
+                  creating ||
+                  !cashSession ||
+                  !paymentsMatchTotal ||
+                  hasCreditoWithoutCustomer ||
+                  hasCreditoWithoutDueDate
+                }
+              >
+                <ShoppingCart className="mr-1.5 size-4" />
+                {creating ? "Registrando..." : "Registrar venta"}
+              </Button>
+            </>
+          }
+        />
+      )}
     </PageShell>
   );
 };

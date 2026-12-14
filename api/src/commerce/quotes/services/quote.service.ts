@@ -105,9 +105,12 @@ export class QuoteService {
   // bitácora como precio fijado por un humano.
   private async validateItemPrices(items: QuoteItemInput[]): Promise<HumanPricedLine[]> {
     const humanPriced: HumanPricedLine[] = [];
+    const inventoryItems = await this.itemDao.findByIds(
+      items.flatMap((item) => (item.inventoryItemId ? [item.inventoryItemId] : [])),
+    );
     for (const item of items) {
       if (item.inventoryItemId) {
-        const inventoryItem = await this.itemDao.findById(item.inventoryItemId);
+        const inventoryItem = inventoryItems.get(String(item.inventoryItemId));
         if (!inventoryItem) throw new BusinessError("No encontramos el producto en el inventario");
         await this.assertInventoryPrice(inventoryItem, item.unitPrice);
       } else {
@@ -169,12 +172,11 @@ export class QuoteService {
   }
 
   async getServiceTypeNames(quoteId: string): Promise<string[]> {
-    const [links, types] = await Promise.all([
-      this.quoteServiceTypeDao.findByQuoteId(quoteId),
-      this.serviceTypeDao.findAllOrdered(),
-    ]);
-    const nameById = new Map(types.map((t) => [t.id, t.name]));
-    return links.map((l) => nameById.get(l.serviceTypeId)).filter((n): n is string => Boolean(n));
+    const links = await this.quoteServiceTypeDao.findByQuoteId(quoteId);
+    const types = await this.serviceTypeDao.findByIds(links.map((l) => l.serviceTypeId));
+    return links
+      .map((l) => types.get(String(l.serviceTypeId))?.name)
+      .filter((n): n is string => Boolean(n));
   }
 
   // totalValue nunca se recibe del cliente: siempre se recalcula a partir de

@@ -10,6 +10,7 @@ import type { InventoryFilters, InventoryStats } from "../types/inventory-page.t
 // Mismo umbral que el conteo "Stock critico" del dashboard (DashboardDao.getOperationalCounts).
 const CRITICAL = "entity.quantityOnHand <= GREATEST(entity.minStock, 3)";
 const CRITICAL_ITEMS_SHOWN = 10;
+import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
 
 @singleton()
 export class InventoryItemDao extends TenantScopedDao<InventoryItem> {
@@ -20,7 +21,9 @@ export class InventoryItemDao extends TenantScopedDao<InventoryItem> {
   async findAllOrdered(branchId?: string | null): Promise<InventoryItem[]> {
     return this.scoped()
       .andWhere(branchId ? "entity.localId = :branchId" : "1 = 1", { branchId })
-      .orderBy("entity.name", "ASC").getMany();
+      .orderBy("entity.name", "ASC")
+      .take(UNPAGED_LIST_LIMIT)
+      .getMany();
   }
 
   async findPage(filters: InventoryFilters, request: PageRequest): Promise<Page<InventoryItem>> {

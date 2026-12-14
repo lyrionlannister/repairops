@@ -4,4 +4,5 @@ export interface DashboardConversationStatsProps {
   weekCount: number;
   totalYear: number;
   year: number;
+  loading?: boolean;
 }

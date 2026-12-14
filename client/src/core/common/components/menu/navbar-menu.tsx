@@ -3,7 +3,7 @@ import { Check, ChevronDown } from "lucide-react";
 
 import { useSidebar } from "../../hooks/use-sidebar";
 import { useBranch } from "../../hooks/use-branch";
-import { ALL_BRANCHES } from "../../contexts/branch-context";
+import { ALL_BRANCHES } from "../../utils/all-branches";
 import { UserDropdown } from "./user-dropdown";
 import { ThemeToggleButton } from "./theme-toggle-button";
 import { Dropdown } from "../ui/dropdown/dropdown";

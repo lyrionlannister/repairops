@@ -7,4 +7,5 @@ export interface DashboardRevenueCardsProps {
   weeklyRepairRevenue: string;
   monthDelta: Trend | null;
   todayDelta: Trend | null;
+  loading?: boolean;
 }

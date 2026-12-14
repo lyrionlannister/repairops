@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useNavigate } from "react-router";
 import { describeDevices } from "../utils/devices";
 import { Ban, Pencil, Printer, Trash2 } from "lucide-react";
@@ -7,14 +8,19 @@ import { ConfirmModal } from "@ui/modal/confirm-modal";
 import { PageShell } from "@common/components/page-shell/page-shell";
 import { useRepairNoteDetail } from "../hooks/use-repair-note-detail";
 import { RepairNoteDetailSummary } from "../components/repair-note-detail-summary";
-import { RepairNoteDeliveryModal } from "../components/repair-note-delivery-modal";
+import { RepairNoteDetailSkeleton } from "../components/repair-note-detail-skeleton";
+import { PageShellSkeleton } from "@common/components/page-shell/page-shell-skeleton";
+
+// El modal arrastra flatpickr (~53 KB); solo se baja al abrir la entrega.
+const RepairNoteDeliveryModal = lazy(async () => ({
+  default: (await import("../components/repair-note-delivery-modal")).RepairNoteDeliveryModal,
+}));
 
 export const RepairNoteDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     id,
     note,
-    loading,
     error,
     saved,
     technicianName,
@@ -33,11 +39,17 @@ export const RepairNoteDetailPage: React.FC = () => {
     deliveryModalProps,
   } = useRepairNoteDetail();
 
+  if (!note && !error) {
+    return (
+      <PageShellSkeleton>
+        <RepairNoteDetailSkeleton />
+      </PageShellSkeleton>
+    );
+  }
+
   if (!note) {
     return (
-      <div className={`p-8 text-center text-sm ${loading ? "text-gray-500 dark:text-gray-400" : "text-red-500"}`}>
-        {loading ? "Cargando nota..." : (error ?? "Nota no encontrada.")}
-      </div>
+      <div className="p-8 text-center text-sm text-red-500">{error ?? "Nota no encontrada."}</div>
     );
   }
 
@@ -96,7 +108,11 @@ export const RepairNoteDetailPage: React.FC = () => {
         }
       />
 
-      <RepairNoteDeliveryModal {...deliveryModalProps} />
+      {deliveryModalProps.isOpen && (
+        <Suspense fallback={null}>
+          <RepairNoteDeliveryModal {...deliveryModalProps} />
+        </Suspense>
+      )}
 
       <ConfirmModal
         isOpen={confirm === "cancel"}

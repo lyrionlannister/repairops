@@ -11,6 +11,7 @@ export const DashboardRevenueCards: FC<DashboardRevenueCardsProps> = ({
   weeklyRepairRevenue,
   monthDelta,
   todayDelta,
+  loading = false,
 }) => (
   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4 md:gap-6">
     <StatCard
@@ -19,18 +20,21 @@ export const DashboardRevenueCards: FC<DashboardRevenueCardsProps> = ({
       label="Ventas del mes"
       value={formatMoney(monthlyRevenue)}
       trend={monthDelta}
+      loading={loading}
     />
     <StatCard
       icon={<CalendarRange />}
       iconTone="bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-400"
       label="Ventas de la semana"
       value={formatMoney(weeklyRevenue)}
+      loading={loading}
     />
     <StatCard
       icon={<Wrench />}
       iconTone="bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"
       label="Reparaciones de la semana"
       value={formatMoney(weeklyRepairRevenue)}
+      loading={loading}
     />
     <StatCard
       icon={<CalendarDays />}
@@ -38,6 +42,7 @@ export const DashboardRevenueCards: FC<DashboardRevenueCardsProps> = ({
       label="Ingreso del día"
       value={formatMoney(todayRevenue)}
       trend={todayDelta}
+      loading={loading}
     />
   </div>
 );

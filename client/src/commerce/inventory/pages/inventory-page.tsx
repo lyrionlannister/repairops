@@ -15,11 +15,11 @@ import { InventoryTable } from "../components/inventory-table";
 import { InventoryMovementModal } from "../components/inventory-movement-modal";
 import { InventoryImportModal } from "../components/inventory-import-modal";
 import { inventoryDescription } from "../utils/stock";
+import { INVENTORY_PAGE_META } from "../utils/page-meta";
 
 export const InventoryPage = () => {
   const { workingBranchId } = useBranch();
   const { saving, remove, bulkImport, registerMovement } = useInventory();
-  const supplierName = useSupplierName();
   const { can } = usePermissions();
   const canManage = can("inventory.manage");
   const navigate = useNavigate();
@@ -48,10 +48,11 @@ export const InventoryPage = () => {
     closeMovement,
     handleMovementSubmit,
   } = useInventoryPage({ branchId: workingBranchId, remove, bulkImport, registerMovement });
+  const supplierName = useSupplierName(list.items.map((item) => item.supplierId));
 
   return (
     <PageShell
-      title="Inventario"
+      title={INVENTORY_PAGE_META.title}
       description={inventoryDescription(list.total, hasFilters, list.loading)}
       action={
         canManage && (

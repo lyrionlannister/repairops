@@ -15,7 +15,12 @@ export const LayawayFormPage: React.FC = () => {
   const navigate = useNavigate();
   const { saving, error, open } = useLayaways();
   const { workingBranchId } = useBranch();
-  const { session: cashSession, loading: loadingCashSession, fetchOpenSession } = useCash();
+  const {
+    session: cashSession,
+    loading: loadingCashSession,
+    sessionChecked,
+    fetchOpenSession,
+  } = useCash();
 
   const [formError, setFormError] = useState<string | null>(null);
   const [customerId, setCustomerId] = useState("");
@@ -88,7 +93,7 @@ export const LayawayFormPage: React.FC = () => {
       {(formError ?? error) && (
         <Alert variant="error" title="Error" message={(formError ?? error)!} />
       )}
-      {!loadingCashSession && !cashSession && (
+      {sessionChecked && !loadingCashSession && !cashSession && (
         <Alert
           variant="warning"
           title="Sin sesión de caja"
