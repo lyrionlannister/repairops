@@ -51,6 +51,9 @@ describe("SystemMonitoringService", () => {
     expect(report.server.cpu.cores).toBeGreaterThan(0);
     expect(report.server.memory.totalBytes).toBeGreaterThan(0);
     expect(report.server.nodeVersion).toMatch(/^v\d+/);
+    expect(report.server.cpu.usedPercent).toBeGreaterThanOrEqual(0);
+    expect(report.server.cpu.usedPercent).toBeLessThanOrEqual(100);
+    expect(report.queues?.map((queue) => queue.name)).toContain("whatsapp-inbound");
     const names = report.services.map((service) => service.name);
     expect(names).toContain("database");
     expect(names).toContain("worker:whatsapp-inbound");

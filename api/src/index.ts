@@ -13,6 +13,7 @@ import { WhatsappInboundQueueService } from "./messaging/whatsapp-official/servi
 import { WhatsappAutomationQueueService } from "./messaging/whatsapp-official/services/whatsapp-automation-queue.service.js";
 import { PlatformAdminBootstrapService } from "./identity/auth/services/platform-admin-bootstrap.service.js";
 import { ChatRealtimeService } from "./messaging/chats/services/chat-realtime.service.js";
+import { MonitoringRealtimeService } from "./app_platform/monitoring/services/monitoring-realtime.service.js";
 import { HealthController } from "./app_platform/monitoring/controllers/health.controller.js";
 
 const app = express();
@@ -128,6 +129,7 @@ AppDataSource.initialize()
       console.log(`Servidor escuchando en el puerto ${port}`);
     });
     container.resolve(ChatRealtimeService).attach(server, allowedOrigins);
+    container.resolve(MonitoringRealtimeService).attach(server, allowedOrigins);
   })
   .catch((error) => {
     console.error("Error al conectar la base de datos:", error);
