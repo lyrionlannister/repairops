@@ -7,7 +7,7 @@ import {
   WhatsappTemplateCatalogReadOnlyError,
 } from "../../../../src/messaging/whatsapp/services/whatsapp-template-catalog.service.js";
 import type { WhatsappTemplateCatalogEntry } from "../../../../src/messaging/whatsapp/entities/whatsapp-template-catalog-entry.entity.js";
-import { WhatsappGraphApiError } from "../../../../src/messaging/whatsapp/clients/whatsapp-graph.client.js";
+import { WhatsappGraphApiError } from "../../../../src/messaging/whatsapp/clients/graph-http.js";
 import { mockEntity } from "../../../support/mock-entity.js";
 
 function makeRes() {

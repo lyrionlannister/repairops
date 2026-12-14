@@ -7,7 +7,7 @@ import { WhatsappTemplateCatalogEntryDao } from "../daos/whatsapp-template-catal
 import { WhatsappAccountService } from "./whatsapp-account.service.js";
 import { WhatsappQuotaService } from "./whatsapp-quota.service.js";
 import { WhatsappOutboundMessage } from "../entities/whatsapp-outbound-message.entity.js";
-import { sendTemplateMessage, sendTextMessage } from "../clients/whatsapp-graph.client.js";
+import { sendTemplateMessage, sendTextMessage } from "../clients/graph-messages.client.js";
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 

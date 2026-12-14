@@ -7,9 +7,9 @@ import { ChatMediaService, MAX_MEDIA_BYTES } from "../../../../src/messaging/cha
 import { FsMediaStorage } from "../../../../src/messaging/chats/storage/fs-media-storage.js";
 import { OciMediaStorage, type OciObjectClient } from "../../../../src/messaging/chats/storage/oci-media-storage.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
-import * as graph from "../../../../src/messaging/whatsapp/clients/whatsapp-graph.client.js";
+import * as graph from "../../../../src/messaging/whatsapp/clients/graph-media.client.js";
 
-vi.mock("../../../../src/messaging/whatsapp/clients/whatsapp-graph.client.js", () => ({
+vi.mock("../../../../src/messaging/whatsapp/clients/graph-media.client.js", () => ({
   getMediaInfo: vi.fn(),
   downloadMedia: vi.fn(),
 }));

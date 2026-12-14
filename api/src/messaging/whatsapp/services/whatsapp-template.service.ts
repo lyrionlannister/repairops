@@ -6,7 +6,7 @@ import {
   WhatsappTemplateStatus,
   WhatsappTemplateSyncStatus,
 } from "../entities/whatsapp-template-status.entity.js";
-import { createTemplate, listTemplates } from "../clients/whatsapp-graph.client.js";
+import { createTemplate, listTemplates } from "../clients/graph-templates.client.js";
 
 // Meta puede devolver un status que esta fase todavia no modela (su propio
 // tipo ya admite "| string" para eso) -- nunca se asume el valor crudo,

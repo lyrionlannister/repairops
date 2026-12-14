@@ -3,10 +3,7 @@ import { WhatsappAccountDao } from "../daos/whatsapp-account.dao.js";
 import { WhatsappTemplateCatalogEntryDao } from "../daos/whatsapp-template-catalog-entry.dao.js";
 import { WhatsappAccount } from "../entities/whatsapp-account.entity.js";
 import { requiredEnv } from "../../../core/config/env.js";
-import {
-  getDisplayPhoneNumber,
-  verifyAccountCredentials,
-} from "../clients/whatsapp-graph.client.js";
+import { getDisplayPhoneNumber, verifyAccountCredentials } from "../clients/graph-account.client.js";
 import type { ConnectWhatsappAccountDto } from "../dtos/connect-whatsapp-account.dto.js";
 
 @singleton()

@@ -3,7 +3,7 @@ import { WhatsappAccountService } from "../../../../src/messaging/whatsapp/servi
 import type { WhatsappAccountDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-account.dao.js";
 import type { WhatsappTemplateCatalogEntryDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-template-catalog-entry.dao.js";
 import type { WhatsappAccount } from "../../../../src/messaging/whatsapp/entities/whatsapp-account.entity.js";
-import { WhatsappGraphApiError } from "../../../../src/messaging/whatsapp/clients/whatsapp-graph.client.js";
+import { WhatsappGraphApiError } from "../../../../src/messaging/whatsapp/clients/graph-http.js";
 import { mockEntity } from "../../../support/mock-entity.js";
 
 function makeDao() {

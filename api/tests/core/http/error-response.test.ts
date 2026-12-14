@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sendError } from "../../../src/core/http/error-response.js";
 import { BusinessError } from "../../../src/core/http/business-error.js";
 import { ForbiddenError } from "../../../src/identity/authz/access.js";
-import { WhatsappGraphApiError } from "../../../src/messaging/whatsapp/clients/whatsapp-graph.client.js";
+import { WhatsappGraphApiError } from "../../../src/messaging/whatsapp/clients/graph-http.js";
 
 // El handler global de errores nunca debe filtrar mensajes internos al
 // cliente: solo los BusinessError (mensaje escrito para el usuario) y los

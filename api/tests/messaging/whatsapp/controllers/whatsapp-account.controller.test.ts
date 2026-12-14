@@ -4,7 +4,7 @@ import { WhatsappAccountController } from "../../../../src/messaging/whatsapp/co
 import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
 import type { WhatsappTemplateService } from "../../../../src/messaging/whatsapp/services/whatsapp-template.service.js";
 import type { WhatsappAccount } from "../../../../src/messaging/whatsapp/entities/whatsapp-account.entity.js";
-import { WhatsappGraphApiError } from "../../../../src/messaging/whatsapp/clients/whatsapp-graph.client.js";
+import { WhatsappGraphApiError } from "../../../../src/messaging/whatsapp/clients/graph-http.js";
 import { mockEntity } from "../../../support/mock-entity.js";
 
 function makeRes() {

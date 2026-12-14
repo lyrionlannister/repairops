@@ -9,7 +9,7 @@ import {
 } from "../services/whatsapp-template-catalog.service.js";
 import { CreateWhatsappTemplateCatalogEntryDto } from "../dtos/create-whatsapp-template-catalog-entry.dto.js";
 import { UpdateWhatsappTemplateCatalogEntryDto } from "../dtos/update-whatsapp-template-catalog-entry.dto.js";
-import { WhatsappGraphApiError } from "../clients/whatsapp-graph.client.js";
+import { WhatsappGraphApiError } from "../clients/graph-http.js";
 import { flattenValidationErrors as validationErrors } from "../../../core/common/utils/validation-errors.js";
 import { sendError } from "../../../core/http/error-response.js";
 

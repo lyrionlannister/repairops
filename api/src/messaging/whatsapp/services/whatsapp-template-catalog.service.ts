@@ -7,7 +7,7 @@ import { WhatsappTemplateCatalogEntry } from "../entities/whatsapp-template-cata
 import type { WhatsappAccount } from "../entities/whatsapp-account.entity.js";
 import { CreateWhatsappTemplateCatalogEntryDto } from "../dtos/create-whatsapp-template-catalog-entry.dto.js";
 import { UpdateWhatsappTemplateCatalogEntryDto } from "../dtos/update-whatsapp-template-catalog-entry.dto.js";
-import { updateTemplate, deleteTemplate } from "../clients/whatsapp-graph.client.js";
+import { updateTemplate, deleteTemplate } from "../clients/graph-templates.client.js";
 
 // Key/metaName duplicados dentro del mismo scope -- se detecta antes de
 // tocar la DB para responder 400 limpio, nunca el 500 crudo de la

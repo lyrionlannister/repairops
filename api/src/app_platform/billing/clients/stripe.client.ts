@@ -3,7 +3,7 @@ import { requiredEnv } from "../../../core/config/env.js";
 import type { SubscriptionStatus } from "../entities/subscription.entity.js";
 
 // Unico lugar que instancia el SDK de Stripe. Igual criterio que
-// whatsapp-graph.client.ts: funciones planas, sin estado propio, consumidas
+// los clientes Graph de messaging/whatsapp: funciones planas, sin estado propio, consumidas
 // por un Service -- nunca por un Dao ni por un Controller directo.
 let client: Stripe | null = null;
 

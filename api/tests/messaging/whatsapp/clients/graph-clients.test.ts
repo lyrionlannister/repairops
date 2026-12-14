@@ -1,13 +1,8 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import {
-  createTemplate,
-  getDisplayPhoneNumber,
-  listTemplates,
-  sendTextMessage,
-  verifyAccountCredentials,
-  WhatsappGraphApiError,
-  type TemplateDefinition,
-} from "../../../../src/messaging/whatsapp/clients/whatsapp-graph.client.js";
+import { createTemplate, listTemplates, type TemplateDefinition } from "../../../../src/messaging/whatsapp/clients/graph-templates.client.js";
+import { getDisplayPhoneNumber, verifyAccountCredentials } from "../../../../src/messaging/whatsapp/clients/graph-account.client.js";
+import { sendTextMessage } from "../../../../src/messaging/whatsapp/clients/graph-messages.client.js";
+import { WhatsappGraphApiError } from "../../../../src/messaging/whatsapp/clients/graph-http.js";
 
 const orderReadyDefinition: TemplateDefinition = {
   metaName: "orden_lista_recoger",
@@ -21,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("whatsapp-graph.client", () => {
+describe("clientes Graph", () => {
   it("listTemplates returns the data array on success", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

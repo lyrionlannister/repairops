@@ -5,7 +5,7 @@ import { validate } from "class-validator";
 import { WhatsappAccountService } from "../services/whatsapp-account.service.js";
 import { WhatsappTemplateService } from "../services/whatsapp-template.service.js";
 import { ConnectWhatsappAccountDto } from "../dtos/connect-whatsapp-account.dto.js";
-import { WhatsappGraphApiError } from "../clients/whatsapp-graph.client.js";
+import { WhatsappGraphApiError } from "../clients/graph-http.js";
 import { flattenValidationErrors as validationErrors } from "../../../core/common/utils/validation-errors.js";
 import { sendError } from "../../../core/http/error-response.js";
 
