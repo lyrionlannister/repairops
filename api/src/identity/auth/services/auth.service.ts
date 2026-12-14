@@ -60,6 +60,7 @@ export class UserRoleRuleError extends Error {}
 // roles: publicIds de los roles del tenant (ya no claves fijas en codigo).
 export type PublicUser = Omit<User, "password"> & { roles: string[] };
 export type SessionUser = PublicUser & {
+  isOwner: boolean;
   permissions: Permission[];
   subscriptionStatus: SubscriptionStatus;
 };
@@ -725,6 +726,7 @@ export class AuthService {
     return {
       ...withoutPassword(user),
       roles: roles.map((role) => role.publicId),
+      isOwner: roles.some(isOwnerRole),
       permissions: [
         ...effectivePermissionsFromSets([permissions], user.isPlatformAdmin),
       ],

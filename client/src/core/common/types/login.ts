@@ -11,6 +11,7 @@ export interface LoginResponse {
     id: string;
     tenantId: string;
     roles: string[];
+    isOwner: boolean;
     permissions: Permission[];
     isPlatformAdmin: boolean;
     firstName: string;

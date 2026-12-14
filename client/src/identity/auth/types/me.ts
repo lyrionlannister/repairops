@@ -4,6 +4,7 @@ export interface Me {
   id: string;
   tenantId: string;
   roles: string[];
+  isOwner: boolean;
   permissions: Permission[];
   firstName: string;
   lastName: string;

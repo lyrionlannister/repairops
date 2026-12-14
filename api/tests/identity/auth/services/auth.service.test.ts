@@ -286,8 +286,28 @@ describe("AuthService.login", () => {
     expect(result.user).not.toHaveProperty("password");
     expect(result.user.email).toBe("admin@example.com");
     expect(result.user.roles).toEqual(["owner"]);
+    expect(result.user.isOwner).toBe(true);
     expect(result.user.permissions).toContain("cash.authorize-variance");
     expect(result.user.permissions).not.toContain("platform.templates.manage");
+  });
+
+  it("la sesión marca isOwner solo si tiene el rol owner del tenant", async () => {
+    const hashed = await hash("correct-password", 10);
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(makeUser({ password: hashed })),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      userRoleDao: makeUserRoleDao({ "1": ["cashier"] }),
+    });
+
+    const result = await service.login({
+      email: "admin@example.com",
+      password: "correct-password",
+    });
+
+    expect(result.user.roles).toEqual(["cashier"]);
+    expect(result.user.isOwner).toBe(false);
   });
 
   it("el JWT solo lleva identidad: ni roles ni flag de plataforma", async () => {
