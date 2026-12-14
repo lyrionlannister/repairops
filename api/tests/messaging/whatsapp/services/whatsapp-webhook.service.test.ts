@@ -9,6 +9,7 @@ import type { WhatsappNotificationQueueService } from "../../../../src/messaging
 import type { LocalService } from "../../../../src/app_platform/local/services/local.service.js";
 import type { WhatsappAccount } from "../../../../src/messaging/whatsapp/entities/whatsapp-account.entity.js";
 import type { RepairNote } from "../../../../src/commerce/repair-notes/entities/repair-note.entity.js";
+import type { WhatsappChannel } from "../../../../src/messaging/whatsapp/types/whatsapp-channel.types.js";
 import { mockEntity } from "../../../support/mock-entity.js";
 import { humanModeService } from "../../../../src/app_platform/human-mode/human-mode.service.js";
 
@@ -22,6 +23,10 @@ const account = mockEntity<WhatsappAccount>({
   phoneNumberId: "phone-1",
   accessToken: "token-1",
 });
+const channel = {
+  account,
+  credentials: { wabaId: "waba-1", phoneNumberId: "phone-1", accessToken: "token-1", appId: null },
+} as WhatsappChannel;
 const note = mockEntity<RepairNote>({
   id: "note-9",
   tenantId: "tenant-1",
@@ -31,7 +36,7 @@ const note = mockEntity<RepairNote>({
 });
 
 function makeDeps(
-  resolved: { account: WhatsappAccount; note: RepairNote | null } | null = { account, note },
+  resolved: { channel: WhatsappChannel; note: RepairNote | null } | null = { channel, note },
 ) {
   const tenantResolver = {
     resolve: vi.fn().mockResolvedValue(resolved),
@@ -125,8 +130,7 @@ describe("WhatsappWebhookService.handleIncomingMessage", () => {
     expect(notificationQueue.flushPending).toHaveBeenCalledWith(
       "note-9",
       "5215500000000",
-      "phone-1",
-      "token-1",
+      channel,
     );
     expect(chatsService.recordMessage).toHaveBeenNthCalledWith(1, {
       contactPhone: "5215500000000",
@@ -143,8 +147,7 @@ describe("WhatsappWebhookService.handleIncomingMessage", () => {
       locationLng: null,
     });
     expect(whatsappSendService.sendFreeText).toHaveBeenCalledWith(
-      "phone-1",
-      "token-1",
+      channel,
       "5215500000000",
       READY_REPLY,
       expect.any(Date),
@@ -165,13 +168,13 @@ describe("WhatsappWebhookService.handleIncomingMessage", () => {
 
     await service.handleIncomingMessage({ ...incoming, contactName: "Ana" });
 
-    const sent = vi.mocked(whatsappSendService.sendFreeText).mock.calls[0][3];
+    const sent = vi.mocked(whatsappSendService.sendFreeText).mock.calls[0][2];
     expect(sent).not.toMatch(/Ana|\$|saldo/i);
   });
 
   it("sin nota (sin ref o ref inexistente) guarda el mensaje, no responde y no intenta destrabar pendientes", async () => {
     const { service, chatsService, whatsappSendService, notificationQueue } = makeDeps({
-      account,
+      channel,
       note: null,
     });
     vi.mocked(humanModeService.isActive).mockResolvedValue(false);
@@ -185,7 +188,7 @@ describe("WhatsappWebhookService.handleIncomingMessage", () => {
 
   it("un estado desconocido no genera respuesta", async () => {
     const { service, whatsappSendService } = makeDeps({
-      account,
+      channel,
       note: { ...note, status: "raro" },
     });
     vi.mocked(humanModeService.isActive).mockResolvedValue(false);
@@ -240,8 +243,7 @@ describe("WhatsappWebhookService respuesta de estado idempotente", () => {
 
     expect(whatsappSendService.sendFreeTextOnce).toHaveBeenCalledWith(
       "status:wamid.in-1",
-      "phone-1",
-      "token-1",
+      channel,
       "5215500000000",
       READY_REPLY,
       expect.any(Date),
@@ -251,7 +253,7 @@ describe("WhatsappWebhookService respuesta de estado idempotente", () => {
 
 describe("WhatsappWebhookService reenvio a n8n", () => {
   it("encola el texto con el tenant y la cuenta resueltos por el API, sin el token", async () => {
-    const { service, automationQueue } = makeDeps({ account, note: null });
+    const { service, automationQueue } = makeDeps({ channel, note: null });
     vi.mocked(humanModeService.isActive).mockResolvedValue(false);
 
     await service.handleIncomingMessage({ ...incoming, body: "hola" });
@@ -279,19 +281,19 @@ describe("WhatsappWebhookService reenvio a n8n", () => {
   });
 
   it("no encola en modo humano, con respuestas apagadas ni sin texto", async () => {
-    const human = makeDeps({ account, note: null });
+    const human = makeDeps({ channel, note: null });
     vi.mocked(humanModeService.isActive).mockResolvedValue(true);
     await human.service.handleIncomingMessage({ ...incoming, body: "hola" });
 
     vi.mocked(humanModeService.isActive).mockResolvedValue(false);
-    const off = makeDeps({ account, note: null });
+    const off = makeDeps({ channel, note: null });
     vi.mocked(off.whatsappSettingsRepository.findOneBy).mockResolvedValue({
       tenantId: "tenant-1",
       aiRepliesEnabled: false,
     });
     await off.service.handleIncomingMessage({ ...incoming, body: "hola" });
 
-    const empty = makeDeps({ account, note: null });
+    const empty = makeDeps({ channel, note: null });
     await empty.service.handleIncomingMessage({ ...incoming, body: "  " });
 
     expect(human.automationQueue.enqueue).not.toHaveBeenCalled();
@@ -303,7 +305,7 @@ describe("WhatsappWebhookService reenvio a n8n", () => {
 describe("WhatsappWebhookService mensajes que no son texto", () => {
   it("guarda una foto descargada con su clave de archivo y no responde", async () => {
     const { service, chatMediaService, chatsService, whatsappSendService } = makeDeps({
-      account,
+      channel,
       note: null,
     });
     vi.mocked(humanModeService.isActive).mockResolvedValue(false);
@@ -338,7 +340,7 @@ describe("WhatsappWebhookService mensajes que no son texto", () => {
   });
 
   it("si el archivo no se pudo guardar, registra el mensaje con su tipo y sin archivo", async () => {
-    const { service, chatMediaService, chatsService } = makeDeps({ account, note: null });
+    const { service, chatMediaService, chatsService } = makeDeps({ channel, note: null });
     vi.mocked(chatMediaService.ingest).mockResolvedValue(null);
 
     await service.handleIncomingMessage({
@@ -361,7 +363,7 @@ describe("WhatsappWebhookService mensajes que no son texto", () => {
   });
 
   it("guarda una ubicacion con latitud y longitud, sin descargar nada", async () => {
-    const { service, chatMediaService, chatsService } = makeDeps({ account, note: null });
+    const { service, chatMediaService, chatsService } = makeDeps({ channel, note: null });
 
     await service.handleIncomingMessage({
       phoneNumberId: "phone-1",
@@ -385,7 +387,7 @@ describe("WhatsappWebhookService mensajes que no son texto", () => {
 
   it("un teléfono excluido no descarga ni guarda archivos", async () => {
     const { service, excludedPhoneRepository, chatMediaService, chatsService } = makeDeps({
-      account,
+      channel,
       note: null,
     });
     vi.mocked(excludedPhoneRepository.exists).mockResolvedValue(true);

@@ -7,6 +7,16 @@ import type { WhatsappTemplateStatus } from "../../../../src/messaging/whatsapp/
 import type { WhatsappTemplateCatalogEntry } from "../../../../src/messaging/whatsapp/entities/whatsapp-template-catalog-entry.entity.js";
 import { mockEntity } from "../../../support/mock-entity.js";
 
+const channelOf = (account: WhatsappAccount) => ({
+  account,
+  credentials: {
+    wabaId: account.wabaId ?? "",
+    phoneNumberId: account.phoneNumberId ?? "",
+    accessToken: account.accessToken ?? "",
+    appId: null,
+  },
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -59,7 +69,7 @@ describe("WhatsappTemplateService.reconcile", () => {
     );
 
     const service = new WhatsappTemplateService(statusDao, catalogDao);
-    const result = await service.reconcile(account);
+    const result = await service.reconcile(channelOf(account));
 
     expect(statusDao.create).toHaveBeenCalledWith(
       expect.objectContaining({ catalogEntryId: "entry-1", metaTemplateId: "meta-123", status: "PENDING" }),
@@ -85,7 +95,7 @@ describe("WhatsappTemplateService.reconcile", () => {
     );
 
     const service = new WhatsappTemplateService(statusDao, catalogDao);
-    const result = await service.reconcile(account);
+    const result = await service.reconcile(channelOf(account));
 
     expect(statusDao.update).toHaveBeenCalledWith("row-1", expect.objectContaining({ status: "APPROVED" }));
     expect(statusDao.create).not.toHaveBeenCalled();
@@ -116,7 +126,7 @@ describe("WhatsappTemplateService.reconcile", () => {
     );
 
     const service = new WhatsappTemplateService(statusDao, catalogDao);
-    await service.reconcile(account);
+    await service.reconcile(channelOf(account));
 
     expect(statusDao.update).toHaveBeenCalledWith(
       "row-1",
@@ -131,7 +141,7 @@ describe("WhatsappTemplateService.reconcile", () => {
     const catalogDao = makeCatalogDao([mockEntity<WhatsappTemplateCatalogEntry>({ ...orderReadyEntry, enabled: false })]);
 
     const service = new WhatsappTemplateService(statusDao, catalogDao);
-    const result = await service.reconcile(account);
+    const result = await service.reconcile(channelOf(account));
 
     expect(result).toHaveLength(0);
     expect(statusDao.create).not.toHaveBeenCalled();

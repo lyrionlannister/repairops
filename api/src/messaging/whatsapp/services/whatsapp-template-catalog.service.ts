@@ -2,9 +2,9 @@ import { singleton } from "tsyringe";
 import { BusinessError } from "../../../core/http/business-error.js";
 import { WhatsappTemplateCatalogEntryDao } from "../daos/whatsapp-template-catalog-entry.dao.js";
 import { WhatsappTemplateStatusDao } from "../daos/whatsapp-template-status.dao.js";
-import { WhatsappAccountService } from "./whatsapp-account.service.js";
+import { WhatsappChannelService } from "./whatsapp-channel.service.js";
 import { WhatsappTemplateCatalogEntry } from "../entities/whatsapp-template-catalog-entry.entity.js";
-import type { WhatsappAccount } from "../entities/whatsapp-account.entity.js";
+import type { WhatsappChannel } from "../types/whatsapp-channel.types.js";
 import { CreateWhatsappTemplateCatalogEntryDto } from "../dtos/create-whatsapp-template-catalog-entry.dto.js";
 import { UpdateWhatsappTemplateCatalogEntryDto } from "../dtos/update-whatsapp-template-catalog-entry.dto.js";
 import { updateTemplate, deleteTemplate } from "../clients/graph-templates.client.js";
@@ -39,21 +39,21 @@ export class WhatsappTemplateCatalogService {
   constructor(
     private whatsappTemplateCatalogEntryDao: WhatsappTemplateCatalogEntryDao,
     private whatsappTemplateStatusDao: WhatsappTemplateStatusDao,
-    private whatsappAccountService: WhatsappAccountService,
+    private whatsappChannelService: WhatsappChannelService,
   ) {}
 
   async listForTenant(): Promise<WhatsappTemplateCatalogEntry[]> {
     return this.whatsappTemplateCatalogEntryDao.getOrSeedDefaultsForTenant();
   }
 
-  private async getManageableAccount(): Promise<WhatsappAccount> {
-    const account = await this.whatsappAccountService.getOrCreateForTenant();
-    if (account.ownedByPlatform) throw new WhatsappTemplateCatalogReadOnlyError();
-    return account;
+  private async getManageableChannel(): Promise<WhatsappChannel> {
+    const channel = await this.whatsappChannelService.forCurrentTenant();
+    if (channel.account.ownedByPlatform) throw new WhatsappTemplateCatalogReadOnlyError();
+    return channel;
   }
 
   async create(dto: CreateWhatsappTemplateCatalogEntryDto): Promise<WhatsappTemplateCatalogEntry> {
-    await this.getManageableAccount();
+    await this.getManageableChannel();
     const existing = await this.whatsappTemplateCatalogEntryDao.findAllForTenant();
     if (existing.some((e) => e.key === dto.key)) {
       throw new WhatsappTemplateCatalogConflictError(
@@ -81,14 +81,14 @@ export class WhatsappTemplateCatalogService {
     id: string,
     dto: UpdateWhatsappTemplateCatalogEntryDto,
   ): Promise<WhatsappTemplateCatalogEntry | null> {
-    const account = await this.getManageableAccount();
+    const { credentials } = await this.getManageableChannel();
     const entry = await this.whatsappTemplateCatalogEntryDao.findByIdForTenant(id);
     if (!entry) return null;
 
     const patch = buildPatch(dto);
     const status = await this.whatsappTemplateStatusDao.findByCatalogEntryId(entry.id);
     if (status?.metaTemplateId && (dto.text !== undefined || dto.variables !== undefined)) {
-      await updateTemplate(status.metaTemplateId, account.accessToken, {
+      await updateTemplate(status.metaTemplateId, credentials.accessToken, {
         metaName: entry.metaName,
         category: entry.category,
         language: entry.language,
@@ -108,13 +108,13 @@ export class WhatsappTemplateCatalogService {
   // sincronizado) se borra la fila local; si Meta rechaza, no se toca nada
   // local y se propaga su mensaje real.
   async delete(id: string): Promise<boolean> {
-    const account = await this.getManageableAccount();
+    const { credentials } = await this.getManageableChannel();
     const entry = await this.whatsappTemplateCatalogEntryDao.findByIdForTenant(id);
     if (!entry) return false;
 
     const status = await this.whatsappTemplateStatusDao.findByCatalogEntryId(entry.id);
     if (status?.metaTemplateId) {
-      await deleteTemplate(account.wabaId, account.accessToken, entry.metaName);
+      await deleteTemplate(credentials.wabaId, credentials.accessToken, entry.metaName);
     }
 
     return this.whatsappTemplateCatalogEntryDao.deleteForTenant(id);

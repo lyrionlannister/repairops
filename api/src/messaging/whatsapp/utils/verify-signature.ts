@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 // Meta firma los bytes crudos del body, no el JSON re-serializado -- por eso
 // el caller debe pasar el Buffer de express.json({ verify }) (ver index.ts),
@@ -25,4 +25,10 @@ export function safeEqual(actual: string, expected: string): boolean {
   const actualBuffer = Buffer.from(actual);
   const expectedBuffer = Buffer.from(expected);
   return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
+}
+
+// Los verify tokens se guardan solo como hash: el handshake de Meta busca
+// por él sin descifrar nada.
+export function hashVerifyToken(token: string): string {
+  return createHash("sha256").update(token, "utf8").digest("hex");
 }

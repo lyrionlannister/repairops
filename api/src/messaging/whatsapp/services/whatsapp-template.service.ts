@@ -1,7 +1,7 @@
 import { singleton } from "tsyringe";
 import { WhatsappTemplateStatusDao } from "../daos/whatsapp-template-status.dao.js";
 import { WhatsappTemplateCatalogEntryDao } from "../daos/whatsapp-template-catalog-entry.dao.js";
-import { WhatsappAccount } from "../entities/whatsapp-account.entity.js";
+import type { WhatsappChannel } from "../types/whatsapp-channel.types.js";
 import {
   WhatsappTemplateStatus,
   WhatsappTemplateSyncStatus,
@@ -34,9 +34,9 @@ export class WhatsappTemplateService {
   // `metaTemplateId`/`accountId` se reescriben siempre con el dato fresco de
   // la WABA actual, nunca solo el status: si el tenant cambio de WABA, el
   // metaTemplateId viejo ya no sirve para nada.
-  async reconcile(account: WhatsappAccount): Promise<WhatsappTemplateStatus[]> {
+  async reconcile({ account, credentials }: WhatsappChannel): Promise<WhatsappTemplateStatus[]> {
     const [remoteTemplates, entries] = await Promise.all([
-      listTemplates(account.wabaId, account.accessToken),
+      listTemplates(credentials.wabaId, credentials.accessToken),
       this.whatsappTemplateCatalogEntryDao.getOrSeedDefaultsForTenant(),
     ]);
     const results: WhatsappTemplateStatus[] = [];
@@ -44,7 +44,7 @@ export class WhatsappTemplateService {
     for (const entry of entries.filter((e) => e.enabled)) {
       const row = await this.whatsappTemplateStatusDao.findByCatalogEntryId(entry.id);
       const remote = remoteTemplates.find((t) => t.name === entry.metaName);
-      const source = remote ?? (await createTemplate(account.wabaId, account.accessToken, entry));
+      const source = remote ?? (await createTemplate(credentials.wabaId, credentials.accessToken, entry));
       const data = {
         accountId: account.id,
         catalogEntryId: entry.id,

@@ -10,6 +10,7 @@ import { globalRateLimit } from "./core/http/rate-limit.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
 import { WhatsappInboundQueueService } from "./messaging/whatsapp/services/whatsapp-inbound-queue.service.js";
+import { WhatsappPlatformAccountService } from "./messaging/whatsapp/services/whatsapp-platform-account.service.js";
 import { WhatsappAutomationQueueService } from "./messaging/whatsapp/services/whatsapp-automation-queue.service.js";
 import { PlatformAdminBootstrapService } from "./identity/auth/services/platform-admin-bootstrap.service.js";
 import { ChatRealtimeService } from "./messaging/chats/services/chat-realtime.service.js";
@@ -64,6 +65,10 @@ AppDataSource.initialize()
         "PLATFORM_ADMIN_EMAIL ya pertenece a un usuario que no es admin de plataforma: no se promueve",
       );
     }
+    await container
+      .resolve(WhatsappPlatformAccountService)
+      .fillMissingSecretsFromEnv()
+      .catch((error) => console.error("No se pudo preparar la cuenta de WhatsApp de la plataforma", error));
     registerRoutes(app);
     container.resolve(ChatRetentionService).start();
 

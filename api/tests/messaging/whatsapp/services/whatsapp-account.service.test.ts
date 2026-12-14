@@ -1,89 +1,88 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { describe, expect, it, vi, afterEach } from "vitest";
 import { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
 import type { WhatsappAccountDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-account.dao.js";
-import type { WhatsappTemplateCatalogEntryDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-template-catalog-entry.dao.js";
+import type { WhatsappPlatformAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-platform-account.service.js";
 import type { WhatsappAccount } from "../../../../src/messaging/whatsapp/entities/whatsapp-account.entity.js";
 import { WhatsappGraphApiError } from "../../../../src/messaging/whatsapp/clients/graph-http.js";
+import { hashVerifyToken } from "../../../../src/messaging/whatsapp/utils/verify-signature.js";
 import { mockEntity } from "../../../support/mock-entity.js";
 
 function makeDao() {
   return {
     getOrCreateForTenant: vi.fn(),
     connectOwnAccount: vi.fn(),
+    update: vi.fn(),
   } as unknown as WhatsappAccountDao;
 }
 
-function makeCatalogDao() {
+function makePlatformService(displayPhoneNumber: string | null = "5215500000000") {
   return {
-    copySystemToTenant: vi.fn().mockResolvedValue([]),
-  } as unknown as WhatsappTemplateCatalogEntryDao;
+    getDisplayPhoneNumber: vi.fn().mockResolvedValue(displayPhoneNumber),
+  } as unknown as WhatsappPlatformAccountService;
 }
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
 describe("WhatsappAccountService.getOrCreateForTenant", () => {
-  beforeEach(() => {
-    process.env.WHATSAPP_PILOT_WABA_ID = "waba-123";
-    process.env.WHATSAPP_PILOT_PHONE_NUMBER_ID = "phone-123";
-    process.env.WHATSAPP_PILOT_ACCESS_TOKEN = "token-123";
-  });
-
-  it("seeds the pilot account from env vars", async () => {
+  it("crea la fila del taller en la cuenta de plataforma, sin credenciales", async () => {
     const dao = makeDao();
-    const catalogDao = makeCatalogDao();
-    vi.mocked(dao.getOrCreateForTenant).mockResolvedValue(mockEntity<WhatsappAccount>({ id: "wa-1" }));
-
-    const service = new WhatsappAccountService(dao, catalogDao);
-    await service.getOrCreateForTenant();
-
-    expect(dao.getOrCreateForTenant).toHaveBeenCalledWith({
-      wabaId: "waba-123",
-      phoneNumberId: "phone-123",
-      accessToken: "token-123",
-      ownedByPlatform: true,
-    });
-  });
-
-  it("throws if a pilot env var is missing", async () => {
-    delete process.env.WHATSAPP_PILOT_WABA_ID;
-    const dao = makeDao();
-    const catalogDao = makeCatalogDao();
-    const service = new WhatsappAccountService(dao, catalogDao);
-
-    await expect(service.getOrCreateForTenant()).rejects.toThrow(
-      "Falta la variable de entorno WHATSAPP_PILOT_WABA_ID",
+    vi.mocked(dao.getOrCreateForTenant).mockResolvedValue(
+      mockEntity<WhatsappAccount>({ id: "wa-1" }),
     );
+
+    await new WhatsappAccountService(dao, makePlatformService()).getOrCreateForTenant();
+
+    expect(dao.getOrCreateForTenant).toHaveBeenCalledWith();
   });
 });
 
 describe("WhatsappAccountService.connectOwnAccount", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
+  const dto = {
+    wabaId: "waba-own",
+    phoneNumberId: "phone-own",
+    accessToken: "token-own",
+    appId: "app-own",
+    appSecret: "secreto-own",
+    webhookVerifyToken: "verify-token-propio-123",
+  };
 
-  const dto = { wabaId: "waba-own", phoneNumberId: "phone-own", accessToken: "token-own" };
-
-  it("verifies credentials against Meta before touching the DAO", async () => {
+  it("valida en Meta, suscribe la app a la WABA y guarda secretos sin el verify token en claro", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ id: "phone-own" }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ data: [] }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ display_phone_number: "+52 1 55 1234 5678" }) });
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ display_phone_number: "+52 1 55 1234 5678" }),
+      });
     vi.stubGlobal("fetch", fetchMock);
-
     const dao = makeDao();
-    const catalogDao = makeCatalogDao();
     vi.mocked(dao.connectOwnAccount).mockResolvedValue(
       mockEntity<WhatsappAccount>({ id: "wa-1", ownedByPlatform: false }),
     );
 
-    const service = new WhatsappAccountService(dao, catalogDao);
-    const result = await service.connectOwnAccount(dto);
+    const result = await new WhatsappAccountService(dao, makePlatformService()).connectOwnAccount(
+      dto,
+    );
 
     expect(result.ownedByPlatform).toBe(false);
-    expect(dao.connectOwnAccount).toHaveBeenCalledWith({ ...dto, displayPhoneNumber: "5215512345678" });
-    expect(catalogDao.copySystemToTenant).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[2][0]).toContain("/waba-own/subscribed_apps");
+    expect(dao.connectOwnAccount).toHaveBeenCalledWith({
+      wabaId: "waba-own",
+      phoneNumberId: "phone-own",
+      accessToken: "token-own",
+      appId: "app-own",
+      appSecret: "secreto-own",
+      webhookVerifyTokenHash: hashVerifyToken("verify-token-propio-123"),
+      displayPhoneNumber: "5215512345678",
+    });
   });
 
-  it("never calls the DAO when Meta rejects the credentials", async () => {
+  it("si Meta rechaza las credenciales no toca la cuenta", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -92,70 +91,82 @@ describe("WhatsappAccountService.connectOwnAccount", () => {
         json: async () => ({ error: { message: "Invalid OAuth access token" } }),
       }),
     );
-
     const dao = makeDao();
-    const catalogDao = makeCatalogDao();
-    const service = new WhatsappAccountService(dao, catalogDao);
 
-    await expect(service.connectOwnAccount(dto)).rejects.toThrow(WhatsappGraphApiError);
+    await expect(
+      new WhatsappAccountService(dao, makePlatformService()).connectOwnAccount(dto),
+    ).rejects.toThrow(WhatsappGraphApiError);
     expect(dao.connectOwnAccount).not.toHaveBeenCalled();
-    expect(catalogDao.copySystemToTenant).not.toHaveBeenCalled();
+    expect(dao.getOrCreateForTenant).not.toHaveBeenCalled();
   });
 });
 
 describe("WhatsappAccountService.getDisplayPhoneNumber", () => {
-  beforeEach(() => {
-    process.env.WHATSAPP_PILOT_WABA_ID = "waba-123";
-    process.env.WHATSAPP_PILOT_PHONE_NUMBER_ID = "phone-123";
-    process.env.WHATSAPP_PILOT_ACCESS_TOKEN = "token-123";
+  it("un taller en la cuenta de plataforma usa el número de la plataforma", async () => {
+    const dao = makeDao();
+    vi.mocked(dao.getOrCreateForTenant).mockResolvedValue(
+      mockEntity<WhatsappAccount>({ id: "wa-1", ownedByPlatform: true }),
+    );
+    const platform = makePlatformService("5215511112222");
+
+    await expect(new WhatsappAccountService(dao, platform).getDisplayPhoneNumber()).resolves.toBe(
+      "5215511112222",
+    );
+    expect(platform.getDisplayPhoneNumber).toHaveBeenCalledOnce();
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  const makeDaoWithUpdate = () =>
-    ({ getOrCreateForTenant: vi.fn(), update: vi.fn() }) as unknown as WhatsappAccountDao;
-
-  it("un taller que nunca abrió WhatsApp recibe la cuenta piloto y el número del QR", async () => {
+  it("cuenta propia: consulta Meta una vez y guarda el número", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ display_phone_number: "+52 1 55 1234 5678" }) }),
+      vi
+        .fn()
+        .mockResolvedValue({
+          ok: true,
+          json: async () => ({ display_phone_number: "+52 1 55 1234 5678" }),
+        }),
     );
-    const dao = makeDaoWithUpdate();
+    const dao = makeDao();
     vi.mocked(dao.getOrCreateForTenant).mockResolvedValue(
-      mockEntity<WhatsappAccount>({ id: "wa-1", phoneNumberId: "phone-123", accessToken: "token-123", displayPhoneNumber: null }),
+      mockEntity<WhatsappAccount>({
+        id: "wa-1",
+        ownedByPlatform: false,
+        phoneNumberId: "phone-own",
+        accessToken: "token-own",
+        displayPhoneNumber: null,
+      }),
     );
 
-    const service = new WhatsappAccountService(dao, makeCatalogDao());
-
-    await expect(service.getDisplayPhoneNumber()).resolves.toBe("5215512345678");
-    expect(dao.getOrCreateForTenant).toHaveBeenCalledWith(expect.objectContaining({ ownedByPlatform: true }));
+    await expect(
+      new WhatsappAccountService(dao, makePlatformService()).getDisplayPhoneNumber(),
+    ).resolves.toBe("5215512345678");
     expect(dao.update).toHaveBeenCalledWith("wa-1", { displayPhoneNumber: "5215512345678" });
   });
 
-  it("usa el número ya guardado sin llamar a Meta", async () => {
+  it("cuenta propia con número guardado no llama a Meta", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const dao = makeDaoWithUpdate();
+    const dao = makeDao();
     vi.mocked(dao.getOrCreateForTenant).mockResolvedValue(
-      mockEntity<WhatsappAccount>({ id: "wa-1", displayPhoneNumber: "5215512345678" }),
+      mockEntity<WhatsappAccount>({
+        id: "wa-1",
+        ownedByPlatform: false,
+        displayPhoneNumber: "5215512345678",
+      }),
     );
 
-    const service = new WhatsappAccountService(dao, makeCatalogDao());
-
-    await expect(service.getDisplayPhoneNumber()).resolves.toBe("5215512345678");
+    await expect(
+      new WhatsappAccountService(dao, makePlatformService()).getDisplayPhoneNumber(),
+    ).resolves.toBe("5215512345678");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("sin configuración piloto devuelve null en vez de romper la impresión de la nota", async () => {
-    delete process.env.WHATSAPP_PILOT_ACCESS_TOKEN;
+  it("si no se puede preparar la cuenta devuelve null en vez de romper la nota", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const dao = makeDaoWithUpdate();
+    const dao = makeDao();
+    vi.mocked(dao.getOrCreateForTenant).mockRejectedValue(new Error("db caida"));
 
-    const service = new WhatsappAccountService(dao, makeCatalogDao());
-
-    await expect(service.getDisplayPhoneNumber()).resolves.toBeNull();
-    expect(dao.getOrCreateForTenant).not.toHaveBeenCalled();
+    await expect(
+      new WhatsappAccountService(dao, makePlatformService()).getDisplayPhoneNumber(),
+    ).resolves.toBeNull();
   });
 });

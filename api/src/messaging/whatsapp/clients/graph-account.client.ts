@@ -33,3 +33,9 @@ export async function verifyAccountCredentials(
   }
   await listTemplates(wabaId, accessToken);
 }
+
+// Sin esta suscripción Meta no manda a nuestro webhook los eventos de la WABA
+// (mensajes ni estados de plantilla). Idempotente del lado de Meta.
+export async function subscribeAppToWaba(wabaId: string, accessToken: string): Promise<void> {
+  await graphFetch<{ success?: boolean }>(`/${wabaId}/subscribed_apps`, accessToken, { method: "POST" });
+}

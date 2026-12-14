@@ -6,7 +6,7 @@ import {
 } from "../../../../src/messaging/whatsapp/services/whatsapp-template-catalog.service.js";
 import type { WhatsappTemplateCatalogEntryDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-template-catalog-entry.dao.js";
 import type { WhatsappTemplateStatusDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-template-status.dao.js";
-import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
+import type { WhatsappChannelService } from "../../../../src/messaging/whatsapp/services/whatsapp-channel.service.js";
 import type { WhatsappTemplateCatalogEntry } from "../../../../src/messaging/whatsapp/entities/whatsapp-template-catalog-entry.entity.js";
 import type { WhatsappTemplateStatus } from "../../../../src/messaging/whatsapp/entities/whatsapp-template-status.entity.js";
 import type { WhatsappAccount } from "../../../../src/messaging/whatsapp/entities/whatsapp-account.entity.js";
@@ -40,10 +40,11 @@ function makeStatusDao() {
 
 function makeAccountService(ownedByPlatform = false) {
   return {
-    getOrCreateForTenant: vi.fn().mockResolvedValue(
-      mockEntity<WhatsappAccount>({ wabaId: "waba-1", accessToken: "token-1", ownedByPlatform }),
-    ),
-  } as unknown as WhatsappAccountService;
+    forCurrentTenant: vi.fn().mockResolvedValue({
+      account: mockEntity<WhatsappAccount>({ ownedByPlatform }),
+      credentials: { wabaId: "waba-1", phoneNumberId: "phone-1", accessToken: "token-1", appId: null },
+    }),
+  } as unknown as WhatsappChannelService;
 }
 
 const createDto = {

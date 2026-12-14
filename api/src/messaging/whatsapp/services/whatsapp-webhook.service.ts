@@ -59,7 +59,8 @@ export class WhatsappWebhookService {
       message.body,
     );
     if (!context) return;
-    const { account, note } = context;
+    const { channel, note } = context;
+    const { account, credentials } = channel;
 
     await runWithTenant(account.tenantId, async () => {
       const isExcluded = await this.excludedPhoneRepository.exists({
@@ -81,8 +82,8 @@ export class WhatsappWebhookService {
               mediaId: message.media.id,
               waMessageId: message.messageId,
               contactPhone: normalizePhone(message.from),
-              phoneNumberId: account.phoneNumberId,
-              accessToken: account.accessToken,
+              phoneNumberId: credentials.phoneNumberId,
+              accessToken: credentials.accessToken,
             })
           : null;
 
@@ -117,12 +118,7 @@ export class WhatsappWebhookService {
       // busca por la nota (el ref ya la resolvio el tenant resolver), nunca
       // por numero_contacto: el cliente puede escribir desde otro telefono.
       if (note) {
-        await this.whatsappNotificationQueueService.flushPending(
-          note.id,
-          message.from,
-          account.phoneNumberId,
-          account.accessToken,
-        );
+        await this.whatsappNotificationQueueService.flushPending(note.id, message.from, channel);
       }
 
       if (!(await this.getAiRepliesEnabled(account.tenantId))) {
@@ -161,15 +157,13 @@ export class WhatsappWebhookService {
       const waMessageId = message.messageId
         ? await this.whatsappSendService.sendFreeTextOnce(
             `status:${message.messageId}`,
-            account.phoneNumberId,
-            account.accessToken,
+            channel,
             message.from,
             reply,
             new Date(),
           )
         : await this.whatsappSendService.sendFreeText(
-            account.phoneNumberId,
-            account.accessToken,
+            channel,
             message.from,
             reply,
             new Date(),

@@ -34,6 +34,7 @@ import { Branch } from "../../identity/branches/entities/branch.entity.js";
 import { UserBranch } from "../../identity/branches/entities/user-branch.entity.js";
 import { Customer } from "../../commerce/customers/entities/customer.entity.js";
 import { WhatsappAccount } from "../../messaging/whatsapp/entities/whatsapp-account.entity.js";
+import { WhatsappPlatformAccount } from "../../messaging/whatsapp/entities/whatsapp-platform-account.entity.js";
 import { WhatsappTemplateStatus } from "../../messaging/whatsapp/entities/whatsapp-template-status.entity.js";
 import { WhatsappOutboundMessage } from "../../messaging/whatsapp/entities/whatsapp-outbound-message.entity.js";
 import { WhatsappTemplateCatalogEntry } from "../../messaging/whatsapp/entities/whatsapp-template-catalog-entry.entity.js";
@@ -113,6 +114,7 @@ export const appDataSourceOptions: DataSourceOptions = {
     UserBranch,
     Customer,
     WhatsappAccount,
+    WhatsappPlatformAccount,
     WhatsappTemplateStatus,
     WhatsappOutboundMessage,
     WhatsappTemplateCatalogEntry,

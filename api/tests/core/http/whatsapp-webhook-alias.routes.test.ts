@@ -22,13 +22,16 @@ const verifyQuery = {
 
 describe("webhook de WhatsApp: ruta nueva y alias heredado", () => {
   let app: express.Express;
-  const previousToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN;
 
   beforeAll(() => {
-    process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN = verifyQuery["hub.verify_token"];
-    const webhookController = new WhatsappWebhookController({
-      enqueuePayload: vi.fn().mockResolvedValue(undefined),
-    } as never);
+    const webhookController = new WhatsappWebhookController(
+      { enqueuePayload: vi.fn().mockResolvedValue(undefined) } as never,
+      {
+        isValidVerifyToken: vi.fn((token: string) =>
+          Promise.resolve(token === verifyQuery["hub.verify_token"]),
+        ),
+      } as never,
+    );
     const stub = new Proxy({}, { get: () => () => undefined });
     vi.spyOn(container, "resolve").mockImplementation((token) =>
       token === WhatsappWebhookController ? webhookController : stub,
@@ -39,7 +42,6 @@ describe("webhook de WhatsApp: ruta nueva y alias heredado", () => {
 
   afterAll(() => {
     vi.restoreAllMocks();
-    process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN = previousToken;
   });
 
   it.each(["/api/v1/whatsapp/webhook", "/api/v1/whatsapp-official/webhook"])(

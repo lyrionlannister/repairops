@@ -1,7 +1,8 @@
 import { singleton } from "tsyringe";
 import { WhatsappPendingNotificationDao } from "../daos/whatsapp-pending-notification.dao.js";
 import { WhatsappSendService } from "./whatsapp-send.service.js";
-import { WhatsappAccountService } from "./whatsapp-account.service.js";
+import { WhatsappChannelService } from "./whatsapp-channel.service.js";
+import type { WhatsappChannel } from "../types/whatsapp-channel.types.js";
 import { ChatsService } from "../../chats/services/chats.service.js";
 import { normalizePhone } from "../../chats/helpers/chats.helpers.js";
 import { buildPendingNotificationContent } from "../utils/pending-notification-content.js";
@@ -19,7 +20,7 @@ export class WhatsappNotificationQueueService {
   constructor(
     private pendingDao: WhatsappPendingNotificationDao,
     private whatsappSendService: WhatsappSendService,
-    private whatsappAccountService: WhatsappAccountService,
+    private whatsappChannelService: WhatsappChannelService,
     private chatsService: ChatsService,
   ) {}
 
@@ -61,11 +62,9 @@ export class WhatsappNotificationQueueService {
     // pendiente viejo de esta nota (ej. un evento previo que no alcanzo a
     // mandarse) para no duplicar el aviso en el proximo flush.
     await this.pendingDao.deleteForNote(note.id);
-    const account = await this.whatsappAccountService.getOrCreateForTenant();
     const waMessageId = await this.whatsappSendService.sendFreeTextOnce(
       `pending-notify:${note.id}:${content.eventKey}`,
-      account.phoneNumberId,
-      account.accessToken,
+      await this.whatsappChannelService.forCurrentTenant(),
       lastInbound.contactPhone,
       content.messageText,
       lastInbound.createdAt,
@@ -88,12 +87,7 @@ export class WhatsappNotificationQueueService {
   // nunca pasa por sendFreeText (que la rechazaria) sino directo por
   // sendFreeTextOnce. `to` es quien escribio ahora, no el numero_contacto
   // guardado en la nota.
-  async flushPending(
-    repairNoteId: string,
-    to: string,
-    phoneNumberId: string,
-    accessToken: string,
-  ): Promise<void> {
+  async flushPending(repairNoteId: string, to: string, channel: WhatsappChannel): Promise<void> {
     const pending = await this.pendingDao.findByRepairNoteId(repairNoteId);
     if (!pending) return;
 
@@ -104,8 +98,7 @@ export class WhatsappNotificationQueueService {
 
     const waMessageId = await this.whatsappSendService.sendFreeTextOnce(
       `pending-notify:${pending.repairNoteId}:${pending.eventKey}`,
-      phoneNumberId,
-      accessToken,
+      channel,
       to,
       pending.messageText,
       new Date(),

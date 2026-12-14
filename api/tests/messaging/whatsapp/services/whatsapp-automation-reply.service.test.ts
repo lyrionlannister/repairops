@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { WhatsappAutomationReplyService } from "../../../../src/messaging/whatsapp/services/whatsapp-automation-reply.service.js";
 import type { WhatsappAccountDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-account.dao.js";
+import type { WhatsappChannel } from "../../../../src/messaging/whatsapp/types/whatsapp-channel.types.js";
+import type { WhatsappChannelService } from "../../../../src/messaging/whatsapp/services/whatsapp-channel.service.js";
 import type { WhatsappSendService } from "../../../../src/messaging/whatsapp/services/whatsapp-send.service.js";
 import type { ChatsService } from "../../../../src/messaging/chats/services/chats.service.js";
 import type { ChatAutomationService } from "../../../../src/messaging/chats/services/chat-automation.service.js";
@@ -13,6 +15,10 @@ const account = mockEntity<WhatsappAccount>({
   phoneNumberId: "phone-1",
   accessToken: "token-1",
 });
+const channel = {
+  account,
+  credentials: { wabaId: "waba-1", phoneNumberId: "phone-1", accessToken: "token-1", appId: null },
+} as WhatsappChannel;
 const request = {
   accountId: "acc-1",
   from: "5215500000000",
@@ -33,9 +39,13 @@ function build(found: WhatsappAccount | null, automationResponse: { reply?: stri
   const chatAutomationService = {
     send: vi.fn().mockResolvedValue(automationResponse),
   } as unknown as ChatAutomationService;
+  const whatsappChannelService = {
+    forAccount: vi.fn().mockResolvedValue(channel),
+  } as unknown as WhatsappChannelService;
   const service = new WhatsappAutomationReplyService(
     whatsappAccountDao,
     whatsappSendService,
+    whatsappChannelService,
     chatsService,
     chatAutomationService,
   );
@@ -60,8 +70,7 @@ describe("WhatsappAutomationReplyService.reply", () => {
       body: "hola\nmi celular",
     });
     expect(whatsappSendService.sendFreeText).toHaveBeenCalledWith(
-      "phone-1",
-      "token-1",
+      channel,
       "5215500000000",
       "Hola, ¿en qué te ayudo?",
       expect.any(Date),

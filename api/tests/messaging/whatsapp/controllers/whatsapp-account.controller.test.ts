@@ -17,13 +17,13 @@ function makeReq(body: unknown): Request {
   return { body } as unknown as Request;
 }
 
-const validBody = { wabaId: "waba-own", phoneNumberId: "phone-own", accessToken: "token-own" };
+const validBody = { wabaId: "waba-own", phoneNumberId: "phone-own", accessToken: "token-own", appId: "app-own", appSecret: "secreto", webhookVerifyToken: "verify-token-propio-123" };
 
 describe("WhatsappAccountController.connectAccount", () => {
   it("returns 400 with validation errors when the body is incomplete", async () => {
     const accountService = { connectOwnAccount: vi.fn() } as unknown as WhatsappAccountService;
     const templateService = {} as unknown as WhatsappTemplateService;
-    const controller = new WhatsappAccountController(accountService, templateService);
+    const controller = new WhatsappAccountController(accountService, templateService, {} as never);
 
     await controller.connectAccount(makeReq({ wabaId: "waba-own" }), makeRes());
 
@@ -41,7 +41,7 @@ describe("WhatsappAccountController.connectAccount", () => {
       ),
     } as unknown as WhatsappAccountService;
     const templateService = {} as unknown as WhatsappTemplateService;
-    const controller = new WhatsappAccountController(accountService, templateService);
+    const controller = new WhatsappAccountController(accountService, templateService, {} as never);
     const res = makeRes();
 
     await controller.connectAccount(makeReq(validBody), res);
@@ -61,7 +61,7 @@ describe("WhatsappAccountController.connectAccount", () => {
       ),
     } as unknown as WhatsappAccountService;
     const templateService = {} as unknown as WhatsappTemplateService;
-    const controller = new WhatsappAccountController(accountService, templateService);
+    const controller = new WhatsappAccountController(accountService, templateService, {} as never);
     const res = makeRes();
 
     await controller.connectAccount(makeReq(validBody), res);

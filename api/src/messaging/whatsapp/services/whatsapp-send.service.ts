@@ -4,7 +4,8 @@ import { QueryFailedError } from "typeorm";
 import { WhatsappOutboundMessageDao } from "../daos/whatsapp-outbound-message.dao.js";
 import { WhatsappTemplateStatusDao } from "../daos/whatsapp-template-status.dao.js";
 import { WhatsappTemplateCatalogEntryDao } from "../daos/whatsapp-template-catalog-entry.dao.js";
-import { WhatsappAccountService } from "./whatsapp-account.service.js";
+import { WhatsappChannelService } from "./whatsapp-channel.service.js";
+import type { WhatsappChannel } from "../types/whatsapp-channel.types.js";
 import { WhatsappQuotaService } from "./whatsapp-quota.service.js";
 import { WhatsappOutboundMessage } from "../entities/whatsapp-outbound-message.entity.js";
 import { sendTemplateMessage, sendTextMessage } from "../clients/graph-messages.client.js";
@@ -41,7 +42,7 @@ export class WhatsappSendService {
     private whatsappOutboundMessageDao: WhatsappOutboundMessageDao,
     private whatsappTemplateStatusDao: WhatsappTemplateStatusDao,
     private whatsappTemplateCatalogEntryDao: WhatsappTemplateCatalogEntryDao,
-    private whatsappAccountService: WhatsappAccountService,
+    private whatsappChannelService: WhatsappChannelService,
     private whatsappQuotaService: WhatsappQuotaService,
   ) {}
 
@@ -53,9 +54,7 @@ export class WhatsappSendService {
   // queda `blocked_catalog_missing` -- nunca lanza, nunca tumba a quien
   // llamó (ver plan Fase 4, Checkpoint 7).
   async sendTemplate(
-    accountId: string,
-    accessToken: string,
-    phoneNumberId: string,
+    channel: WhatsappChannel,
     catalogKey: string,
     to: string,
     variables: Record<string, string>,
@@ -64,6 +63,8 @@ export class WhatsappSendService {
     const existing = await this.whatsappOutboundMessageDao.findByIdempotencyKey(idempotencyKey);
     if (existing) return existing;
 
+    const accountId = channel.account.id;
+    const { phoneNumberId, accessToken } = channel.credentials;
     const entry = await this.whatsappTemplateCatalogEntryDao.findByKeyForTenant(catalogKey);
     if (!entry) {
       return this.whatsappOutboundMessageDao.create({
@@ -131,8 +132,7 @@ export class WhatsappSendService {
   // `countSentSince` lo descuenta de la cuota) y `failed` si falló -- el
   // error original se sigue propagando al caller, como antes.
   async sendFreeText(
-    phoneNumberId: string,
-    accessToken: string,
+    channel: WhatsappChannel,
     to: string,
     body: string,
     lastInboundAt: Date | null,
@@ -141,12 +141,9 @@ export class WhatsappSendService {
       throw new WhatsappWindowClosedError();
     }
     await this.whatsappQuotaService.assertCanSend();
-    // La cuenta ya existe en todos los callers (chats, webhook, automation,
-    // notification-queue la resolvieron antes); esto solo la lee, no crea
-    // una nueva salvo que el taller aún no tenga ninguna.
-    const account = await this.whatsappAccountService.getOrCreateForTenant();
+    const { account, credentials } = channel;
     try {
-      const result = await sendTextMessage(phoneNumberId, accessToken, to, body);
+      const result = await sendTextMessage(credentials.phoneNumberId, credentials.accessToken, to, body);
       await this.whatsappOutboundMessageDao.create({
         accountId: account.id,
         catalogKey: FREE_TEXT_CATALOG_KEY,
@@ -186,8 +183,7 @@ export class WhatsappSendService {
   // fila ya creada y nunca vuelve a mandar el texto real.
   async sendFreeTextOnce(
     idempotencyKey: string,
-    phoneNumberId: string,
-    accessToken: string,
+    channel: WhatsappChannel,
     to: string,
     body: string,
     lastInboundAt: Date | null,
@@ -199,10 +195,10 @@ export class WhatsappSendService {
       throw new WhatsappWindowClosedError();
     }
     await this.whatsappQuotaService.assertCanSend();
-    const account = await this.whatsappAccountService.getOrCreateForTenant();
+    const { account, credentials } = channel;
 
     try {
-      const result = await sendTextMessage(phoneNumberId, accessToken, to, body);
+      const result = await sendTextMessage(credentials.phoneNumberId, credentials.accessToken, to, body);
       const created = await this.whatsappOutboundMessageDao.create({
         accountId: account.id,
         catalogKey: FREE_TEXT_CATALOG_KEY,
@@ -253,11 +249,8 @@ export class WhatsappSendService {
   ): Promise<WhatsappOutboundMessage | null> {
     if (!note.contactNumber) return null;
 
-    const account = await this.whatsappAccountService.getOrCreateForTenant();
     return this.sendTemplate(
-      account.id,
-      account.accessToken,
-      account.phoneNumberId,
+      await this.whatsappChannelService.forCurrentTenant(),
       "order_ready",
       note.contactNumber,
       { nombre: note.customerName, modelo: note.model },

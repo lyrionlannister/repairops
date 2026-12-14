@@ -1,6 +1,7 @@
 import { singleton } from "tsyringe";
 import { WhatsappAccountDao } from "../daos/whatsapp-account.dao.js";
 import { WhatsappSendService } from "./whatsapp-send.service.js";
+import { WhatsappChannelService } from "./whatsapp-channel.service.js";
 import { ChatsService } from "../../chats/services/chats.service.js";
 import { ChatAutomationService } from "../../chats/services/chat-automation.service.js";
 
@@ -16,6 +17,7 @@ export class WhatsappAutomationReplyService {
   constructor(
     private whatsappAccountDao: WhatsappAccountDao,
     private whatsappSendService: WhatsappSendService,
+    private whatsappChannelService: WhatsappChannelService,
     private chatsService: ChatsService,
     private chatAutomationService: ChatAutomationService,
   ) {}
@@ -33,8 +35,7 @@ export class WhatsappAutomationReplyService {
     if (!reply) return;
 
     const waMessageId = await this.whatsappSendService.sendFreeText(
-      account.phoneNumberId,
-      account.accessToken,
+      await this.whatsappChannelService.forAccount(account),
       request.from,
       reply,
       new Date(),

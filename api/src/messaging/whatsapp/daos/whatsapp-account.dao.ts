@@ -15,16 +15,34 @@ export class WhatsappAccountDao extends TenantScopedDao<WhatsappAccount> {
     return this.findOne({});
   }
 
-  // La cuenta piloto es compartida: varias filas (una por tenant) con el mismo
-  // phone_number_id. El resolvedor decide cual aplica (ver WhatsappTenantResolver).
-  async findAllByPhoneNumberId(phoneNumberId: string): Promise<WhatsappAccount[]> {
-    return this.repository.findBy({ phoneNumberId });
+  // Webhook: llega sin tenant. Cuentas propias con ese número (normalmente
+  // una sola).
+  async findOwnByPhoneNumberIdAcrossTenants(phoneNumberId: string): Promise<WhatsappAccount[]> {
+    return this.repository.findBy({ phoneNumberId, ownedByPlatform: false });
+  }
+
+  async findAllOnPlatformAcrossTenants(): Promise<WhatsappAccount[]> {
+    return this.repository.findBy({ ownedByPlatform: true });
+  }
+
+  async findOwnByWabaIdAcrossTenants(wabaId: string): Promise<WhatsappAccount[]> {
+    return this.repository.findBy({ wabaId, ownedByPlatform: false });
+  }
+
+  async existsWithVerifyTokenHashAcrossTenants(hash: string): Promise<boolean> {
+    return this.repository.exists({ where: { webhookVerifyTokenHash: hash, ownedByPlatform: false } });
   }
 
   async connectOwnAccount(
     credentials: Pick<
       WhatsappAccount,
-      "wabaId" | "phoneNumberId" | "accessToken" | "displayPhoneNumber"
+      | "wabaId"
+      | "phoneNumberId"
+      | "accessToken"
+      | "appId"
+      | "appSecret"
+      | "webhookVerifyTokenHash"
+      | "displayPhoneNumber"
     >,
   ): Promise<WhatsappAccount> {
     // Reemplaza las credenciales de la fila existente del tenant -- nunca
@@ -44,13 +62,11 @@ export class WhatsappAccountDao extends TenantScopedDao<WhatsappAccount> {
     return updated;
   }
 
-  async getOrCreateForTenant(
-    seed: Pick<WhatsappAccount, "wabaId" | "phoneNumberId" | "accessToken" | "ownedByPlatform">,
-  ): Promise<WhatsappAccount> {
+  async getOrCreateForTenant(): Promise<WhatsappAccount> {
     const existing = await this.findByTenant();
     if (existing) return existing;
     try {
-      return await this.create({ ...seed, status: "connected" });
+      return await this.create({ ownedByPlatform: true, status: "connected" });
     } catch {
       // Race: otra llamada concurrente ya insertó para este tenant (tenant_id
       // es unique) -- mismo criterio que LocalDao.findOrCreate.

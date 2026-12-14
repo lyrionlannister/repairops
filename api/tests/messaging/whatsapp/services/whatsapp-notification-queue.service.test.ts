@@ -2,12 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 import { WhatsappNotificationQueueService } from "../../../../src/messaging/whatsapp/services/whatsapp-notification-queue.service.js";
 import type { WhatsappPendingNotificationDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-pending-notification.dao.js";
 import type { WhatsappSendService } from "../../../../src/messaging/whatsapp/services/whatsapp-send.service.js";
-import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
+import type { WhatsappChannel } from "../../../../src/messaging/whatsapp/types/whatsapp-channel.types.js";
+import type { WhatsappChannelService } from "../../../../src/messaging/whatsapp/services/whatsapp-channel.service.js";
 import type { ChatsService } from "../../../../src/messaging/chats/services/chats.service.js";
 import type { RepairNote } from "../../../../src/commerce/repair-notes/entities/repair-note.entity.js";
 import type { WhatsappPendingNotification } from "../../../../src/messaging/whatsapp/entities/whatsapp-pending-notification.entity.js";
 import type { WhatsappAccount } from "../../../../src/messaging/whatsapp/entities/whatsapp-account.entity.js";
 import { mockEntity } from "../../../support/mock-entity.js";
+
+const channel = {
+  account: mockEntity<WhatsappAccount>({ id: "acc-1" }),
+  credentials: { wabaId: "waba-1", phoneNumberId: "phone-1", accessToken: "token-1", appId: null },
+} as WhatsappChannel;
 
 function makeDeps() {
   const pendingDao = {
@@ -19,18 +25,14 @@ function makeDeps() {
   const whatsappSendService = {
     sendFreeTextOnce: vi.fn().mockResolvedValue("wamid-1"),
   } as unknown as WhatsappSendService;
-  const whatsappAccountService = {
-    getOrCreateForTenant: vi
-      .fn()
-      .mockResolvedValue(
-        mockEntity<WhatsappAccount>({ phoneNumberId: "phone-1", accessToken: "token-1" }),
-      ),
-  } as unknown as WhatsappAccountService;
+  const whatsappChannelService = {
+    forCurrentTenant: vi.fn().mockResolvedValue(channel),
+  } as unknown as WhatsappChannelService;
   const chatsService = {
     getLastInboundForNote: vi.fn().mockResolvedValue(null),
     recordMessage: vi.fn(),
   } as unknown as ChatsService;
-  return { pendingDao, whatsappSendService, whatsappAccountService, chatsService };
+  return { pendingDao, whatsappSendService, whatsappChannelService, chatsService };
 }
 
 const note = (overrides: Partial<RepairNote>) =>
@@ -48,7 +50,7 @@ describe("WhatsappNotificationQueueService.notifyStatusChange", () => {
     const service = new WhatsappNotificationQueueService(
       deps.pendingDao,
       deps.whatsappSendService,
-      deps.whatsappAccountService,
+      deps.whatsappChannelService,
       deps.chatsService,
     );
 
@@ -64,7 +66,7 @@ describe("WhatsappNotificationQueueService.notifyStatusChange", () => {
     const service = new WhatsappNotificationQueueService(
       deps.pendingDao,
       deps.whatsappSendService,
-      deps.whatsappAccountService,
+      deps.whatsappChannelService,
       deps.chatsService,
     );
 
@@ -79,7 +81,7 @@ describe("WhatsappNotificationQueueService.notifyStatusChange", () => {
     const service = new WhatsappNotificationQueueService(
       deps.pendingDao,
       deps.whatsappSendService,
-      deps.whatsappAccountService,
+      deps.whatsappChannelService,
       deps.chatsService,
     );
 
@@ -103,18 +105,17 @@ describe("WhatsappNotificationQueueService.notifyStatusChange", () => {
     const service = new WhatsappNotificationQueueService(
       deps.pendingDao,
       deps.whatsappSendService,
-      deps.whatsappAccountService,
+      deps.whatsappChannelService,
       deps.chatsService,
     );
 
     await service.notifyStatusChange(note({ status: "done" }), "in_repair");
 
     expect(deps.chatsService.getLastInboundForNote).toHaveBeenCalledWith("note-1");
-    expect(deps.whatsappAccountService.getOrCreateForTenant).toHaveBeenCalled();
+    expect(deps.whatsappChannelService.forCurrentTenant).toHaveBeenCalled();
     expect(deps.whatsappSendService.sendFreeTextOnce).toHaveBeenCalledWith(
       "pending-notify:note-1:repair_note.status_changed_to_terminada",
-      "phone-1",
-      "token-1",
+      channel,
       "5215599999999",
       expect.stringContaining("listo para recoger"),
       expect.any(Date),
@@ -139,7 +140,7 @@ describe("WhatsappNotificationQueueService.notifyStatusChange", () => {
     const service = new WhatsappNotificationQueueService(
       deps.pendingDao,
       deps.whatsappSendService,
-      deps.whatsappAccountService,
+      deps.whatsappChannelService,
       deps.chatsService,
     );
 
@@ -162,11 +163,11 @@ describe("WhatsappNotificationQueueService.flushPending", () => {
     const service = new WhatsappNotificationQueueService(
       deps.pendingDao,
       deps.whatsappSendService,
-      deps.whatsappAccountService,
+      deps.whatsappChannelService,
       deps.chatsService,
     );
 
-    await service.flushPending("note-1", "5215500000000", "phone-1", "token-1");
+    await service.flushPending("note-1", "5215500000000", channel);
 
     expect(deps.whatsappSendService.sendFreeTextOnce).not.toHaveBeenCalled();
   });
@@ -185,11 +186,11 @@ describe("WhatsappNotificationQueueService.flushPending", () => {
     const service = new WhatsappNotificationQueueService(
       deps.pendingDao,
       deps.whatsappSendService,
-      deps.whatsappAccountService,
+      deps.whatsappChannelService,
       deps.chatsService,
     );
 
-    await service.flushPending("note-1", "5215500000000", "phone-1", "token-1");
+    await service.flushPending("note-1", "5215500000000", channel);
 
     expect(deps.whatsappSendService.sendFreeTextOnce).not.toHaveBeenCalled();
     expect(deps.pendingDao.delete).toHaveBeenCalledWith("pending-1");
@@ -209,18 +210,17 @@ describe("WhatsappNotificationQueueService.flushPending", () => {
     const service = new WhatsappNotificationQueueService(
       deps.pendingDao,
       deps.whatsappSendService,
-      deps.whatsappAccountService,
+      deps.whatsappChannelService,
       deps.chatsService,
     );
 
     // Quien escribe ahora (otro telefono) no tiene por que ser el
     // numero_contacto registrado en la nota.
-    await service.flushPending("note-1", "5215599999999", "phone-1", "token-1");
+    await service.flushPending("note-1", "5215599999999", channel);
 
     expect(deps.whatsappSendService.sendFreeTextOnce).toHaveBeenCalledWith(
       "pending-notify:note-1:repair_note.status_changed_to_terminada",
-      "phone-1",
-      "token-1",
+      channel,
       "5215599999999",
       "Listo",
       expect.any(Date),

@@ -3,9 +3,17 @@ import { WhatsappSendService } from "../../../../src/messaging/whatsapp/services
 import type { WhatsappOutboundMessageDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-outbound-message.dao.js";
 import type { WhatsappTemplateStatusDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-template-status.dao.js";
 import type { WhatsappTemplateCatalogEntryDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-template-catalog-entry.dao.js";
-import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
+import type { WhatsappChannelService } from "../../../../src/messaging/whatsapp/services/whatsapp-channel.service.js";
+import type { WhatsappAccount } from "../../../../src/messaging/whatsapp/entities/whatsapp-account.entity.js";
+import type { WhatsappChannel } from "../../../../src/messaging/whatsapp/types/whatsapp-channel.types.js";
 import type { WhatsappQuotaService } from "../../../../src/messaging/whatsapp/services/whatsapp-quota.service.js";
 import { runWithTenant, getCurrentTenantId } from "../../../../src/core/tenancy/tenant-context.js";
+
+const channel = {
+  account: { id: "acc-1" } as WhatsappAccount,
+  credentials: { wabaId: "waba-1", phoneNumberId: "phone-1", accessToken: "token-1", appId: null },
+} as WhatsappChannel;
+
 
 // Reemplaza al Redis que usaba sendFreeTextOnce antes: la fila en
 // whatsapp_outbound_messages (idempotencyKey) es ahora la marca de "ya se
@@ -31,11 +39,7 @@ function build(dao: WhatsappOutboundMessageDao) {
     dao,
     {} as WhatsappTemplateStatusDao,
     {} as WhatsappTemplateCatalogEntryDao,
-    {
-      getOrCreateForTenant: vi
-        .fn()
-        .mockResolvedValue({ id: "acc-1", phoneNumberId: "phone-1", accessToken: "token-1" }),
-    } as unknown as WhatsappAccountService,
+    {} as WhatsappChannelService,
     { assertCanSend: vi.fn().mockResolvedValue(undefined) } as unknown as WhatsappQuotaService,
   );
 }
@@ -44,8 +48,7 @@ const send = (service: WhatsappSendService, tenantId = "tenant-1") =>
   runWithTenant(tenantId, () =>
     service.sendFreeTextOnce(
       "status:wamid.in-1",
-      "phone-1",
-      "token-1",
+      channel,
       "5215500000000",
       "hola",
       new Date(),

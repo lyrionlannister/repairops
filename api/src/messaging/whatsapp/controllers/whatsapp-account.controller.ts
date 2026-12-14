@@ -4,6 +4,7 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { WhatsappAccountService } from "../services/whatsapp-account.service.js";
 import { WhatsappTemplateService } from "../services/whatsapp-template.service.js";
+import { WhatsappChannelService } from "../services/whatsapp-channel.service.js";
 import { ConnectWhatsappAccountDto } from "../dtos/connect-whatsapp-account.dto.js";
 import { WhatsappGraphApiError } from "../clients/graph-http.js";
 import { flattenValidationErrors as validationErrors } from "../../../core/common/utils/validation-errors.js";
@@ -14,6 +15,7 @@ export class WhatsappAccountController {
   constructor(
     private whatsappAccountService: WhatsappAccountService,
     private whatsappTemplateService: WhatsappTemplateService,
+    private whatsappChannelService: WhatsappChannelService,
   ) {}
 
   getStatus = async (_req: Request, res: Response): Promise<void> => {
@@ -54,8 +56,8 @@ export class WhatsappAccountController {
 
   getTemplates = async (_req: Request, res: Response): Promise<void> => {
     try {
-      const account = await this.whatsappAccountService.getOrCreateForTenant();
-      const templates = await this.whatsappTemplateService.reconcile(account);
+      const channel = await this.whatsappChannelService.forCurrentTenant();
+      const templates = await this.whatsappTemplateService.reconcile(channel);
       res.status(200).json(templates);
     } catch (error) {
       sendError(res, error, 500);

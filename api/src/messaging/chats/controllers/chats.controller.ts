@@ -9,7 +9,7 @@ import AppDataSource from "../../../core/config/data-source.js";
 import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
 import { ContactName } from "../entities/contact-name.entity.js";
 import { normalizePhone } from "../helpers/chats.helpers.js";
-import { WhatsappAccountService } from "../../whatsapp/services/whatsapp-account.service.js";
+import { WhatsappChannelService } from "../../whatsapp/services/whatsapp-channel.service.js";
 import { WhatsappSendService, WhatsappWindowClosedError } from "../../whatsapp/services/whatsapp-send.service.js";
 import { sendError } from "../../../core/http/error-response.js";
 
@@ -18,7 +18,7 @@ export class ChatsController {
   constructor(
     private chatsService: ChatsService,
     private chatMediaService: ChatMediaService,
-    private whatsappAccountService: WhatsappAccountService,
+    private whatsappChannelService: WhatsappChannelService,
     private whatsappSendService: WhatsappSendService,
   ) {}
 
@@ -188,13 +188,12 @@ export class ChatsController {
         return;
       }
 
-      const [account, lastInboundAt] = await Promise.all([
-        this.whatsappAccountService.getOrCreateForTenant(),
+      const [channel, lastInboundAt] = await Promise.all([
+        this.whatsappChannelService.forCurrentTenant(),
         this.chatsService.getLastInboundAt(sessionId),
       ]);
       const waMessageId = await this.whatsappSendService.sendFreeText(
-        account.phoneNumberId,
-        account.accessToken,
+        channel,
         sessionId,
         body,
         lastInboundAt,

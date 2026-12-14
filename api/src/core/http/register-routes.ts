@@ -77,6 +77,8 @@ import { createPlatformRouter } from "../../app_platform/platform/routes/platfor
 import { MonitoringController } from "../../app_platform/monitoring/controllers/monitoring.controller.js";
 import { createMonitoringRouter } from "../../app_platform/monitoring/routes/monitoring.routes.js";
 import { LEGACY_WHATSAPP_PREFIX } from "./rate-limit.js";
+import { WhatsappPlatformAccountController } from "../../messaging/whatsapp/controllers/whatsapp-platform-account.controller.js";
+import { createWhatsappPlatformAccountRouter } from "../../messaging/whatsapp/routes/whatsapp-platform-account.routes.js";
 
 // Monta todas las rutas de /api/v1/* -- requiere que registerRepositories()
 // ya haya corrido (cada controller/dao se resuelve del contenedor aqui).
@@ -122,6 +124,10 @@ export function registerRoutes(app: Express): void {
   app.use(
     "/api/v1/whatsapp",
     createWhatsappAccountRouter(container.resolve(WhatsappAccountController)),
+  );
+  app.use(
+    "/api/v1/platform/whatsapp-account",
+    createWhatsappPlatformAccountRouter(container.resolve(WhatsappPlatformAccountController)),
   );
   app.use(
     "/api/v1/whatsapp/catalog",
