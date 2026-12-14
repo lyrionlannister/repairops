@@ -13,6 +13,7 @@ export interface ServiceStatus {
   status: ServiceState;
   latencyMs: number | null;
   detail: string | null;
+  lastRunAt?: string | null;
   checkedAt: string;
 }
 
@@ -148,7 +149,8 @@ export class SystemMonitoringService {
       name: "chat-retention",
       status: status.running ? "ok" : "down",
       latencyMs: null,
-      detail: status.lastRunAt ? `Última corrida: ${status.lastRunAt}` : "Aún sin corridas",
+      detail: status.lastRunAt ? null : "Aún sin corridas",
+      lastRunAt: status.lastRunAt ?? null,
       checkedAt,
     };
   }

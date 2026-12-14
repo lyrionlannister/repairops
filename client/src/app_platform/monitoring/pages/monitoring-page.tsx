@@ -142,7 +142,9 @@ export const MonitoringPage: React.FC = () => {
                     {SERVICE_LABEL[service.name] ?? service.name.replace("worker:", "Worker ")}
                   </span>
                   <span className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                    {service.detail}
+                    {service.lastRunAt
+                      ? `Última corrida: ${new Date(service.lastRunAt).toLocaleString("es-MX")}`
+                      : service.detail}
                     {service.latencyMs !== null && `${service.latencyMs} ms`}
                     <Badge state={service.status} />
                   </span>

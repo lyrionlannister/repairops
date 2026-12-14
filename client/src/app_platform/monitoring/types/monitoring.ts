@@ -5,6 +5,7 @@ export interface ServiceStatus {
   status: ServiceState;
   latencyMs: number | null;
   detail: string | null;
+  lastRunAt?: string | null;
   checkedAt: string;
 }
 

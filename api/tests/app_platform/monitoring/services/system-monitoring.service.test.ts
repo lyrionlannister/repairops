@@ -55,6 +55,9 @@ describe("SystemMonitoringService", () => {
     expect(names).toContain("database");
     expect(names).toContain("worker:whatsapp-inbound");
     expect(names).toContain("chat-retention");
+    const retention = report.services.find((service) => service.name === "chat-retention");
+    expect(retention?.lastRunAt).toBe("2026-12-12T10:00:00.000Z");
+    expect(retention?.detail).toBeNull();
   });
 
   it("servicio caído se reporta down sin tumbar el endpoint", async () => {
