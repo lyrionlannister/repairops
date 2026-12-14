@@ -80,9 +80,9 @@ const MessageTemplateFormPage = lazyPage(
   () => import("../messaging/message-templates/pages/message-template-form-page"),
   "MessageTemplateFormPage",
 );
-const WhatsappOfficialPage = lazyPage(
-  () => import("../messaging/whatsapp-official/pages/whatsapp-official-page"),
-  "WhatsappOfficialPage",
+const WhatsappPage = lazyPage(
+  () => import("../messaging/whatsapp/pages/whatsapp-page"),
+  "WhatsappPage",
 );
 const PriceListPage = lazyPage(
   () => import("../commerce/price-list/pages/price-list-page"),
@@ -313,7 +313,7 @@ export const protectedRoutes = [
   },
   {
     path: "/messaging/whatsapp",
-    element: <WhatsappOfficialPage />,
+    element: <WhatsappPage />,
   },
   {
     path: "/commerce/suppliers",

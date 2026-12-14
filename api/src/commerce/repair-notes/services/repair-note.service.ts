@@ -28,9 +28,9 @@ import { RepairNoteServiceType } from "../entities/repair-note-service-type.enti
 import { Customer } from "../../customers/entities/customer.entity.js";
 import AppDataSource from "../../../core/config/data-source.js";
 import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
-import { WhatsappAccountService } from "../../../messaging/whatsapp-official/services/whatsapp-account.service.js";
-import { WhatsappNotificationQueueService } from "../../../messaging/whatsapp-official/services/whatsapp-notification-queue.service.js";
-import { buildNoteQrUrl } from "../../../messaging/whatsapp-official/utils/note-qr-url.js";
+import { WhatsappAccountService } from "../../../messaging/whatsapp/services/whatsapp-account.service.js";
+import { WhatsappNotificationQueueService } from "../../../messaging/whatsapp/services/whatsapp-notification-queue.service.js";
+import { buildNoteQrUrl } from "../../../messaging/whatsapp/utils/note-qr-url.js";
 import { generatePublicRef } from "../utils/public-ref.js";
 import { Decimal } from "decimal.js";
 import { CashSession } from "../../cash/entities/cash-session.entity.js";

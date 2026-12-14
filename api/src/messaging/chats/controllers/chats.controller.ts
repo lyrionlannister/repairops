@@ -9,8 +9,8 @@ import AppDataSource from "../../../core/config/data-source.js";
 import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
 import { ContactName } from "../entities/contact-name.entity.js";
 import { normalizePhone } from "../helpers/chats.helpers.js";
-import { WhatsappAccountService } from "../../whatsapp-official/services/whatsapp-account.service.js";
-import { WhatsappSendService, WhatsappWindowClosedError } from "../../whatsapp-official/services/whatsapp-send.service.js";
+import { WhatsappAccountService } from "../../whatsapp/services/whatsapp-account.service.js";
+import { WhatsappSendService, WhatsappWindowClosedError } from "../../whatsapp/services/whatsapp-send.service.js";
 import { sendError } from "../../../core/http/error-response.js";
 
 @singleton()

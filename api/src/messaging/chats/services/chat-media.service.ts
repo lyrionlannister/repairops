@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { singleton, inject } from "tsyringe";
 import { MEDIA_STORAGE, type MediaStorage } from "../storage/media-storage.js";
-import { downloadMedia, getMediaInfo } from "../../whatsapp-official/clients/whatsapp-graph.client.js";
+import { downloadMedia, getMediaInfo } from "../../whatsapp/clients/whatsapp-graph.client.js";
 import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
 
 export const MAX_MEDIA_BYTES = 25 * 1024 * 1024;

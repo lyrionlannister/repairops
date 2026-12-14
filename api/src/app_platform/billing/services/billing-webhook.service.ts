@@ -5,7 +5,7 @@ import { SubscriptionDao } from "../daos/subscription.dao.js";
 import { StripeWebhookEventDao } from "../daos/stripe-webhook-event.dao.js";
 import { StripeInvoicePaymentDao } from "../daos/stripe-invoice-payment.dao.js";
 import { StripePriceDao } from "../daos/stripe-price.dao.js";
-import { WhatsappMessagePackageDao } from "../../../messaging/whatsapp-official/daos/whatsapp-message-package.dao.js";
+import { WhatsappMessagePackageDao } from "../../../messaging/whatsapp/daos/whatsapp-message-package.dao.js";
 import type { Subscription } from "../entities/subscription.entity.js";
 import type { StripePriceKey } from "../entities/stripe-price.entity.js";
 import {

@@ -5,7 +5,7 @@ import { BranchAccessError } from "../tenancy/tenant-context.js";
 import { ForbiddenError } from "../../identity/authz/access.js";
 import { PlanLimitReachedError } from "../../app_platform/billing/errors/plan-limit-reached.error.js";
 import { BusinessError } from "./business-error.js";
-import { WhatsappGraphApiError } from "../../messaging/whatsapp-official/clients/whatsapp-graph.client.js";
+import { WhatsappGraphApiError } from "../../messaging/whatsapp/clients/whatsapp-graph.client.js";
 import { UserRoleRuleError } from "../../identity/auth/services/auth.service.js";
 
 const GENERIC_MESSAGE = "Ocurrió un error inesperado. Intenta de nuevo.";
