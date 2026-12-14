@@ -131,15 +131,15 @@ describe("listados sin paginar", () => {
       expiresAt: "2026-12-31",
     });
     await AppDataSource.getRepository(Layaway).save([
-      layaway(tenantA, ana!.id),
-      layaway(tenantB, beto!.id),
+      layaway(tenantA, ana.id),
+      layaway(tenantB, beto.id),
     ] as Partial<Layaway>[]);
     const layaways = new LayawayDao(AppDataSource.getRepository(Layaway));
     expect((await inA(() => layaways.findAllOrdered())).map((l) => l.customerId)).toEqual([
-      ana!.id,
+      ana.id,
     ]);
     expect((await inB(() => layaways.findAllOrdered())).map((l) => l.customerId)).toEqual([
-      beto!.id,
+      beto.id,
     ]);
   });
 
@@ -157,11 +157,11 @@ describe("listados sin paginar", () => {
     expect((await inB(() => items.findAllOrdered())).map((i) => i.name)).toEqual(["Ajeno"]);
 
     await AppDataSource.getRepository(InventoryTransfer).save([
-      { tenantId: tenantA, fromInventoryItemId: from!.id, toInventoryItemId: to!.id, quantity: 1 },
+      { tenantId: tenantA, fromInventoryItemId: from.id, toInventoryItemId: to.id, quantity: 1 },
       {
         tenantId: tenantB,
-        fromInventoryItemId: other!.id,
-        toInventoryItemId: other!.id,
+        fromInventoryItemId: other.id,
+        toInventoryItemId: other.id,
         quantity: 2,
       },
     ]);
@@ -176,14 +176,14 @@ describe("listados sin paginar", () => {
     await AppDataSource.getRepository(PriceListItem).save([
       {
         tenantId: tenantA,
-        supplierId: supplierA!.id,
+        supplierId: supplierA.id,
         brand: "Samsung",
         model: "A15",
         price: "10.00",
       },
       {
         tenantId: tenantB,
-        supplierId: supplierB!.id,
+        supplierId: supplierB.id,
         brand: "Motorola",
         model: "G84",
         price: "20.00",

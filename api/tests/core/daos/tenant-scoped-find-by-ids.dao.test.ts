@@ -41,20 +41,20 @@ describe("TenantScopedDao.findByIds", () => {
   });
 
   it("returns the current tenant's rows keyed by id, deduplicating repeated ids", async () => {
-    const ids = [ownA[0]!.id, ownA[1]!.id, ownA[0]!.id];
+    const ids = [ownA[0].id, ownA[1].id, ownA[0].id];
 
     const found = await runWithTenant(tenantA, () => dao.findByIds(ids));
 
     expect(found.size).toBe(2);
-    expect(found.get(String(ownA[0]!.id))?.name).toBe("Pantalla");
-    expect(found.get(String(ownA[1]!.id))?.name).toBe("Batería");
+    expect(found.get(String(ownA[0].id))?.name).toBe("Pantalla");
+    expect(found.get(String(ownA[1].id))?.name).toBe("Batería");
   });
 
   it("never returns a row that belongs to another tenant", async () => {
-    const fromA = await runWithTenant(tenantA, () => dao.findByIds([ownA[0]!.id, ownB.id]));
+    const fromA = await runWithTenant(tenantA, () => dao.findByIds([ownA[0].id, ownB.id]));
     const fromB = await runWithTenant(tenantB, () => dao.findByIds(ownA.map((i) => i.id)));
 
-    expect([...fromA.keys()]).toEqual([String(ownA[0]!.id)]);
+    expect([...fromA.keys()]).toEqual([String(ownA[0].id)]);
     expect(fromB.size).toBe(0);
   });
 
