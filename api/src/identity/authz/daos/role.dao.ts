@@ -29,6 +29,13 @@ export class RoleDao extends TenantScopedDao<Role> {
       .getOne();
   }
 
+  async findWithPermissions(id: string): Promise<Role | null> {
+    return this.scoped("role")
+      .leftJoinAndSelect("role.rolePermissions", "rolePermission")
+      .andWhere("role.id = :id", { id })
+      .getOne();
+  }
+
   async findBySlug(slug: string): Promise<Role | null> {
     return this.scoped("role").andWhere("role.slug = :slug", { slug }).getOne();
   }

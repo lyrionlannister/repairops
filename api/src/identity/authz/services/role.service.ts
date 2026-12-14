@@ -123,8 +123,9 @@ export class RoleService {
     }));
   }
 
-  async getRoleByPublicId(publicId: string): Promise<Role> {
-    const role = await this.roleDao.findByPublicId(publicId);
+  // Recibe el id interno: resolvePublicIdParam("roles") ya tradujo el publicId de la ruta.
+  async getRole(id: string): Promise<Role> {
+    const role = await this.roleDao.findWithPermissions(id);
     if (!role) throw new BusinessError("Rol no encontrado", 404);
     return role;
   }
@@ -184,10 +185,10 @@ export class RoleService {
   }
 
   async updateRole(
-    publicId: string,
+    id: string,
     input: { name?: string; description?: string | null; permissions?: readonly TenantPermission[] },
   ): Promise<RoleDto> {
-    const role = await this.getRoleByPublicId(publicId);
+    const role = await this.getRole(id);
     if (isOwnerRole(role)) {
       // El rol Administrador es inmutable: siempre los 57+2 permisos, no se
       // borra ni se le quitan permisos ni se renombra su clave. Solo se le
@@ -230,8 +231,8 @@ export class RoleService {
     return toDto(updated, await this.userRoleDao.countUsersByRole(role.id));
   }
 
-  async deleteRole(publicId: string): Promise<void> {
-    const role = await this.getRoleByPublicId(publicId);
+  async deleteRole(id: string): Promise<void> {
+    const role = await this.getRole(id);
     if (isOwnerRole(role)) {
       throw new BusinessError("El rol Administrador no se puede eliminar");
     }

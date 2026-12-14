@@ -51,7 +51,7 @@ const customRole = (): Role =>
 
 const mocks = () => {
   const roleDao = {
-    findByPublicId: vi.fn(),
+    findWithPermissions: vi.fn(),
     findBySlug: vi.fn(),
     findBySystemKey: vi.fn(),
     findByPublicIds: vi.fn(),
@@ -168,12 +168,12 @@ describe("RoleService", () => {
 
   it("updateRole rechaza cambiarle el nombre o los permisos al owner", async () => {
     const { roleDao, service } = mocks();
-    roleDao.findByPublicId.mockResolvedValue(ownerRole());
+    roleDao.findWithPermissions.mockResolvedValue(ownerRole());
     await expect(
-      service.updateRole(ownerRole().publicId, { name: "Jefe" }),
+      service.updateRole(ownerRole().id, { name: "Jefe" }),
     ).rejects.toThrow("El rol Administrador no se puede modificar");
     await expect(
-      service.updateRole(ownerRole().publicId, { permissions: ["customers.read"] }),
+      service.updateRole(ownerRole().id, { permissions: ["customers.read"] }),
     ).rejects.toThrow("El rol Administrador no se puede modificar");
     expect(roleDao.updateWithPermissions).not.toHaveBeenCalled();
   });
@@ -181,24 +181,24 @@ describe("RoleService", () => {
   it("updateRole sí permite cambiarle la descripción al owner", async () => {
     const { roleDao, userRoleDao, service } = mocks();
     const owner = ownerRole();
-    roleDao.findByPublicId.mockResolvedValue(owner);
+    roleDao.findWithPermissions.mockResolvedValue(owner);
     roleDao.updateWithPermissions.mockResolvedValue({ ...owner, description: "Dueño del taller" });
     userRoleDao.countUsersByRole.mockResolvedValue(1);
-    const updated = await service.updateRole(owner.publicId, { description: "Dueño del taller" });
+    const updated = await service.updateRole(owner.id, { description: "Dueño del taller" });
     expect(updated.description).toBe("Dueño del taller");
   });
 
   it("deleteRole rechaza borrar el owner y borrar un rol con usuarios (409)", async () => {
     const { roleDao, userRoleDao, service } = mocks();
-    roleDao.findByPublicId.mockResolvedValue(ownerRole());
-    await expect(service.deleteRole(ownerRole().publicId)).rejects.toThrow(
+    roleDao.findWithPermissions.mockResolvedValue(ownerRole());
+    await expect(service.deleteRole(ownerRole().id)).rejects.toThrow(
       "El rol Administrador no se puede eliminar",
     );
     const role = customRole();
-    roleDao.findByPublicId.mockResolvedValue(role);
+    roleDao.findWithPermissions.mockResolvedValue(role);
     userRoleDao.countUsersByRole.mockResolvedValue(2);
     try {
-      await service.deleteRole(role.publicId);
+      await service.deleteRole(role.id);
       expect.unreachable("debió rechazar el borrado con usuarios");
     } catch (error) {
       expect(error).toBeInstanceOf(BusinessError);
@@ -210,9 +210,9 @@ describe("RoleService", () => {
   it("deleteRole borra un rol del sistema sin usuarios", async () => {
     const { roleDao, userRoleDao, service } = mocks();
     const role = asRole({ slug: "cashier", systemKey: "cashier", isSystem: true });
-    roleDao.findByPublicId.mockResolvedValue(role);
+    roleDao.findWithPermissions.mockResolvedValue(role);
     userRoleDao.countUsersByRole.mockResolvedValue(0);
-    await service.deleteRole(role.publicId);
+    await service.deleteRole(role.id);
     expect(roleDao.delete).toHaveBeenCalledWith(role.id);
   });
 
