@@ -64,6 +64,8 @@ export type Permission =
   | "platform.integrations.manage"
   | "platform.tenants.read"
   | "platform.plans.manage"
-  | "platform.subscriptions.manage";
+  | "platform.subscriptions.manage"
+  | "platform.monitoring.read"
+  | "platform.monitoring.manage";
 
 export type UserRole = "owner" | "cashier" | "technician" | "employee";

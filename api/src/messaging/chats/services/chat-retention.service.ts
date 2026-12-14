@@ -17,6 +17,8 @@ const LOCK_KEY = "chat_retention_lock";
 @singleton()
 export class ChatRetentionService {
   private timer: NodeJS.Timeout | null = null;
+  private lastRunAt: Date | null = null;
+  private lastErrorAt: Date | null = null;
 
   constructor(
     private chatMessageDao: ChatMessageDao,
@@ -24,7 +26,9 @@ export class ChatRetentionService {
   ) {}
 
   async purge(now: Date = new Date()): Promise<{ messages: number }> {
-    const messages = await this.chatMessageDao.purgeBefore(new Date(now.getTime() - MESSAGE_RETENTION_MS));
+    const messages = await this.chatMessageDao.purgeBefore(
+      new Date(now.getTime() - MESSAGE_RETENTION_MS),
+    );
     const statsCutoff = new Date(now.getTime() - STATS_RETENTION_DAYS * 24 * 60 * 60 * 1000);
     await this.chatStatsDao.purgeBefore(statsCutoff.toISOString().slice(0, 10));
     return { messages };
@@ -37,13 +41,30 @@ export class ChatRetentionService {
         const acquired = await redisClient.set(LOCK_KEY, "1", "EX", LOCK_TTL_SECONDS, "NX");
         if (acquired !== "OK") return;
         const { messages } = await this.purge();
+        this.lastRunAt = new Date();
         if (messages > 0) console.log(`Retención de chat: ${messages} mensajes borrados`);
       } catch (error) {
+        this.lastErrorAt = new Date();
         console.error("Error en la retención de chat:", error);
       }
     };
     void run();
     this.timer = setInterval(() => void run(), RUN_EVERY_MS);
     this.timer.unref();
+  }
+
+  // Estado para el monitoreo de plataforma: última corrida y cadencia.
+  status(): {
+    running: boolean;
+    lastRunAt: string | null;
+    lastErrorAt: string | null;
+    intervalMs: number;
+  } {
+    return {
+      running: this.timer !== null,
+      lastRunAt: this.lastRunAt?.toISOString() ?? null,
+      lastErrorAt: this.lastErrorAt?.toISOString() ?? null,
+      intervalMs: RUN_EVERY_MS,
+    };
   }
 }

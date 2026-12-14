@@ -11,7 +11,7 @@ import {
 } from "../helpers/whatsapp-webhook.helpers.js";
 import { queueOptions, retainJobs } from "../../../core/config/queue.js";
 
-const QUEUE_NAME = "whatsapp-inbound";
+export const WHATSAPP_INBOUND_QUEUE_NAME = "whatsapp-inbound";
 
 // Concurrencia 1: mantiene en el inbox el orden en que Meta entrego los
 // mensajes. Es rapido porque la llamada a n8n va en su propia cola.
@@ -59,7 +59,7 @@ export class WhatsappInboundQueueService {
 
   start(): void {
     this.worker = new Worker<IncomingWhatsappMessage>(
-      QUEUE_NAME,
+      WHATSAPP_INBOUND_QUEUE_NAME,
       (job) => this.whatsappWebhookService.handleIncomingMessage(job.data),
       { ...queueOptions, concurrency: 1 },
     );
@@ -77,8 +77,20 @@ export class WhatsappInboundQueueService {
     await this.queue?.close();
   }
 
+  // Solo lectura para el monitoreo de plataforma: nombre, cola y worker
+  // salen de aquí para no duplicar literales ni crear otra conexión.
+  readonly queueName = WHATSAPP_INBOUND_QUEUE_NAME;
+
+  monitoringQueue(): Queue<never> {
+    return this.getQueue() as unknown as Queue<never>;
+  }
+
+  isWorkerRunning(): boolean {
+    return this.worker !== null && this.worker.isRunning();
+  }
+
   private getQueue(): Queue<IncomingWhatsappMessage> {
-    this.queue ??= new Queue<IncomingWhatsappMessage>(QUEUE_NAME, queueOptions);
+    this.queue ??= new Queue<IncomingWhatsappMessage>(WHATSAPP_INBOUND_QUEUE_NAME, queueOptions);
     return this.queue;
   }
 }
