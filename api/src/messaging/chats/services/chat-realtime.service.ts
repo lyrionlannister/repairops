@@ -1,21 +1,13 @@
 import type { Server as HttpServer, IncomingMessage } from "node:http";
 import { singleton } from "tsyringe";
-import jwt from "jsonwebtoken";
 import { WebSocket, WebSocketServer } from "ws";
-import { requireJwtSecret } from "../../../identity/auth/jwt-secret.js";
-import { ACCESS_TOKEN_COOKIE } from "../../../identity/auth/constants/auth.constants.js";
-import { loadAccess } from "../../../core/tenancy/tenant.middleware.js";
-import {
-  effectivePermissionsFromSets,
-  toPermissions,
-} from "../../../identity/authz/permissions.js";
 import type { Permission } from "../../../identity/authz/permissions.js";
 import { runWithTenant } from "../../../core/tenancy/tenant-context.js";
+import { authenticateSocket, isAllowedSocketOrigin } from "../../../core/realtime/socket-auth.js";
 import { ChatMessageDao } from "../daos/chat-message.dao.js";
 import { canAccessConversation } from "../helpers/chats.helpers.js";
 import type { MessageDto } from "../types/chats.types.js";
 
-const { verify } = jwt;
 const WS_PATH = "/ws/chats";
 
 interface Connection {
@@ -24,12 +16,6 @@ interface Connection {
   userId: string;
   roles: readonly string[];
   permissions: ReadonlySet<Permission>;
-}
-
-function readCookie(header: string | undefined, name: string): string | undefined {
-  if (!header) return undefined;
-  const match = header.split("; ").find((pair) => pair.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : undefined;
 }
 
 // Empuja los mensajes de chat ya grabados (ver ChatsService.recordMessage) a
@@ -42,20 +28,12 @@ export class ChatRealtimeService {
 
   constructor(private chatMessageDao: ChatMessageDao) {}
 
-  // allowedOrigins cubre el caso de dev separado (ej. Vite en :4300 pegandole
-  // directo a la API en :3000, origin y Host distintos). En todo despliegue
-  // real (api.conf, app.conf, dev-tunnel.conf) nginx sirve app + api bajo el
-  // MISMO host (proxy_pass por path, no por origen) -- ahí el Origin del
-  // handshake siempre coincide con el Host que nginx reenvía, y esa
-  // comparación acepta cualquier dominio que lo sirva sin tener que mantener
-  // la lista sincronizada con cada dominio nuevo (dev.kaltrafix.mx, etc).
   attach(server: HttpServer, allowedOrigins: readonly string[]): void {
     const wss = new WebSocketServer({ noServer: true });
 
     server.on("upgrade", (req, socket, head) => {
       if (req.url !== WS_PATH) return;
-      const origin = req.headers.origin;
-      if (!origin || !this.isAllowedOrigin(origin, req.headers.host, allowedOrigins)) {
+      if (!isAllowedSocketOrigin(req.headers.origin, req.headers.host, allowedOrigins)) {
         socket.destroy();
         return;
       }
@@ -72,53 +50,22 @@ export class ChatRealtimeService {
     });
   }
 
-  private isAllowedOrigin(
-    origin: string,
-    host: string | undefined,
-    allowedOrigins: readonly string[],
-  ): boolean {
-    if (allowedOrigins.includes(origin)) return true;
-    try {
-      return !!host && new URL(origin).host === host;
-    } catch {
-      return false;
-    }
-  }
-
   private async handleConnection(ws: WebSocket, req: IncomingMessage): Promise<void> {
-    const actor = await this.authenticate(req);
+    const actor = await authenticateSocket(req);
     if (!actor) {
       ws.close(4401, "No autenticado");
       return;
     }
-    const connection: Connection = { ws, ...actor };
+    const connection: Connection = {
+      ws,
+      tenantId: actor.tenantId,
+      userId: actor.userId,
+      roles: actor.roles,
+      permissions: actor.permissions,
+    };
     this.add(connection);
     ws.on("close", () => this.remove(connection));
     ws.on("error", () => this.remove(connection));
-  }
-
-  private async authenticate(req: IncomingMessage): Promise<Omit<Connection, "ws"> | null> {
-    const token =
-      req.headers.authorization?.split(" ")[1] ??
-      readCookie(req.headers.cookie, ACCESS_TOKEN_COOKIE);
-    if (!token) return null;
-
-    try {
-      const decoded = verify(token, requireJwtSecret()) as { id: string; tenantId: string };
-      const access = await loadAccess(decoded.tenantId, decoded.id);
-      if (!access) return null;
-      return {
-        tenantId: access.tenantId,
-        userId: access.id,
-        roles: access.roles,
-        permissions: effectivePermissionsFromSets(
-          [toPermissions(access.permissions)],
-          access.isPlatformAdmin,
-        ),
-      };
-    } catch {
-      return null;
-    }
   }
 
   private add(connection: Connection): void {
