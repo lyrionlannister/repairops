@@ -6,7 +6,7 @@ import type { AccountStatusCardProps } from "../props/account-status-card-props"
 
 export const AccountStatusCard: FC<AccountStatusCardProps> = ({ account, loading, canConnect, onConnect }) => (
   <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-    <div className="flex items-center justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="mb-3 text-sm font-medium text-gray-500 dark:text-gray-400">Cuenta conectada</h2>
       {canConnect && (
         <Button variant="outline" onClick={onConnect}>
@@ -17,12 +17,14 @@ export const AccountStatusCard: FC<AccountStatusCardProps> = ({ account, loading
     {loading ? (
       <p className="text-sm text-gray-400">Cargando...</p>
     ) : account ? (
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Badge color={account.status === "connected" ? "success" : "error"}>
           {account.status === "connected" ? "Conectada" : "Desconectada"}
         </Badge>
-        <span className="text-sm text-gray-600 dark:text-gray-300">{account.phoneNumberId}</span>
-        {account.ownedByPlatform && <span className="text-xs text-gray-400">(cuenta piloto compartida)</span>}
+        {account.displayPhoneNumber && (
+          <span className="text-sm text-gray-600 dark:text-gray-300">+{account.displayPhoneNumber}</span>
+        )}
+        {account.ownedByPlatform && <span className="text-xs text-gray-400">(cuenta de la plataforma)</span>}
       </div>
     ) : (
       <p className="text-sm text-gray-400">Sin información todavía.</p>

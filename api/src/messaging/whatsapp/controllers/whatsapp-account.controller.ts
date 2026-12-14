@@ -23,8 +23,8 @@ export class WhatsappAccountController {
       const account = await this.whatsappAccountService.getOrCreateForTenant();
       res.status(200).json({
         status: account.status,
-        phoneNumberId: account.phoneNumberId,
         ownedByPlatform: account.ownedByPlatform,
+        displayPhoneNumber: await this.whatsappAccountService.getDisplayPhoneNumber(),
       });
     } catch (error) {
       sendError(res, error, 500);
@@ -42,8 +42,8 @@ export class WhatsappAccountController {
       const account = await this.whatsappAccountService.connectOwnAccount(dto);
       res.status(200).json({
         status: account.status,
-        phoneNumberId: account.phoneNumberId,
         ownedByPlatform: account.ownedByPlatform,
+        displayPhoneNumber: account.displayPhoneNumber ?? null,
       });
     } catch (error) {
       if (error instanceof WhatsappGraphApiError) {

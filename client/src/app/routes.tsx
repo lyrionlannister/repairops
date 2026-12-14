@@ -42,6 +42,10 @@ const MonitoringPage = lazyPage(
   () => import("../app_platform/monitoring/pages/monitoring-page"),
   "MonitoringPage",
 );
+const WhatsappPlatformPage = lazyPage(
+  () => import("../app_platform/whatsapp/pages/whatsapp-platform-page"),
+  "WhatsappPlatformPage",
+);
 const LocalPage = lazyPage(() => import("../app_platform/local/pages/local-page"), "LocalPage");
 const TenantsPage = lazyPage(
   () => import("../app_platform/billing/pages/tenants-page"),
@@ -265,6 +269,10 @@ export const protectedRoutes = [
   {
     path: "/platform/monitoring",
     element: <MonitoringPage />,
+  },
+  {
+    path: "/platform/whatsapp",
+    element: <WhatsappPlatformPage />,
   },
   {
     path: "/platform/tenants/:tenantId/edit",

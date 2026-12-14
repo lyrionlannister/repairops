@@ -17,7 +17,14 @@ function makeReq(body: unknown): Request {
   return { body } as unknown as Request;
 }
 
-const validBody = { wabaId: "waba-own", phoneNumberId: "phone-own", accessToken: "token-own", appId: "app-own", appSecret: "secreto", webhookVerifyToken: "verify-token-propio-123" };
+const validBody = {
+  wabaId: "waba-own",
+  phoneNumberId: "phone-own",
+  accessToken: "token-own",
+  appId: "app-own",
+  appSecret: "secreto",
+  webhookVerifyToken: "verify-token-propio-123",
+};
 
 describe("WhatsappAccountController.connectAccount", () => {
   it("returns 400 with validation errors when the body is incomplete", async () => {
@@ -37,6 +44,7 @@ describe("WhatsappAccountController.connectAccount", () => {
           status: "connected",
           phoneNumberId: "phone-own",
           ownedByPlatform: false,
+          displayPhoneNumber: "5215512345678",
         }),
       ),
     } as unknown as WhatsappAccountService;
@@ -49,8 +57,8 @@ describe("WhatsappAccountController.connectAccount", () => {
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       status: "connected",
-      phoneNumberId: "phone-own",
       ownedByPlatform: false,
+      displayPhoneNumber: "5215512345678",
     });
   });
 
