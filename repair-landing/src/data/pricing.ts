@@ -1,60 +1,38 @@
 import type { PricingPlan } from "../lib/types";
+import { COUNTRY } from "../lib/config";
 
 // Precios sin IVA. El anual equivale a 10 meses (2 meses gratis),
 // igual que en el alta de la aplicación.
-export const pricingPlans: PricingPlan[] = [
-  {
-    key: "basico",
-    name: "Básico",
-    highlighted: false,
-    monthlyPrice: 249,
-    yearlyPrice: 2490,
-    currency: "MXN",
-    maxUsers: 5,
-    maxBranches: 1,
-    whatsappMonthlyQuota: 300,
+const base = [
+  { key: "basico", name: "Básico", highlighted: false, maxUsers: 5, maxBranches: 1, whatsappMonthlyQuota: 300 },
+  { key: "crecimiento", name: "Crecimiento", highlighted: true, maxUsers: 10, maxBranches: 3, whatsappMonthlyQuota: 1000 },
+  { key: "cadena", name: "Cadena", highlighted: false, maxUsers: 20, maxBranches: 5, whatsappMonthlyQuota: 3000 },
+] as const;
+
+const monthlyByCountry = {
+  MX: { basico: 249, crecimiento: 449, cadena: 799 },
+  CO: { basico: 44900, crecimiento: 79900, cadena: 139900 },
+} as const;
+
+export const pricingPlans: PricingPlan[] = base.map((plan) => {
+  const monthlyPrice = monthlyByCountry[COUNTRY][plan.key];
+  return {
+    ...plan,
+    monthlyPrice,
+    yearlyPrice: monthlyPrice * 10,
+    currency: COUNTRY === "CO" ? "COP" : "MXN",
     features: [
-      "5 usuarios y 1 sucursal",
+      `${plan.maxUsers} usuarios y ${plan.maxBranches} ${plan.maxBranches === 1 ? "sucursal" : "sucursales"}`,
       "Notas de servicio ilimitadas",
       "Cotizaciones, inventario y caja",
-      "300 mensajes de WhatsApp al mes",
+      `${plan.whatsappMonthlyQuota.toLocaleString("es")} mensajes de WhatsApp al mes`,
       "Roles y permisos por puesto",
     ],
-  },
-  {
-    key: "crecimiento",
-    name: "Crecimiento",
-    highlighted: true,
-    monthlyPrice: 449,
-    yearlyPrice: 4490,
-    currency: "MXN",
-    maxUsers: 10,
-    maxBranches: 3,
-    whatsappMonthlyQuota: 1000,
-    features: [
-      "10 usuarios y 3 sucursales",
-      "Notas de servicio ilimitadas",
-      "Cotizaciones, inventario y caja",
-      "1,000 mensajes de WhatsApp al mes",
-      "Roles y permisos por puesto",
-    ],
-  },
-  {
-    key: "cadena",
-    name: "Cadena",
-    highlighted: false,
-    monthlyPrice: 799,
-    yearlyPrice: 7990,
-    currency: "MXN",
-    maxUsers: 20,
-    maxBranches: 5,
-    whatsappMonthlyQuota: 3000,
-    features: [
-      "20 usuarios y 5 sucursales",
-      "Notas de servicio ilimitadas",
-      "Cotizaciones, inventario y caja",
-      "3,000 mensajes de WhatsApp al mes",
-      "Roles y permisos por puesto",
-    ],
-  },
-];
+  };
+});
+
+// Precios de extras sin IVA; null = aun no definidos para ese pais.
+export const extraPrices = {
+  MX: { user: 59, branch: 199 },
+  CO: null,
+} as const;
