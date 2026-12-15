@@ -1,5 +1,6 @@
 ---
 import Icon from "./Icon.astro";
+import { MOCK_TOTAL } from "../lib/config";
 ---
 
 <div
@@ -26,7 +27,7 @@ import Icon from "./Icon.astro";
       <Icon name="check" class="size-3.5 shrink-0 text-white/70" />
     </div>
     <div class="max-w-[85%] self-start rounded-xl rounded-tl-sm bg-gray-100 px-3.5 py-2.5 text-sm text-gray-700">
-      Ahí te esperamos. Total a pagar: $1,450.00
+      Ahí te esperamos. Total a pagar: {MOCK_TOTAL}
     </div>
   </div>
 </div>

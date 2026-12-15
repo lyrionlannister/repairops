@@ -27,3 +27,6 @@ export const LOCALE = SITES[COUNTRY].locale;
 
 export const SIGN_UP_URL = `${APP_URL}/identity/sign-up`;
 export const SIGN_IN_URL = `${APP_URL}/identity/sign-in`;
+
+// Monto de ejemplo de las maquetas, acorde al pais.
+export const MOCK_TOTAL = COUNTRY === "CO" ? "$320.000" : "$1,450.00";
