@@ -1,0 +1,60 @@
+import type { PricingPlan } from "../lib/types";
+
+// Precios sin IVA. El anual equivale a 10 meses (2 meses gratis),
+// igual que en el alta de la aplicación.
+export const pricingPlans: PricingPlan[] = [
+  {
+    key: "basico",
+    name: "Básico",
+    highlighted: false,
+    monthlyPrice: 249,
+    yearlyPrice: 2490,
+    currency: "MXN",
+    maxUsers: 5,
+    maxBranches: 1,
+    whatsappMonthlyQuota: 300,
+    features: [
+      "5 usuarios y 1 sucursal",
+      "Notas de servicio ilimitadas",
+      "Cotizaciones, inventario y caja",
+      "300 mensajes de WhatsApp al mes",
+      "Roles y permisos por puesto",
+    ],
+  },
+  {
+    key: "crecimiento",
+    name: "Crecimiento",
+    highlighted: true,
+    monthlyPrice: 449,
+    yearlyPrice: 4490,
+    currency: "MXN",
+    maxUsers: 10,
+    maxBranches: 3,
+    whatsappMonthlyQuota: 1000,
+    features: [
+      "10 usuarios y 3 sucursales",
+      "Notas de servicio ilimitadas",
+      "Cotizaciones, inventario y caja",
+      "1,000 mensajes de WhatsApp al mes",
+      "Roles y permisos por puesto",
+    ],
+  },
+  {
+    key: "cadena",
+    name: "Cadena",
+    highlighted: false,
+    monthlyPrice: 799,
+    yearlyPrice: 7990,
+    currency: "MXN",
+    maxUsers: 20,
+    maxBranches: 5,
+    whatsappMonthlyQuota: 3000,
+    features: [
+      "20 usuarios y 5 sucursales",
+      "Notas de servicio ilimitadas",
+      "Cotizaciones, inventario y caja",
+      "3,000 mensajes de WhatsApp al mes",
+      "Roles y permisos por puesto",
+    ],
+  },
+];
