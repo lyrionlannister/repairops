@@ -14,7 +14,7 @@ export const faqEntries: FaqEntry[] = [
   {
     question: "¿Puedo usar mi propio número de WhatsApp Business?",
     answer:
-      "Sí. Puedes conectar tu propia cuenta de WhatsApp Business y en ese caso los mensajes no tienen límite de KaltraFix; pagas directo a Meta. Si no tienes cuenta, usas la de la plataforma con los mensajes incluidos de tu plan.",
+      "Sí. Puedes conectar tu propia cuenta de WhatsApp Business y en ese caso los mensajes no tienen límite de RepairOps; pagas directo a Meta. Si no tienes cuenta, usas la de la plataforma con los mensajes incluidos de tu plan.",
   },
   {
     question: "¿Qué pasa si necesito más usuarios o sucursales?",
