@@ -9,6 +9,7 @@ import { RefreshTokenDao } from "../daos/refresh-token.dao.js";
 import { TenantInvitationDao } from "../daos/tenant-invitation.dao.js";
 import { EmailVerificationTokenDao } from "../daos/email-verification-token.dao.js";
 import { sendVerificationEmail } from "../clients/resend.client.js";
+import { verifyTurnstileToken } from "../clients/turnstile.client.js";
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import { BusinessError } from "../../../core/http/business-error.js";
 import {
@@ -118,17 +119,26 @@ export class AuthService {
   // app sigue bloqueada (status 'incomplete' -- ver AuthService.login).
   //
   // REGISTRATION_MODE (ver core/config/env.ts) decide quién puede registrar:
-  // - `open` (default, autoservicio): cualquiera se registra solo; el
-  //   abuso se controla con rate limiting, verificación de correo y captcha.
+  // - `open` (autoservicio): cualquiera se registra solo; el abuso se
+  //   controla con rate limiting, verificación de correo y captcha
+  //   Turnstile (OWASP M7, obligatorio si hay TURNSTILE_SECRET_KEY).
   // - `closed`: POST /register rechaza; el tenant lo crea el
   //   platform-admin (createTenantByAdmin) o una invitación (invite).
   // - `invite`: exige un token de invitación de un solo uso en el body.
-  // - `open`: registro público como antes (solo para desarrollo).
-  async register(data: RegisterUserDto & { invitationToken?: string }): Promise<{
+  // Sin REGISTRATION_MODE explícita, en producción sin captcha el default
+  // es `invite` (ver registrationMode()).
+  async register(
+    data: RegisterUserDto & { invitationToken?: string },
+    remoteIp?: string,
+  ): Promise<{
     owner: SessionUser;
     token: string;
     refreshToken: string;
   }> {
+    // Captcha primero: antes de checar modo/correo y sobre todo antes de
+    // consumir la invitación, para que un bot (o un token vencido) no queme
+    // invitaciones ni cree tenants.
+    await verifyTurnstileToken(data.turnstileToken, remoteIp);
     const mode = registrationMode();
     if (mode === "closed") {
       throw new BusinessError(
@@ -530,7 +540,10 @@ export class AuthService {
     return { ...withoutPassword(user), roles: await this.userRoleDao.findRolePublicIdsOf(id) };
   }
 
-  async login(data: LoginUserDto): Promise<LoginResult> {
+  async login(data: LoginUserDto, remoteIp?: string): Promise<LoginResult> {
+    // Captcha antes de mirar credenciales (OWASP M7): sin token válido ni
+    // siquiera se confirma si el correo existe. No-op sin TURNSTILE_SECRET_KEY.
+    await verifyTurnstileToken(data.turnstileToken, remoteIp);
     // findByEmail necesita tenant en contexto, pero en login todavia no se
     // sabe el tenant del usuario: se busca en scope de sistema por email
     // (unico campo sin ambiguedad antes de autenticar) y luego se re-entra

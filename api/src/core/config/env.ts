@@ -21,18 +21,41 @@ export function optionalEnvNumber(name: string, fallback: number): number {
   return raw ? Number(raw) : fallback;
 }
 
-// Modo de registro de tenants nuevos. `open` (default, autoservicio): cada
-// taller se registra solo; el abuso se controla con rate limiting en
-// POST /register, verificación de correo (Resend) y captcha.
-// `closed`: POST /register rechaza y solo el platform-admin crea tenants
-// (o invitaciones). `invite`: el registro exige un token de invitación
-// de un solo uso.
+// Captcha Turnstile (OWASP M7): con TURNSTILE_SECRET_KEY configurada, el
+// registro y el login exigen un token válido verificado server-side contra
+// siteverify (ver identity/auth/clients/turnstile.client.ts). La site key
+// pública vive en el cliente como VITE_TURNSTILE_SITE_KEY. Sin secret no hay
+// captcha: en desarrollo no estorba, y en producción registrationMode()
+// compensa cayendo a `invite` (abajo).
+export function turnstileSecretKey(): string | undefined {
+  const value = env("TURNSTILE_SECRET_KEY")?.trim();
+  return value ? value : undefined;
+}
+
+// Modo de registro de tenants nuevos. `open` (autoservicio): cada taller se
+// registra solo; el abuso se controla con rate limiting en POST /register,
+// verificación de correo (Resend) y captcha Turnstile. `closed`:
+// POST /register rechaza y solo el platform-admin crea tenants (o
+// invitaciones). `invite`: el registro exige un token de invitación de un
+// solo uso.
+//
+// Default sin REGISTRATION_MODE explícita (OWASP M7): en desarrollo `open`;
+// en producción `open` solo si hay captcha configurado -- sin
+// TURNSTILE_SECRET_KEY el registro abierto quedaría desprotegido, así que
+// cae a `invite`. Poner REGISTRATION_MODE=open a mano en producción sin
+// captcha es decisión explícita del operador y se respeta.
 export type RegistrationMode = "open" | "closed" | "invite";
 
 export function registrationMode(): RegistrationMode {
-  const raw = (env("REGISTRATION_MODE") ?? "open").toLowerCase();
-  if (raw === "open" || raw === "closed" || raw === "invite") return raw;
-  throw new Error(`REGISTRATION_MODE inválido: ${raw} (open|closed|invite)`);
+  const configured = env("REGISTRATION_MODE")?.trim().toLowerCase();
+  if (configured) {
+    if (configured === "open" || configured === "closed" || configured === "invite") {
+      return configured;
+    }
+    throw new Error(`REGISTRATION_MODE inválido: ${configured} (open|closed|invite)`);
+  }
+  if (isProduction() && !turnstileSecretKey()) return "invite";
+  return "open";
 }
 
 export function isProduction(): boolean {

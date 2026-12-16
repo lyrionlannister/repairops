@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength } from "class-validator";
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 
 export class RegisterUserDto {
   @IsNotEmpty({ message: "Nombre requerido" })
@@ -22,4 +22,11 @@ export class RegisterUserDto {
   @IsOptional()
   @IsString({ message: "Token de invitación debe ser texto" })
   invitationToken?: string;
+
+  // Token del widget Turnstile (OWASP M7): obligatorio solo si el servidor
+  // tiene TURNSTILE_SECRET_KEY; AuthService lo verifica contra siteverify.
+  @IsOptional()
+  @IsString({ message: "Verificación de seguridad inválida" })
+  @MaxLength(4096, { message: "Verificación de seguridad inválida" })
+  turnstileToken?: string;
 }

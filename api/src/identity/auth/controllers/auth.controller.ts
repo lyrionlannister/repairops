@@ -60,7 +60,7 @@ export class AuthController {
         return;
       }
 
-      const { owner, token, refreshToken } = await this.authService.register(dto);
+      const { owner, token, refreshToken } = await this.authService.register(dto, req.ip);
 
       // Auto-login: el owner entra directo al onboarding de planes sin
       // pasar otra vez por /login (mismo mecanismo de cookie que login).
@@ -185,7 +185,7 @@ export class AuthController {
         return;
       }
 
-      const result = await this.authService.login(dto);
+      const result = await this.authService.login(dto, req.ip);
 
       // Con MFA enrolado todavía no hay sesión: el front pide el código y
       // lo manda a /auth/mfa/verify-login con este token intermedio.

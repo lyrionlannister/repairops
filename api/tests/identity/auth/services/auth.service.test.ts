@@ -1136,3 +1136,132 @@ describe("AuthService sesión absoluta y revocación (OWASP M2)", () => {
     expect(refreshTokenDao.revokeAllForUser).not.toHaveBeenCalled();
   });
 });
+
+// OWASP M7: captcha Turnstile en registro y login cuando hay
+// TURNSTILE_SECRET_KEY, y default `invite` en producción sin claves.
+describe("Turnstile y default de registro (OWASP M7)", () => {
+  const savedEnv = { ...process.env };
+  const basePayload = {
+    firstName: "New",
+    lastName: "User",
+    email: "new@example.com",
+    password: "secret-password",
+  };
+
+  const stubSiteverify = (success: boolean) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ success }),
+      }),
+    );
+
+  afterEach(() => {
+    process.env = { ...savedEnv };
+    vi.unstubAllGlobals();
+  });
+
+  it("con secret key, el registro sin token se rechaza antes de crear nada", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    const findByEmail = vi.fn();
+    const service = makeAuthService({
+      userDao: { findByEmailAcrossTenants: findByEmail } as unknown as UserDao,
+    });
+    await expect(service.register(basePayload)).rejects.toThrow(
+      "Completa la verificación de seguridad",
+    );
+    expect(findByEmail).not.toHaveBeenCalled();
+  });
+
+  it("con secret key, un token inválido se rechaza en registro y en login", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    stubSiteverify(false);
+    const service = makeAuthService({
+      userDao: { findByEmailAcrossTenants: vi.fn() } as unknown as UserDao,
+    });
+    await expect(
+      service.register({ ...basePayload, turnstileToken: "token-malo" }),
+    ).rejects.toThrow("La verificación de seguridad no es válida");
+    await expect(
+      service.login({ email: "a@example.com", password: "x", turnstileToken: "token-malo" }),
+    ).rejects.toThrow("La verificación de seguridad no es válida");
+  });
+
+  it("con secret key, el login sin token se rechaza sin mirar credenciales", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    const findByEmail = vi.fn();
+    const service = makeAuthService({
+      userDao: { findByEmailAcrossTenants: findByEmail } as unknown as UserDao,
+    });
+    await expect(service.login({ email: "a@example.com", password: "x" })).rejects.toThrow(
+      "Completa la verificación de seguridad",
+    );
+    expect(findByEmail).not.toHaveBeenCalled();
+  });
+
+  it("con token válido el registro sigue su curso normal", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    stubSiteverify(true);
+    const create = vi
+      .fn()
+      .mockImplementation((data: unknown) => Promise.resolve(makeUser(data as object)));
+    const service = makeAuthService({
+      userDao: {
+        findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+        create,
+      } as unknown as UserDao,
+      billingService: makeBillingService(),
+      stripePriceDao: makeStripePriceDao({ stripePriceId: "price_test123" }),
+    });
+    const result = await service.register({ ...basePayload, turnstileToken: "token-bueno" });
+    expect(result.refreshToken).toEqual(expect.any(String));
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it("si siteverify no responde en producción, fail-closed (503)", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    process.env.NODE_ENV = "production";
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("red caída")));
+    const service = makeAuthService({
+      userDao: { findByEmailAcrossTenants: vi.fn() } as unknown as UserDao,
+    });
+    await expect(
+      service.login({ email: "a@example.com", password: "x", turnstileToken: "token" }),
+    ).rejects.toThrow("No pudimos completar la verificación de seguridad");
+  });
+
+  it("en producción sin claves ni REGISTRATION_MODE, el registro se comporta invite", async () => {
+    process.env.NODE_ENV = "production";
+    delete process.env.TURNSTILE_SECRET_KEY;
+    delete process.env.REGISTRATION_MODE;
+    const service = makeAuthService({
+      userDao: { findByEmailAcrossTenants: vi.fn() } as unknown as UserDao,
+    });
+    await expect(service.register(basePayload)).rejects.toThrow(
+      "Se requiere un token de invitación",
+    );
+  });
+
+  it("registrationMode: defaults por entorno y variable explícita manda", async () => {
+    const { registrationMode } = await import("../../../../src/core/config/env.js");
+    delete process.env.REGISTRATION_MODE;
+    delete process.env.TURNSTILE_SECRET_KEY;
+
+    process.env.NODE_ENV = "development";
+    expect(registrationMode()).toBe("open");
+
+    process.env.NODE_ENV = "production";
+    expect(registrationMode()).toBe("invite");
+
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    expect(registrationMode()).toBe("open");
+
+    delete process.env.TURNSTILE_SECRET_KEY;
+    process.env.REGISTRATION_MODE = "open";
+    expect(registrationMode()).toBe("open");
+
+    process.env.REGISTRATION_MODE = "closed";
+    expect(registrationMode()).toBe("closed");
+  });
+});
