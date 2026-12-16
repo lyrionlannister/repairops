@@ -32,6 +32,13 @@ export const REFRESH_TOKEN_COOKIE_OPTIONS = {
 } as const;
 export const REFRESH_TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+// Vida absoluta de la sesión (OWASP M2): la rotación renueva el refresh de
+// 7 días, pero nunca más allá de 30 días desde el login original
+// (session_started_at en refresh_tokens, conservado en cada rotación). Al
+// pasar el límite, el refresh se rechaza y se revoca la familia: toca
+// volver a iniciar sesión con contraseña (y MFA si aplica).
+export const SESSION_ABSOLUTE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
 // Enlace de verificación de correo: 24 horas, de un solo uso.
 export const EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 

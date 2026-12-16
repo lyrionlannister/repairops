@@ -11,7 +11,11 @@ import { EmailVerificationTokenDao } from "../daos/email-verification-token.dao.
 import { sendVerificationEmail } from "../clients/resend.client.js";
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import { BusinessError } from "../../../core/http/business-error.js";
-import { mfaRequiredForPrivileged, registrationMode, optionalEnv } from "../../../core/config/env.js";
+import {
+  mfaRequiredForPrivileged,
+  registrationMode,
+  optionalEnv,
+} from "../../../core/config/env.js";
 import { RegisterUserDto } from "../dtos/register-user.dto.js";
 import { LoginUserDto } from "../dtos/login-user.dto.js";
 import { CreateEmployeeDto } from "../dtos/create-employee.dto.js";
@@ -49,6 +53,7 @@ import { toMoneyOrNull } from "../../../core/common/utils/money.js";
 import { normalizeEmail } from "../../../core/common/utils/email.js";
 import {
   REFRESH_TOKEN_MAX_AGE_MS,
+  SESSION_ABSOLUTE_MAX_AGE_MS,
   EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS,
   MFA_CHALLENGE_PURPOSE,
   MFA_CHALLENGE_MAX_AGE,
@@ -420,6 +425,13 @@ export class AuthService {
       await this.userBranchService.assign(updated.id, assignment);
       return updated;
     });
+    // Cambio de contraseña o de correo por un admin cierra las sesiones del
+    // empleado (OWASP M2, mismo criterio que el reset por correo): si la
+    // cuenta estaba comprometida, el refresh del atacante no sobrevive al
+    // cambio. Incluye el cambio propio: toca volver a iniciar sesión.
+    if (user && (data.password || target.email !== data.email)) {
+      await this.refreshTokenDao.revokeAllForUser(id, target.tenantId);
+    }
     const currentPublicIds = currentRoles.map((role) => role.publicId).sort();
     const newPublicIds = roles.map((role) => role.publicId).sort();
     if (user && JSON.stringify(currentPublicIds) !== JSON.stringify(newPublicIds)) {
@@ -503,6 +515,11 @@ export class AuthService {
         })
       : await this.planLimitService.withCapacity("users", () => this.userDao.toggleStatus(id));
     if (!user) return null;
+    // Desactivar cierra las sesiones abiertas (OWASP M2): sin esto el
+    // refresh seguiría renovable aunque el login ya esté bloqueado.
+    if (!user.isActive) {
+      await this.refreshTokenDao.revokeAllForUser(id, current.tenantId);
+    }
     await this.auditLogService.recordForCurrentActor({
       action: AUDIT_ACTIONS.AUTH_USER_STATUS_CHANGED,
       entity: "user",
@@ -623,9 +640,7 @@ export class AuthService {
     if (claims.purpose !== MFA_CHALLENGE_PURPOSE || !claims.id || !claims.tenantId) {
       throw new BusinessError("La sesión de verificación expiró. Inicia sesión de nuevo.");
     }
-    const user = await allowSystemScope(() =>
-      this.userDao.findByPublicIdAcrossTenants(claims.id!),
-    );
+    const user = await allowSystemScope(() => this.userDao.findByPublicIdAcrossTenants(claims.id!));
     if (!user || !user.isActive) {
       throw new BusinessError("La sesión de verificación expiró. Inicia sesión de nuevo.");
     }
@@ -683,6 +698,17 @@ export class AuthService {
       if (row && row.revokedAt !== null && row.replacedByTokenHash !== null) {
         await this.refreshTokenDao.revokeAllForUser(row.userId, row.tenantId);
       }
+      throw new BusinessError("Sesión expirada");
+    }
+    // Vida absoluta (OWASP M2): pasados 30 días del login original, la
+    // sesión no se renueva más aunque el refresh siga vigente; se revoca
+    // la familia y toca iniciar sesión de nuevo.
+    const sessionStartedAt = row.sessionStartedAt ?? row.createdAt;
+    if (
+      sessionStartedAt &&
+      sessionStartedAt.getTime() + SESSION_ABSOLUTE_MAX_AGE_MS <= Date.now()
+    ) {
+      await this.refreshTokenDao.revokeAllForUser(row.userId, row.tenantId);
       throw new BusinessError("Sesión expirada");
     }
 
@@ -804,20 +830,25 @@ export class AuthService {
   }
 
   // Emite un par access (15 min) + refresh (7 días). Si llega `previous`,
-  // lo revoca y lo apunta al nuevo (rotación).
+  // lo revoca y lo apunta al nuevo (rotación) conservando el login original
+  // de la familia: la vida absoluta de 30 días (OWASP M2) acota también la
+  // expiración del refresh nuevo.
   private async issueSession(
     user: User,
     tenant: Tenant,
-    previous?: { id: string; tokenHash: string },
+    previous?: { id: string; tokenHash: string; sessionStartedAt?: Date; createdAt?: Date },
   ): Promise<{ accessToken: string; refreshToken: string }> {
     const refreshToken = randomBytes(32).toString("hex");
     const refreshTokenHash = hashToken(refreshToken);
+    const sessionStartedAt = previous?.sessionStartedAt ?? previous?.createdAt ?? new Date();
+    const absoluteExpiry = sessionStartedAt.getTime() + SESSION_ABSOLUTE_MAX_AGE_MS;
     await this.refreshTokenDao.create({
       tenantId: tenant.id,
       userId: user.id,
       tokenHash: refreshTokenHash,
       replacedByTokenHash: null,
-      expiresAt: new Date(Date.now() + REFRESH_TOKEN_MAX_AGE_MS),
+      expiresAt: new Date(Math.min(Date.now() + REFRESH_TOKEN_MAX_AGE_MS, absoluteExpiry)),
+      sessionStartedAt,
       revokedAt: null,
     });
     if (previous) {

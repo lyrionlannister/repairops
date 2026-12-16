@@ -1,5 +1,5 @@
 import { hash } from "bcryptjs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthService } from "../../../../src/identity/auth/services/auth.service.js";
 import type { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
 import type { User } from "../../../../src/identity/auth/entities/user.entity.js";
@@ -40,6 +40,13 @@ vi.mock(
 );
 import { resendClientMock } from "../../../support/resend-client.mock.js";
 
+// updateEmployee/toggleUserStatus corren en transacción: en unitario se
+// ejecuta directo sin AppDataSource (mismo criterio que billing.service.test).
+vi.mock("../../../../src/core/database/transaction-context.js", () => ({
+  runInTransaction: async (fn: () => Promise<unknown>) => fn(),
+  getTransactionManager: () => undefined,
+}));
+
 function makeUserRoleDao(rolesByUser: Record<string, string[]> = {}): UserRoleDao {
   return {
     findRolesOf: vi.fn((id: string) =>
@@ -57,6 +64,7 @@ function makeUserRoleDao(rolesByUser: Record<string, string[]> = {}): UserRoleDa
     findAllOfTenant: vi.fn().mockResolvedValue(new Map(Object.entries(rolesByUser))),
     findSystemRoleKeysOfTenant: vi.fn().mockResolvedValue(new Map(Object.entries(rolesByUser))),
     replaceForUser: vi.fn().mockResolvedValue(undefined),
+    findRolePublicIdsOf: vi.fn((id: string) => Promise.resolve(rolesByUser[id] ?? ["owner"])),
     countActiveOwners: vi.fn().mockResolvedValue(1),
   } as unknown as UserRoleDao;
 }
@@ -809,6 +817,7 @@ describe("AuthService.refreshSession", () => {
       tokenHash: "abc",
       replacedByTokenHash: null,
       revokedAt: null,
+      sessionStartedAt: new Date(),
       expiresAt: new Date(Date.now() + 3_600_000),
       ...overrides,
     }) as unknown as import("../../../../src/identity/auth/entities/refresh-token.entity.js").RefreshToken;
@@ -860,5 +869,129 @@ describe("AuthService.refreshSession", () => {
     await expect(service.refreshSession("old-token")).rejects.toThrow("Sesión expirada");
     vi.mocked(refreshTokenDao.findByTokenHash).mockResolvedValue(null);
     await expect(service.refreshSession("nope")).rejects.toThrow("Sesión expirada");
+  });
+});
+
+describe("AuthService sesión absoluta y revocación (OWASP M2)", () => {
+  // updateEmployee/toggleUserStatus abren transacción real: en la suite
+  // completa el mock de transaction-context puede no aplicar (módulo ya
+  // ligado por otro archivo), así que se asegura la conexión. Los DAOs
+  // siguen mockeados; la transacción va vacía.
+  let initializedHere = false;
+  beforeAll(async () => {
+    if (!process.env.DB_NAME) return;
+    const { default: AppDataSource } = await import("../../../../src/core/config/data-source.js");
+    if (!AppDataSource.isInitialized) {
+      await AppDataSource.initialize();
+      initializedHere = true;
+    }
+  });
+  afterAll(async () => {
+    if (!initializedHere) return;
+    const { default: AppDataSource } = await import("../../../../src/core/config/data-source.js");
+    if (AppDataSource.isInitialized) await AppDataSource.destroy();
+  });
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const makeRefreshRow = (overrides: object = {}) =>
+    ({
+      id: "10",
+      userId: "1",
+      tenantId: "11111111-1111-1111-1111-111111111111",
+      tokenHash: "abc",
+      replacedByTokenHash: null,
+      revokedAt: null,
+      sessionStartedAt: new Date(),
+      expiresAt: new Date(Date.now() + 3_600_000),
+      ...overrides,
+    }) as unknown as import("../../../../src/identity/auth/entities/refresh-token.entity.js").RefreshToken;
+
+  it("pasados 30 días del login original el refresh se rechaza y se revoca la familia", async () => {
+    const refreshTokenDao = makeRefreshTokenDao();
+    vi.mocked(refreshTokenDao.findByTokenHash).mockResolvedValue(
+      makeRefreshRow({ sessionStartedAt: new Date(Date.now() - 31 * DAY_MS) }),
+    );
+    const service = makeAuthService({
+      userDao: { findById: vi.fn().mockResolvedValue(makeUser()) } as unknown as UserDao,
+      refreshTokenDao,
+    });
+    await expect(service.refreshSession("old-token")).rejects.toThrow("Sesión expirada");
+    expect(refreshTokenDao.revokeAllForUser).toHaveBeenCalledWith(
+      "1",
+      "11111111-1111-1111-1111-111111111111",
+    );
+    expect(refreshTokenDao.create).not.toHaveBeenCalled();
+  });
+
+  it("la rotación conserva el login original y acota la expiración a los 30 días", async () => {
+    const sessionStartedAt = new Date(Date.now() - 29 * DAY_MS);
+    const refreshTokenDao = makeRefreshTokenDao();
+    vi.mocked(refreshTokenDao.findByTokenHash).mockResolvedValue(
+      makeRefreshRow({ sessionStartedAt }),
+    );
+    const service = makeAuthService({
+      userDao: { findById: vi.fn().mockResolvedValue(makeUser()) } as unknown as UserDao,
+      refreshTokenDao,
+    });
+    await service.refreshSession("old-token");
+    const created = vi.mocked(refreshTokenDao.create).mock.calls[0][0] as {
+      sessionStartedAt: Date;
+      expiresAt: Date;
+    };
+    expect(created.sessionStartedAt).toEqual(sessionStartedAt);
+    // No 7 días desde hoy: vence al cumplir 30 días del login original.
+    expect(created.expiresAt.getTime()).toBe(sessionStartedAt.getTime() + 30 * DAY_MS);
+  });
+
+  const employeeTarget = () =>
+    makeUser({ id: "5", email: "empleado@example.com", tenantId: "tenant-1" });
+  const makeUpdateService = (refreshTokenDao: RefreshTokenDao) => {
+    const target = employeeTarget();
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+      findById: vi.fn().mockResolvedValue(target),
+      update: vi.fn(async (_id: string, data: object) => ({ ...target, ...data })),
+    } as unknown as UserDao;
+    return makeAuthService({ userDao, refreshTokenDao });
+  };
+  const baseUpdate = {
+    firstName: "Empleado",
+    lastName: "Uno",
+    email: "empleado@example.com",
+    roles: ["cashier"],
+  };
+
+  it("cambiar la contraseña por admin revoca las sesiones del empleado", async () => {
+    const refreshTokenDao = makeRefreshTokenDao();
+    const service = makeUpdateService(refreshTokenDao);
+    await service.updateEmployee("5", { ...baseUpdate, password: "nueva-clave-123" });
+    expect(refreshTokenDao.revokeAllForUser).toHaveBeenCalledWith("5", "tenant-1");
+  });
+
+  it("cambiar el correo revoca las sesiones; editar solo el nombre no", async () => {
+    const refreshTokenDao = makeRefreshTokenDao();
+    const service = makeUpdateService(refreshTokenDao);
+    await service.updateEmployee("5", { ...baseUpdate, firstName: "Otro" });
+    expect(refreshTokenDao.revokeAllForUser).not.toHaveBeenCalled();
+    await service.updateEmployee("5", { ...baseUpdate, email: "nuevo@example.com" });
+    expect(refreshTokenDao.revokeAllForUser).toHaveBeenCalledWith("5", "tenant-1");
+  });
+
+  it("desactivar revoca las sesiones; reactivar no", async () => {
+    const refreshTokenDao = makeRefreshTokenDao();
+    const active = makeUser({ id: "5", tenantId: "tenant-1", isActive: true });
+    const userDao = {
+      findById: vi.fn().mockResolvedValue(active),
+      toggleStatus: vi.fn().mockResolvedValue({ ...active, isActive: false }),
+    } as unknown as UserDao;
+    const service = makeAuthService({ userDao, refreshTokenDao });
+    await service.toggleUserStatus("5");
+    expect(refreshTokenDao.revokeAllForUser).toHaveBeenCalledWith("5", "tenant-1");
+
+    const inactive = { ...active, isActive: false };
+    vi.mocked(userDao.findById).mockResolvedValue(inactive);
+    vi.mocked(userDao.toggleStatus).mockResolvedValue({ ...active, isActive: true });
+    vi.mocked(refreshTokenDao.revokeAllForUser).mockClear();
+    await service.toggleUserStatus("5");
+    expect(refreshTokenDao.revokeAllForUser).not.toHaveBeenCalled();
   });
 });
