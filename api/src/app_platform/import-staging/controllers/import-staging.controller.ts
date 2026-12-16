@@ -11,10 +11,15 @@ import { ImportStagingProgressDto } from "../dtos/import-staging-progress.dto.js
 import { flattenValidationErrors } from "../../../core/common/utils/validation-errors.js";
 import { sendError } from "../../../core/http/error-response.js";
 import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
+import { detectFileKind, isValidXlsx } from "../../../core/common/utils/file-content.js";
 import type { AuthenticatedRequest } from "../../../identity/auth/middlewares/auth.middleware.js";
 import type { StagingRecord } from "../types.js";
 
 const SUPPORTED_EXTENSIONS = /\.(pdf|xlsx|xls)$/i;
+// Tope de tamaño descomprimido del xlsx antes de reenviarlo a n8n (OWASP
+// M8): la subida ya está acotada a 20 MB en la ruta; esto corta el zip bomb
+// que se expande del otro lado.
+const MAX_XLSX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
 const SSE_POLL_MS = 700;
 const SSE_HEARTBEAT_MS = 15_000;
 const SSE_TIMEOUT_MS = 10 * 60 * 1000;
@@ -39,10 +44,26 @@ export class ImportStagingController {
       }
 
       const fileName = typeof req.query.fileName === "string" ? req.query.fileName : "";
-      if (!SUPPORTED_EXTENSIONS.test(fileName)) {
+      const extension = SUPPORTED_EXTENSIONS.exec(fileName)?.[1]?.toLowerCase();
+      if (!extension) {
         res
           .status(400)
           .json({ error: "Formato no soportado: sube un PDF o un Excel (.xlsx, .xls)" });
+        return;
+      }
+
+      // El contenido real debe coincidir con la extensión declarada (OWASP
+      // M8): antes bastaba renombrar cualquier binario a .pdf/.xlsx para que
+      // llegara tal cual a n8n. xlsx además debe ser un zip con workbook y
+      // tamaño descomprimido acotado.
+      const kind = detectFileKind(req.body);
+      const contentMatches =
+        kind === extension &&
+        (kind !== "xlsx" || isValidXlsx(req.body, MAX_XLSX_UNCOMPRESSED_BYTES));
+      if (!contentMatches) {
+        res.status(400).json({
+          error: "El contenido del archivo no coincide con su extensión (PDF o Excel .xlsx/.xls)",
+        });
         return;
       }
 

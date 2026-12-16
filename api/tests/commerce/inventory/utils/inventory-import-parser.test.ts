@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { utils, write } from "xlsx";
-import { parseInventoryImportFile } from "../../../../src/commerce/inventory/utils/inventory-import-parser.js";
+import {
+  MAX_IMPORT_ROWS,
+  parseInventoryImportFile,
+} from "../../../../src/commerce/inventory/utils/inventory-import-parser.js";
 
 function toCsvBuffer(rows: string[]): Buffer {
   return Buffer.from(rows.join("\n"), "utf-8");
@@ -57,5 +60,43 @@ describe("parseInventoryImportFile", () => {
       "Fila 2: precio de venta inválido",
       "Fila 3: falta el nombre",
     ]);
+  });
+
+  // OWASP M8: el contenido manda, no la extensión que declare el cliente.
+  it("rechaza contenido que no es CSV ni Excel (PDF o binario disfrazado)", () => {
+    const pdf = Buffer.from("%PDF-1.7\n%contenido falso de excel", "utf-8");
+    expect(() => parseInventoryImportFile(pdf)).toThrow("Formato no soportado");
+
+    const binary = Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00]); // MZ ejecutable
+    expect(() => parseInventoryImportFile(binary)).toThrow("Formato no soportado");
+  });
+
+  it("rechaza un zip que no es un xlsx de verdad (sin xl/workbook.xml)", () => {
+    // Zip mínimo válido (solo EOCD, sin entradas): firma PK pero no es Excel.
+    const emptyZip = Buffer.alloc(22);
+    emptyZip.writeUInt32LE(0x06054b50, 0);
+    const fakeXlsx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), emptyZip]);
+    expect(() => parseInventoryImportFile(fakeXlsx)).toThrow("no es válido");
+  });
+
+  it("rechaza un xlsx con más filas que el tope de importación", () => {
+    const aoa: unknown[][] = [["Nombre", "Precio Venta"]];
+    for (let i = 0; i < MAX_IMPORT_ROWS + 1; i += 1) aoa.push([`Producto ${i}`, 100]);
+    const sheet = utils.aoa_to_sheet(aoa);
+    const workbook = utils.book_new();
+    utils.book_append_sheet(workbook, sheet, "Sheet1");
+    const xlsx = write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
+
+    expect(() => parseInventoryImportFile(xlsx)).toThrow("demasiadas filas");
+  });
+
+  it("rechaza una hoja con demasiadas columnas", () => {
+    const header = Array.from({ length: 100 }, (_, i) => `Columna ${i}`);
+    const sheet = utils.aoa_to_sheet([header, header.map(() => "x")]);
+    const workbook = utils.book_new();
+    utils.book_append_sheet(workbook, sheet, "Sheet1");
+    const xlsx = write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
+
+    expect(() => parseInventoryImportFile(xlsx)).toThrow("demasiadas columnas");
   });
 });
