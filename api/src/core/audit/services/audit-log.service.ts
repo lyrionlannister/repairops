@@ -11,6 +11,7 @@ export const AUDIT_ACTIONS = {
   AUTH_ROLE_CREATED: "auth.role_created",
   AUTH_ROLE_UPDATED: "auth.role_updated",
   AUTH_ROLE_DELETED: "auth.role_deleted",
+  AUTH_PERMISSION_DELEGATION_DENIED: "auth.permission_delegation_denied",
   AUTH_USER_CREATED: "auth.user_created",
   AUTH_USER_STATUS_CHANGED: "auth.user_status_changed",
   AUTH_EMAIL_VERIFIED: "auth.email_verified",

@@ -42,6 +42,8 @@ describe("permisos .own del técnico", () => {
     userId,
     roles,
     permissions: effectivePermissions(roles, false),
+    isOwner: roles.includes("owner"),
+    isPlatformAdmin: false,
   });
   const asTechnician = <T>(fn: () => Promise<T>) =>
     runWithTenant(tenantId, fn, null, actor(technicianId, ["technician"]));

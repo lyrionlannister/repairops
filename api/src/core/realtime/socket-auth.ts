@@ -15,6 +15,8 @@ export interface SocketActor {
   userPublicId: string;
   roles: readonly string[];
   permissions: ReadonlySet<Permission>;
+  isOwner: boolean;
+  isPlatformAdmin: boolean;
 }
 
 function readCookie(header: string | undefined, name: string): string | undefined {
@@ -58,6 +60,8 @@ export async function loadSocketActor(
     tenantPublicId,
     userPublicId,
     roles: access.roles,
+    isOwner: access.isOwner,
+    isPlatformAdmin: access.isPlatformAdmin,
     permissions: effectivePermissionsFromSets(
       [toPermissions(access.permissions)],
       access.isPlatformAdmin,

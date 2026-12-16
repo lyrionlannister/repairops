@@ -180,7 +180,13 @@ export const tenantMiddleware = async (
         publicIdResponses(req, res, next);
       },
       branch,
-      { userId: user.id, roles: access.roles, permissions },
+      {
+        userId: user.id,
+        roles: access.roles,
+        permissions,
+        isOwner: access.isOwner,
+        isPlatformAdmin: access.isPlatformAdmin,
+      },
     );
   } catch (error) {
     next(error);

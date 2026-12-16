@@ -20,7 +20,11 @@ import { User } from "../entities/user.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { repositoryToken } from "../../../core/di/repository-token.js";
 import { requireJwtSecret } from "../jwt-secret.js";
-import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
+import {
+  allowSystemScope,
+  getRequestActor,
+  runWithTenant,
+} from "../../../core/tenancy/tenant-context.js";
 import { runInTransaction } from "../../../core/database/transaction-context.js";
 import { ServiceTypeService } from "../../../commerce/service-types/services/service-type.service.js";
 import { BranchService } from "../../branches/services/branch.service.js";
@@ -33,15 +37,14 @@ import { PlanLimitService } from "../../../app_platform/billing/services/plan-li
 import { StripePriceDao } from "../../../app_platform/billing/daos/stripe-price.dao.js";
 import { SubscriptionDao } from "../../../app_platform/billing/daos/subscription.dao.js";
 import type { SubscriptionStatus } from "../../../app_platform/billing/entities/subscription.entity.js";
-import {
-  effectivePermissionsFromSets,
-  type Permission,
-} from "../../authz/permissions.js";
+import { effectivePermissionsFromSets, type Permission } from "../../authz/permissions.js";
 import {
   RoleService,
   isOwnerRole,
+  permissionsOfRoles,
   type RoleDto,
 } from "../../authz/services/role.service.js";
+import type { Role } from "../../authz/entities/role.entity.js";
 import { toMoneyOrNull } from "../../../core/common/utils/money.js";
 import { normalizeEmail } from "../../../core/common/utils/email.js";
 import {
@@ -301,6 +304,7 @@ export class AuthService {
     }
 
     const roles = await this.roleService.resolveRoles(data.roles);
+    await this.assertCanAssignRoles(roles, null, { email: data.email });
     // Las sucursales se validan antes de crear nada: un usuario sin sucursal no puede operar.
     const assignment = await this.userBranchService.normalize(
       roles.some(isOwnerRole),
@@ -357,6 +361,13 @@ export class AuthService {
     if (!target) return null;
     const currentRoles = await this.userRoleDao.findRolesOf(id);
     const roles = data.roles ? await this.roleService.resolveRoles(data.roles) : currentRoles;
+    await this.assertCanUpdateEmployee(
+      id,
+      target.publicId,
+      currentRoles,
+      roles,
+      Boolean(data.password),
+    );
 
     // Sin branchIds se conservan las actuales; si el usuario deja de ser owner debe tener sucursales.
     const current = (await this.userBranchService.getAssignments()).get(String(id));
@@ -379,11 +390,7 @@ export class AuthService {
     }
 
     const user = await runInTransaction(async () => {
-      if (
-        target.isActive &&
-        currentRoles.some(isOwnerRole) &&
-        !roles.some(isOwnerRole)
-      ) {
+      if (target.isActive && currentRoles.some(isOwnerRole) && !roles.some(isOwnerRole)) {
         await this.assertAnotherActiveOwner(id);
       }
       const updated = await this.userDao.update(id, updatePayload);
@@ -456,6 +463,20 @@ export class AuthService {
   async toggleUserStatus(id: string): Promise<PublicUser | null> {
     const current = await this.userDao.findById(id);
     if (!current) return null;
+    const actor = getRequestActor();
+    if (actor && !actor.isOwner && actor.userId !== id) {
+      const targetRoles = await this.userRoleDao.findRolesOf(id);
+      if (targetRoles.some(isOwnerRole)) {
+        await this.denyDelegation(
+          current.publicId,
+          "Solo el Administrador puede gestionar a otro Administrador",
+          {
+            email: current.email,
+            operation: "toggle_status",
+          },
+        );
+      }
+    }
     const user = current.isActive
       ? await runInTransaction(async () => {
           if ((await this.userRoleDao.findRolesOf(id)).some(isOwnerRole))
@@ -727,11 +748,101 @@ export class AuthService {
       ...withoutPassword(user),
       roles: roles.map((role) => role.publicId),
       isOwner: roles.some(isOwnerRole),
-      permissions: [
-        ...effectivePermissionsFromSets([permissions], user.isPlatformAdmin),
-      ],
+      permissions: [...effectivePermissionsFromSets([permissions], user.isPlatformAdmin)],
       subscriptionStatus: subscription?.status ?? "active",
     };
+  }
+
+  // Techo de delegacion al asignar roles (OWASP A3). Sin actor es sistema
+  // (bootstrap/seed) y no aplica. Solo un owner crea otro owner, y nadie
+  // asigna un rol con permisos que el propio actor no tiene.
+  private async assertCanAssignRoles(
+    roles: readonly Role[],
+    targetPublicId: string | null,
+    details: Record<string, unknown>,
+  ): Promise<void> {
+    const actor = getRequestActor();
+    if (!actor || actor.isOwner) return;
+    if (roles.some(isOwnerRole)) {
+      await this.denyDelegation(
+        targetPublicId,
+        "Solo el Administrador puede crear otro Administrador",
+        { ...details, operation: "assign_owner_role" },
+      );
+    }
+    await this.roleService.assertActorCanDelegatePermissions(permissionsOfRoles(roles), {
+      entity: "user",
+      entityId: targetPublicId,
+      details: { ...details, roles: roles.map((role) => role.publicId) },
+    });
+  }
+
+  // Edicion de empleado: el techo aplica cuando el conjunto de roles cambia
+  // (editar nombre/correo conservando roles no re-otorga nada). Ademas:
+  // nadie se escala a si mismo, un no-owner no edita a un owner, y cambiar
+  // la contrasena de alguien con mas permisos es tomar su cuenta.
+  private async assertCanUpdateEmployee(
+    targetId: string,
+    targetPublicId: string,
+    currentRoles: readonly Role[],
+    roles: readonly Role[],
+    passwordChange: boolean,
+  ): Promise<void> {
+    const actor = getRequestActor();
+    if (!actor || actor.isOwner) return;
+    const isSelf = actor.userId === targetId;
+    const currentIds = currentRoles.map((role) => role.id).sort();
+    const newIds = roles.map((role) => role.id).sort();
+    const rolesChanged = JSON.stringify(currentIds) !== JSON.stringify(newIds);
+
+    if (!isSelf && currentRoles.some(isOwnerRole)) {
+      await this.denyDelegation(
+        targetPublicId,
+        "Solo el Administrador puede gestionar a otro Administrador",
+        { operation: "update_owner" },
+      );
+    }
+    if (isSelf && rolesChanged) {
+      const currentPermissions = permissionsOfRoles(currentRoles);
+      const escalates =
+        roles.some(isOwnerRole) && !currentRoles.some(isOwnerRole)
+          ? true
+          : [...permissionsOfRoles(roles)].some(
+              (permission) => !currentPermissions.has(permission),
+            );
+      if (escalates) {
+        await this.denyDelegation(
+          targetPublicId,
+          "No puedes asignarte roles que te den mas permisos de los que tienes",
+          { operation: "self_role_escalation", roles: roles.map((role) => role.publicId) },
+        );
+      }
+    }
+    if (rolesChanged) {
+      await this.assertCanAssignRoles(roles, targetPublicId, { operation: "assign_roles" });
+    }
+    if (passwordChange && !isSelf) {
+      await this.roleService.assertActorCanDelegatePermissions(permissionsOfRoles(currentRoles), {
+        entity: "user",
+        entityId: targetPublicId,
+        details: { operation: "reset_password_of_more_privileged_user" },
+      });
+    }
+  }
+
+  // Registra el intento denegado y lanza el 403 (mismo patron que RoleService).
+  private async denyDelegation(
+    targetPublicId: string | null,
+    message: string,
+    details: Record<string, unknown>,
+  ): Promise<never> {
+    await this.auditLogService.recordForCurrentActor({
+      action: AUDIT_ACTIONS.AUTH_PERMISSION_DELEGATION_DENIED,
+      entity: "user",
+      entityId: targetPublicId,
+      details,
+    });
+    throw new BusinessError(message, 403);
   }
 
   private async assertAnotherActiveOwner(userId: string): Promise<void> {

@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import AppDataSource from "../../../../src/core/config/data-source.js";
-import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
+import { runWithTenant, type RequestActor } from "../../../../src/core/tenancy/tenant-context.js";
 import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
 import { User } from "../../../../src/identity/auth/entities/user.entity.js";
 import { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
@@ -165,6 +165,78 @@ describe("reglas de roles de usuario", () => {
     expect(
       await runWithTenant(otherTenantId, () => roleDao.countActiveOwners(foreignOwnerId)),
     ).toBe(0);
+  });
+
+  // Techo de delegacion (OWASP A3): con actor en contexto (peticion real),
+  // users.manage no alcanza para escalar a owner ni asignar roles con
+  // permisos que el actor no tiene. Sin actor (arriba) es sistema/bootstrap.
+  const inTenantAs = <T>(actor: RequestActor, fn: () => Promise<T>) =>
+    runWithTenant(tenantId, fn, null, actor);
+  const delegateActor = (userId: string): RequestActor => ({
+    userId,
+    roles: [],
+    permissions: new Set(["users.manage"]),
+    isOwner: false,
+    isPlatformAdmin: false,
+  });
+
+  it("nadie se auto-asigna el rol owner escalando", async () => {
+    const delegate = await inTenant(() =>
+      service.createEmployee(
+        employeeData(`delegate.${tenantId}@test.local`, [rolePublicIds.cashier]),
+      ),
+    );
+    await expect(
+      inTenantAs(delegateActor(delegate.id), () =>
+        service.updateEmployee(
+          delegate.id,
+          employeeData(`delegate.${tenantId}@test.local`, [rolePublicIds.owner]),
+        ),
+      ),
+    ).rejects.toThrow("No puedes asignarte roles");
+    expect(
+      (await inTenant(() => roleDao.findRolesOf(delegate.id))).map((role) => role.systemKey),
+    ).toEqual(["cashier"]);
+  });
+
+  it("solo un owner crea otro owner y nadie asigna roles con permisos que no tiene", async () => {
+    const delegate = await inTenant(() =>
+      service.createEmployee(
+        employeeData(`delegate2.${tenantId}@test.local`, [rolePublicIds.cashier]),
+      ),
+    );
+    const actor = delegateActor(delegate.id);
+    await expect(
+      inTenantAs(actor, () =>
+        service.createEmployee(
+          employeeData(`nuevo-owner.${tenantId}@test.local`, [rolePublicIds.owner]),
+        ),
+      ),
+    ).rejects.toThrow("Solo el Administrador puede crear otro Administrador");
+    await expect(
+      inTenantAs(actor, () =>
+        service.createEmployee(
+          employeeData(`tecnico.${tenantId}@test.local`, [rolePublicIds.technician]),
+        ),
+      ),
+    ).rejects.toThrow("No puedes otorgar permisos que tú no tienes");
+  });
+
+  it("el owner si crea otro owner (gestion legitima)", async () => {
+    // cashierId quedo como owner en la prueba de degradacion de arriba.
+    const ownerActor: RequestActor = {
+      userId: cashierId,
+      roles: [],
+      permissions: new Set(),
+      isOwner: true,
+      isPlatformAdmin: false,
+    };
+    const created = await inTenantAs(ownerActor, () =>
+      service.createEmployee(
+        employeeData(`segundo-owner.${tenantId}@test.local`, [rolePublicIds.owner]),
+      ),
+    );
+    expect(created.roles).toEqual([rolePublicIds.owner]);
   });
 
   it("no edita usuarios de otro taller", async () => {

@@ -16,6 +16,8 @@ interface Connection {
   userId: string;
   roles: readonly string[];
   permissions: ReadonlySet<Permission>;
+  isOwner: boolean;
+  isPlatformAdmin: boolean;
 }
 
 // Empuja los mensajes de chat ya grabados (ver ChatsService.recordMessage) a
@@ -62,6 +64,8 @@ export class ChatRealtimeService {
       userId: actor.userId,
       roles: actor.roles,
       permissions: actor.permissions,
+      isOwner: actor.isOwner,
+      isPlatformAdmin: actor.isPlatformAdmin,
     };
     this.add(connection);
     ws.on("close", () => this.remove(connection));
@@ -106,7 +110,13 @@ export class ChatRealtimeService {
       connection.tenantId,
       () => canAccessConversation(this.chatMessageDao, sessionId, "read"),
       null,
-      { userId: connection.userId, roles: connection.roles, permissions: connection.permissions },
+      {
+        userId: connection.userId,
+        roles: connection.roles,
+        permissions: connection.permissions,
+        isOwner: connection.isOwner,
+        isPlatformAdmin: connection.isPlatformAdmin,
+      },
     );
     if (!allowed) return;
     connection.ws.send(JSON.stringify({ type: "chat:message", sessionId, message }));
