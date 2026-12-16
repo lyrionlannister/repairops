@@ -632,30 +632,29 @@ describe("AuthService.register modes", () => {
     );
   });
 
-  it("rejects an invalid invitation token in invite mode", async () => {
+  it("rejects an invalid invitation token in invite mode without creating a tenant", async () => {
     process.env.REGISTRATION_MODE = "invite";
+    const tenantRepository = makeTenantRepository();
     const service = makeAuthService({
-      userDao: { findByEmailAcrossTenants: vi.fn() } as unknown as UserDao,
+      userDao: {
+        findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+        create: vi.fn(),
+      } as unknown as UserDao,
+      tenantRepository,
       tenantInvitationDao: {
-        findByTokenHash: vi.fn().mockResolvedValue(null),
-        consume: vi.fn(),
+        consume: vi.fn().mockResolvedValue(false),
       } as unknown as TenantInvitationDao,
     });
     await expect(service.register({ ...basePayload, invitationToken: "nope" })).rejects.toThrow(
       "Invitación inválida o expirada",
     );
+    expect(tenantRepository.save).not.toHaveBeenCalled();
   });
 
   it("accepts a valid invitation and consumes it exactly once", async () => {
     process.env.REGISTRATION_MODE = "invite";
     const consume = vi.fn().mockResolvedValue(true);
-    const tenantInvitationDao = {
-      findByTokenHash: vi.fn().mockResolvedValue({
-        usedAt: null,
-        expiresAt: new Date(Date.now() + 3_600_000),
-      }),
-      consume,
-    } as unknown as TenantInvitationDao;
+    const tenantInvitationDao = { consume } as unknown as TenantInvitationDao;
     const create = vi
       .fn()
       .mockImplementation((data: unknown) => Promise.resolve(makeUser(data as object)));
@@ -672,6 +671,61 @@ describe("AuthService.register modes", () => {
     const result = await service.register({ ...basePayload, invitationToken: "tok123" });
     expect(result.refreshToken).toEqual(expect.any(String));
     expect(consume).toHaveBeenCalledOnce();
+  });
+
+  it("dos registros paralelos con la misma invitación: solo uno crea taller (OWASP M5)", async () => {
+    process.env.REGISTRATION_MODE = "invite";
+    // consume atómico como el UPDATE condicional real: el primero gana.
+    let consumed = false;
+    const consume = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      if (consumed) return false;
+      consumed = true;
+      return true;
+    });
+    const create = vi
+      .fn()
+      .mockImplementation((data: unknown) => Promise.resolve(makeUser(data as object)));
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+      create,
+    } as unknown as UserDao;
+    const tenantRepository = makeTenantRepository();
+    const service = makeAuthService({
+      userDao,
+      tenantRepository,
+      tenantInvitationDao: { consume } as unknown as TenantInvitationDao,
+      billingService: makeBillingService(),
+    });
+
+    const results = await Promise.allSettled([
+      service.register({ ...basePayload, email: "uno@example.com", invitationToken: "tok" }),
+      service.register({ ...basePayload, email: "dos@example.com", invitationToken: "tok" }),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason.message).toContain("Invitación inválida o expirada");
+    expect(tenantRepository.save).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it("correo ya registrado no quema la invitación", async () => {
+    process.env.REGISTRATION_MODE = "invite";
+    const consume = vi.fn().mockResolvedValue(true);
+    const service = makeAuthService({
+      userDao: {
+        findByEmailAcrossTenants: vi.fn().mockResolvedValue(makeUser()),
+        create: vi.fn(),
+      } as unknown as UserDao,
+      tenantInvitationDao: { consume } as unknown as TenantInvitationDao,
+    });
+    await expect(service.register({ ...basePayload, invitationToken: "tok123" })).rejects.toThrow(
+      "Correo electrónico ya registrado",
+    );
+    expect(consume).not.toHaveBeenCalled();
   });
 });
 

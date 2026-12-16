@@ -141,27 +141,27 @@ export class AuthService {
       if (!token) {
         throw new BusinessError("Se requiere un token de invitación para registrarse.", 403);
       }
-      const invitation = await this.tenantInvitationDao.findByTokenHash(hashToken(token));
-      if (
-        !invitation ||
-        invitation.usedAt !== null ||
-        invitation.expiresAt.getTime() <= Date.now()
-      ) {
+      // Chequeo previo de correo duplicado: es el fallo de registro más
+      // común y no debe quemar la invitación (createTenantWithOwner lo
+      // vuelve a checar; esto solo evita consumir en vano).
+      const existingUser = await allowSystemScope(() =>
+        this.userDao.findByEmailAcrossTenants(normalizeEmail(data.email)),
+      );
+      if (existingUser) {
+        throw new BusinessError("Correo electrónico ya registrado");
+      }
+      // Consumo atómico ANTES de crear el tenant (OWASP M5): el UPDATE
+      // condicional es el candado -- de dos registros paralelos con la
+      // misma invitación solo uno consume y el otro aborta sin crear
+      // taller. Si la creación fallara después por otra causa, la
+      // invitación queda quemada y el platform-admin emite otra: es el
+      // precio de que nunca nazcan dos talleres de una sola invitación.
+      const consumed = await this.tenantInvitationDao.consume(hashToken(token));
+      if (!consumed) {
         throw new BusinessError("Invitación inválida o expirada.", 403);
       }
     }
     const { owner, tenant } = await this.createTenantWithOwner(data, false, false);
-    if (mode === "invite") {
-      // Consumo atómico: si otro registro usó el mismo token a la vez, el
-      // tenant ya se creó pero la invitación no se puede reutilizar -- el
-      // caso es raro y se deja registrado en el log del servidor.
-      const consumed = await this.tenantInvitationDao.consume(
-        hashToken(data.invitationToken!.trim()),
-      );
-      if (!consumed) {
-        console.error("[auth] La invitación ya había sido consumida:", data.email);
-      }
-    }
     const session = await this.issueSession(owner, tenant);
     try {
       await this.issueEmailVerification(owner);
