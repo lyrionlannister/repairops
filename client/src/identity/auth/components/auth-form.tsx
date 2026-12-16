@@ -9,6 +9,8 @@ import { EyeCloseIcon, EyeIcon } from "../../../core/common/icons";
 import { AUTH_REDIRECT_DELAY_MS, INITIAL_AUTH_FORM_DATA } from "../constants/auth.constants";
 import { updateAuthFormField } from "../helpers/auth-form.helpers";
 import type { LoginPayload } from "../../../core/common/types/login";
+import { TurnstileWidget } from "./turnstile-widget";
+import { TURNSTILE_SITE_KEY } from "../utils/turnstile";
 
 export const AuthForm: React.FC = () => {
   const { login, verifyMfa, loading, error, clearError, clearSuccess } = useLogin();
@@ -19,6 +21,10 @@ export const AuthForm: React.FC = () => {
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+  // Captcha Turnstile (OWASP M7): token de un solo uso; tras un intento
+  // fallido se remonta el widget (captchaKey) para pedir uno nuevo.
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -30,7 +36,11 @@ export const AuthForm: React.FC = () => {
     clearError();
     clearSuccess();
 
-    const result = await login(formData);
+    const result = await login({ ...formData, turnstileToken: captchaToken ?? undefined });
+    if (!result) {
+      setCaptchaToken(null);
+      setCaptchaKey((key) => key + 1);
+    }
     if (result && "mfaRequired" in result) {
       setChallengeToken(result.challengeToken);
       setMfaCode("");
@@ -211,8 +221,17 @@ export const AuthForm: React.FC = () => {
                     </Link>
                   </div>
                 </div>
+                {TURNSTILE_SITE_KEY && (
+                  <TurnstileWidget key={captchaKey} action="login" onTokenChange={setCaptchaToken} />
+                )}
+                {error && <p className="text-center text-sm text-error-500">{error}</p>}
                 <div>
-                  <Button type="submit" disabled={loading} className="w-full" variant="primary">
+                  <Button
+                    type="submit"
+                    disabled={loading || (Boolean(TURNSTILE_SITE_KEY) && !captchaToken)}
+                    className="w-full"
+                    variant="primary"
+                  >
                     {loading ? "Iniciando sesión..." : "Iniciar Sesión"}
                   </Button>
                 </div>

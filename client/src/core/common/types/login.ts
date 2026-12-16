@@ -3,6 +3,9 @@ import type { Permission } from "./auth/permission";
 export interface LoginPayload {
   email: string;
   password: string;
+  // Token del widget Turnstile (OWASP M7); solo va si el build trae
+  // VITE_TURNSTILE_SITE_KEY y el widget ya resolvió.
+  turnstileToken?: string;
 }
 
 export interface LoginResponse {

@@ -8,13 +8,19 @@ import { EyeCloseIcon, EyeIcon } from "../../../core/common/icons";
 import { INITIAL_REGISTER_FORM_DATA } from "../constants/auth.constants";
 import { updateRegisterFormField } from "../helpers/auth-form.helpers";
 import type { RegisterPayload } from "../../../core/common/types/register";
+import { TurnstileWidget } from "./turnstile-widget";
+import { TURNSTILE_SITE_KEY } from "../utils/turnstile";
 
 export const RegisterForm: React.FC = () => {
-  const { register, loading, clearError, clearSuccess } = useRegister();
+  const { register, loading, error, clearError, clearSuccess } = useRegister();
   const navigate = useNavigate();
 
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState<RegisterPayload>(INITIAL_REGISTER_FORM_DATA);
+  // Captcha Turnstile (OWASP M7): token de un solo uso; tras un intento
+  // fallido se remonta el widget (captchaKey) para pedir uno nuevo.
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -26,7 +32,11 @@ export const RegisterForm: React.FC = () => {
     clearError();
     clearSuccess();
 
-    const result = await register(formData);
+    const result = await register({ ...formData, turnstileToken: captchaToken ?? undefined });
+    if (!result) {
+      setCaptchaToken(null);
+      setCaptchaKey((key) => key + 1);
+    }
     if (result) {
       // Auto-login ya hecho (ver useRegister), pero antes del onboarding de
       // planes el owner tiene que confirmar el correo que le mandamos (ver
@@ -116,8 +126,17 @@ export const RegisterForm: React.FC = () => {
                 </div>
               </div>
 
+              {TURNSTILE_SITE_KEY && (
+                <TurnstileWidget key={captchaKey} action="register" onTokenChange={setCaptchaToken} />
+              )}
+              {error && <p className="text-center text-sm text-error-500">{error}</p>}
               <div>
-                <Button type="submit" disabled={loading} className="w-full" variant="primary">
+                <Button
+                  type="submit"
+                  disabled={loading || (Boolean(TURNSTILE_SITE_KEY) && !captchaToken)}
+                  className="w-full"
+                  variant="primary"
+                >
                   {loading ? "Registrando..." : "Registrarse"}
                 </Button>
               </div>

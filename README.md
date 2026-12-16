@@ -72,6 +72,7 @@ pnpm schema:check         # falla si el esquema diverge de las entidades (gate d
 - `api/.env.example`: credenciales de Postgres/Redis, `JWT_SECRET`, el token interno de n8n por tenant (tabla `tenant_n8n_tokens`; `N8N_INTERNAL_TOKEN`/`N8N_LEGACY_GLOBAL_TOKEN` solo para la ventana de migración de workflows viejos), `ENCRYPTION_KEY` (AES-256-GCM, cifrado de credenciales de WhatsApp), variables de la cuenta piloto de WhatsApp, `WHATSAPP_APP_SECRET`/`WHATSAPP_WEBHOOK_VERIFY_TOKEN`, `STRIPE_PUBLIC_KEY`/`STRIPE_PRIVATE_KEY`.
 - Cada servicio (`automation/`, `infra/database/`, `infra/redis/`, `infra/cloudflared/`) trae su propio `.env` inyectado vía `env_file`.
 - `client/.env.production.example`: `VITE_API_BASE_URL` que `vite build` hornea en la imagen; `client/.env` es solo para `pnpm dev`.
+- Registro y captcha (OWASP M7): `REGISTRATION_MODE` (`open`/`invite`/`closed`) y `TURNSTILE_SECRET_KEY` en la API, `VITE_TURNSTILE_SITE_KEY` en el cliente (pareja de la secret, horneada en el build). Con claves, registro y login exigen token Turnstile verificado server-side (fail-closed en producción si siteverify no responde). Sin `REGISTRATION_MODE` explícita: `open` en desarrollo, y en producción `open` solo con captcha — sin claves cae a `invite` para que el registro abierto no quede desprotegido.
 
 ## Desarrollo local
 
