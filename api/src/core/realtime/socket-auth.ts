@@ -17,6 +17,10 @@ export interface SocketActor {
   permissions: ReadonlySet<Permission>;
   isOwner: boolean;
   isPlatformAdmin: boolean;
+  // Vencimiento del access token del handshake (ms epoch), para cerrar el
+  // socket cuando expira (OWASP M3). null en loadSocketActor: ahí no hay
+  // token, es la relectura de permisos desde la base.
+  accessTokenExpiresAt: number | null;
 }
 
 function readCookie(header: string | undefined, name: string): string | undefined {
@@ -69,6 +73,7 @@ export async function loadSocketActor(
       [toPermissions(access.permissions)],
       access.isPlatformAdmin,
     ),
+    accessTokenExpiresAt: null,
   };
 }
 
@@ -81,9 +86,15 @@ export async function authenticateSocket(req: IncomingMessage): Promise<SocketAc
       id: string;
       tenantId: string;
       purpose?: string;
+      exp?: number;
     };
     if (decoded.purpose) return null;
-    return await loadSocketActor(decoded.tenantId, decoded.id);
+    const actor = await loadSocketActor(decoded.tenantId, decoded.id);
+    if (!actor) return null;
+    return {
+      ...actor,
+      accessTokenExpiresAt: decoded.exp ? decoded.exp * 1000 : null,
+    };
   } catch {
     return null;
   }

@@ -16,7 +16,9 @@ const sendRequest = async (url: string, options: RequestInit = {}) => {
 // toda la familia de tokens (el usuario quedaría deslogueado).
 let refreshPromise: Promise<boolean> | null = null;
 
-const tryRefreshSession = async (): Promise<boolean> => {
+// Exportada para el socket de chats: al expirar el access token el servidor
+// cierra el socket (4401) y hay que renovar la cookie antes de reconectar.
+export const tryRefreshSession = async (): Promise<boolean> => {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {

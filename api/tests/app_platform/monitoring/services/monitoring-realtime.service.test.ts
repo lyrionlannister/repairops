@@ -27,6 +27,7 @@ const actor = (permissions: string[]): SocketActor => ({
   permissions: new Set(permissions) as SocketActor["permissions"],
   isOwner: false,
   isPlatformAdmin: false,
+  accessTokenExpiresAt: null,
 });
 
 describe("MonitoringRealtimeService", () => {
