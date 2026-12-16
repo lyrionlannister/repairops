@@ -1,10 +1,8 @@
-import { singleton, inject } from "tsyringe";
-import { Repository } from "typeorm";
+import { singleton } from "tsyringe";
 import { ChatMessageDao } from "../daos/chat-message.dao.js";
 import { ChatStatsDao, ConversationCountPoint } from "../daos/chat-stats.dao.js";
-import { ContactName } from "../entities/contact-name.entity.js";
+import { ContactNameDao } from "../daos/contact-name.dao.js";
 import { ChatDirection, ChatMessageType, ChatSender } from "../entities/chat-message.entity.js";
-import { repositoryToken } from "../../../core/di/repository-token.js";
 import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
 import {
   canAccessConversation,
@@ -36,7 +34,7 @@ export class ChatsService {
   constructor(
     private chatMessageDao: ChatMessageDao,
     private chatStatsDao: ChatStatsDao,
-    @inject(repositoryToken(ContactName)) private contactNameRepository: Repository<ContactName>,
+    private contactNameDao: ContactNameDao,
     private chatRealtimeService: ChatRealtimeService,
   ) {}
 
@@ -76,12 +74,18 @@ export class ChatsService {
     const rows = (await this.chatMessageDao.getConversations()).filter(
       (row) => !ownPhones || ownPhones.has(row.sessionId),
     );
-    const contactNames = await this.contactNameRepository.find({
-      where: { tenantId: getCurrentTenantId() },
-    });
+    const contactNames = await this.contactNameDao.findAll();
     const nameMap = new Map(contactNames.map((cn) => [cn.phone, cn.name]));
 
     return rows.map((row) => toConversationDto(row, nameMap));
+  }
+
+  async findContactName(sessionId: string): Promise<string | null> {
+    return this.contactNameDao.findName(normalizePhone(sessionId));
+  }
+
+  async saveContactName(phone: string, name: string): Promise<void> {
+    await this.contactNameDao.saveName(normalizePhone(phone), name);
   }
 
   async getMessages(sessionId: string): Promise<MessageDto[]> {

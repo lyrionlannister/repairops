@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { WhatsappInboundQueueService } from "../../../../src/messaging/whatsapp/services/whatsapp-inbound-queue.service.js";
 import { WhatsappAutomationQueueService } from "../../../../src/messaging/whatsapp/services/whatsapp-automation-queue.service.js";
-import type { WhatsappWebhookService } from "../../../../src/messaging/whatsapp/services/whatsapp-webhook.service.js";
+import type { WhatsappInboundService } from "../../../../src/messaging/whatsapp/services/whatsapp-inbound.service.js";
 import type { WhatsappMessageCostService } from "../../../../src/messaging/whatsapp/services/whatsapp-message-cost.service.js";
 import type { WhatsappAutomationReplyService } from "../../../../src/messaging/whatsapp/services/whatsapp-automation-reply.service.js";
 import { getCurrentTenantId } from "../../../../src/core/tenancy/tenant-context.js";
@@ -58,7 +58,7 @@ const noopCostService = {
 
 describe("WhatsappInboundQueueService", () => {
   it("encola cada mensaje con su wamid como jobId para descartar reenvios de Meta", async () => {
-    const service = new WhatsappInboundQueueService({} as WhatsappWebhookService, noopCostService);
+    const service = new WhatsappInboundQueueService({} as WhatsappInboundService, noopCostService);
 
     await service.enqueuePayload(payload);
 
@@ -73,7 +73,7 @@ describe("WhatsappInboundQueueService", () => {
   });
 
   it("un payload sin mensajes (p. ej. estados de entrega) no encola nada", async () => {
-    const service = new WhatsappInboundQueueService({} as WhatsappWebhookService, noopCostService);
+    const service = new WhatsappInboundQueueService({} as WhatsappInboundService, noopCostService);
 
     await service.enqueuePayload({ entry: [{ changes: [{ value: { statuses: [{}] } }] }] });
 
@@ -81,9 +81,9 @@ describe("WhatsappInboundQueueService", () => {
   });
 
   it("el worker procesa de a uno para conservar el orden del inbox", async () => {
-    const handleIncomingMessage = vi.fn().mockResolvedValue(undefined);
+    const handle = vi.fn().mockResolvedValue(undefined);
     const service = new WhatsappInboundQueueService(
-      { handleIncomingMessage } as unknown as WhatsappWebhookService,
+      { handle } as unknown as WhatsappInboundService,
       noopCostService,
     );
 
@@ -91,7 +91,7 @@ describe("WhatsappInboundQueueService", () => {
     await bull.processors.get("whatsapp-inbound")!({ data: { from: "52155", body: "hola" } });
 
     expect(bull.workerOpts.get("whatsapp-inbound")?.concurrency).toBe(1);
-    expect(handleIncomingMessage).toHaveBeenCalledWith({ from: "52155", body: "hola" });
+    expect(handle).toHaveBeenCalledWith({ from: "52155", body: "hola" });
   });
 });
 

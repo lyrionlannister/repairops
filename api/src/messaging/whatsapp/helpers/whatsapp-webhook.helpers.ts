@@ -1,4 +1,4 @@
-import type { IncomingWhatsappMessage } from "../services/whatsapp-webhook.service.js";
+import type { IncomingWhatsappMessage } from "../types/whatsapp-inbound.types.js";
 import type { MetaWebhookMediaType, MetaWebhookPayload } from "../types/meta-webhook.types.js";
 import type { WhatsappMetaPricingCategory } from "../entities/whatsapp-meta-pricing.entity.js";
 

@@ -1,9 +1,7 @@
 import { singleton } from "tsyringe";
 import { Queue, Worker } from "bullmq";
-import {
-  WhatsappWebhookService,
-  type IncomingWhatsappMessage,
-} from "./whatsapp-webhook.service.js";
+import { WhatsappInboundService } from "./whatsapp-inbound.service.js";
+import type { IncomingWhatsappMessage } from "../types/whatsapp-inbound.types.js";
 import { WhatsappMessageCostService } from "./whatsapp-message-cost.service.js";
 import { WhatsappTemplateEventService } from "./whatsapp-template-event.service.js";
 import {
@@ -23,7 +21,7 @@ export class WhatsappInboundQueueService {
   private worker: Worker<IncomingWhatsappMessage> | null = null;
 
   constructor(
-    private whatsappWebhookService: WhatsappWebhookService,
+    private whatsappInboundService: WhatsappInboundService,
     private whatsappMessageCostService: WhatsappMessageCostService,
     private whatsappTemplateEventService: WhatsappTemplateEventService,
   ) {}
@@ -71,7 +69,7 @@ export class WhatsappInboundQueueService {
   start(): void {
     this.worker = new Worker<IncomingWhatsappMessage>(
       WHATSAPP_INBOUND_QUEUE_NAME,
-      (job) => this.whatsappWebhookService.handleIncomingMessage(job.data),
+      (job) => this.whatsappInboundService.handle(job.data),
       { ...queueOptions, concurrency: 1 },
     );
     this.worker.on("failed", (job, error) => {

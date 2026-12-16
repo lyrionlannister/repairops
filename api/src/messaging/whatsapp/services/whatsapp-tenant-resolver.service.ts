@@ -3,7 +3,7 @@ import { Repository } from "typeorm";
 import { WhatsappAccountDao } from "../daos/whatsapp-account.dao.js";
 import { WhatsappPlatformAccountService } from "./whatsapp-platform-account.service.js";
 import { WhatsappChannelService } from "./whatsapp-channel.service.js";
-import type { WhatsappChannel } from "../types/whatsapp-channel.types.js";
+import type { ResolvedWhatsappContext } from "../types/whatsapp-inbound.types.js";
 import { WhatsappAccount } from "../entities/whatsapp-account.entity.js";
 import { RepairNote } from "../../../commerce/repair-notes/entities/repair-note.entity.js";
 import { extractPublicRef } from "../../../commerce/repair-notes/utils/public-ref.js";
@@ -11,12 +11,6 @@ import { repositoryToken } from "../../../core/di/repository-token.js";
 import { redisClient } from "../../../core/config/redis-client.js";
 
 const BINDING_TTL_SECONDS = 86400; // igual que la ventana de 24h de WhatsApp
-
-export interface ResolvedWhatsappContext {
-  channel: WhatsappChannel;
-  // Nota del tenant resuelto a la que apunta el ref del mensaje, si lo hay.
-  note: RepairNote | null;
-}
 
 const maskPhone = (phone: string) => `***${phone.slice(-4)}`;
 

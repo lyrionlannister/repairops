@@ -5,10 +5,6 @@ import { CHATS_ERROR_MESSAGES } from "../constants/chats.constants.js";
 import { ChatsService } from "../services/chats.service.js";
 import { ChatMediaService } from "../services/chat-media.service.js";
 import { humanModeService } from "../../../app_platform/human-mode/human-mode.service.js";
-import AppDataSource from "../../../core/config/data-source.js";
-import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
-import { ContactName } from "../entities/contact-name.entity.js";
-import { normalizePhone } from "../helpers/chats.helpers.js";
 import { WhatsappChannelService } from "../../whatsapp/services/whatsapp-channel.service.js";
 import { WhatsappSendService, WhatsappWindowClosedError } from "../../whatsapp/services/whatsapp-send.service.js";
 import { sendError } from "../../../core/http/error-response.js";
@@ -142,10 +138,8 @@ export class ChatsController {
         res.status(404).json({ error: "Conversación no encontrada" });
         return;
       }
-      const contactName = await AppDataSource.getRepository(ContactName)
-        .findOneBy({ tenantId: getCurrentTenantId(), phone: normalizePhone(sessionId) })
-        .then((cn) => cn?.name);
-      await humanModeService.activate(sessionId, contactName);
+      const contactName = await this.chatsService.findContactName(sessionId);
+      await humanModeService.activate(sessionId, contactName ?? undefined);
       res.status(200).json({ isHumanMode: true });
     } catch (error) {
       console.error("Error activando transferencia:", error);

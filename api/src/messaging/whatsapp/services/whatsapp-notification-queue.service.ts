@@ -80,7 +80,7 @@ export class WhatsappNotificationQueueService {
   }
 
   // Se llama en cada mensaje entrante CON ref valido (ver
-  // WhatsappWebhookService.handleIncomingMessage), justo despues de renovar
+  // WhatsappInboundService.handle), justo despues de renovar
   // la ventana -- busca por la nota, no por numero_contacto: el cliente
   // puede estar escribiendo desde otro telefono (el suyo esta en
   // reparacion). La ventana siempre esta abierta en este punto, por eso
