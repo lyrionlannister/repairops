@@ -37,6 +37,14 @@ export class AuditLog extends BaseEntity {
   @Column({ type: "jsonb", nullable: true, name: "details" })
   details!: Record<string, unknown> | null;
 
+  // IP y user-agent de la petición que originó el evento (OWASP B4).
+  // Nulos fuera de HTTP (jobs/sistema) y en filas históricas.
+  @Column({ type: "varchar", length: 45, nullable: true, name: "ip" })
+  ip!: string | null;
+
+  @Column({ type: "varchar", length: 512, nullable: true, name: "user_agent" })
+  userAgent!: string | null;
+
   @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;
 }

@@ -181,6 +181,15 @@ export class AuthService {
       }
     }
     const { owner, tenant } = await this.createTenantWithOwner(data, false, false, true);
+    await this.auditLogService.record({
+      tenantId: tenant.id,
+      userId: owner.id,
+      actorEmail: owner.email,
+      action: AUDIT_ACTIONS.PLATFORM_TENANT_CREATED,
+      entity: "tenant",
+      entityId: tenant.publicId,
+      details: { source: "register", ownerEmail: owner.email },
+    });
     const session = await this.issueSession(owner, tenant);
     try {
       await this.issueEmailVerification(owner);
@@ -203,7 +212,16 @@ export class AuthService {
   // credenciales y sigue el onboarding de planes normal. Correo verificado
   // de entrada: un admin de la plataforma ya vouches por este alta.
   async createTenantByAdmin(data: RegisterUserDto): Promise<{ owner: PublicUser; tenant: Tenant }> {
+    const actor = getRequestActor();
     const { owner, tenant } = await this.createTenantWithOwner(data, false, true);
+    await this.auditLogService.record({
+      tenantId: tenant.id,
+      userId: actor?.userId ?? null,
+      action: AUDIT_ACTIONS.PLATFORM_TENANT_CREATED,
+      entity: "tenant",
+      entityId: tenant.publicId,
+      details: { source: "platform_admin", ownerEmail: owner.email },
+    });
     const publicOwner = await runWithTenant(tenant.id, async () => ({
       ...withoutPassword(owner),
       roles: await this.userRoleDao.findRolePublicIdsOf(owner.id),
@@ -226,6 +244,14 @@ export class AuthService {
       expiresAt,
       usedAt: null,
       createdByAdminId: input.createdByAdminId,
+    });
+    // Sin el token en la bitácora: solo quién la creó, para quién y cuándo vence.
+    await this.auditLogService.record({
+      tenantId: null,
+      userId: input.createdByAdminId,
+      action: AUDIT_ACTIONS.PLATFORM_INVITATION_CREATED,
+      entity: "tenant_invitation",
+      details: { email: input.email ?? null, expiresAt: expiresAt.toISOString() },
     });
     return { token, expiresAt };
   }

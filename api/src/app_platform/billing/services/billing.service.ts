@@ -1,7 +1,12 @@
 import { singleton } from "tsyringe";
 import { runInTransaction } from "../../../core/database/transaction-context.js";
 import { BusinessError } from "../../../core/http/business-error.js";
-import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
+import {
+  allowSystemScope,
+  getRequestActor,
+  runWithTenant,
+} from "../../../core/tenancy/tenant-context.js";
+import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import { PlanDao } from "../daos/plan.dao.js";
 import { SubscriptionDao } from "../daos/subscription.dao.js";
 import { StripePriceDao } from "../daos/stripe-price.dao.js";
@@ -87,6 +92,8 @@ export class BillingService {
     private subscriptionDao: SubscriptionDao,
     private planLimitService: PlanLimitService,
     private stripePriceDao: StripePriceDao,
+    // Opcional como en Sale/Quote: best-effort, no rompe la facturación.
+    private auditLog?: AuditLogService,
   ) {}
 
   async startSubscription(
@@ -160,6 +167,12 @@ export class BillingService {
     });
 
     await this.subscriptionDao.update(subscription.id, { planId: plan.id, billingInterval });
+    await this.auditLog?.recordForCurrentActor({
+      action: AUDIT_ACTIONS.BILLING_PLAN_SELECTED,
+      entity: "subscription",
+      entityId: subscription.tenant!.publicId,
+      details: { planKey, billingInterval },
+    });
 
     return session.url!;
   }
@@ -274,8 +287,11 @@ export class BillingService {
     );
     if (!found) return null;
     const plan = await this.requirePlan(data.planKey);
+    // El actor se captura antes de entrar al tenant afectado (ese scope no
+    // lleva actor): la bitácora debe decir qué admin cambió el plan.
+    const actor = getRequestActor();
 
-    return runWithTenant(found.tenantId, () =>
+    const summary = await runWithTenant(found.tenantId, () =>
       runInTransaction(async () => {
         const current = await this.subscriptionDao.lockCurrent();
         if (!current) throw new MissingSubscriptionError();
@@ -316,6 +332,20 @@ export class BillingService {
         return this.summarize({ ...updated!, plan, stripeExtrasSubscriptionId });
       }),
     );
+    await this.auditLog?.record({
+      tenantId: found.tenantId,
+      userId: actor?.userId ?? null,
+      action: AUDIT_ACTIONS.BILLING_PLAN_ASSIGNED,
+      entity: "subscription",
+      entityId: tenantPublicId,
+      details: {
+        planKey: data.planKey,
+        status: data.status ?? null,
+        extraUsers: data.extraUsers ?? null,
+        extraBranches: data.extraBranches ?? null,
+      },
+    });
+    return summary;
   }
 
   // Siempre mensual, en una Subscription de Stripe separada de la del plan

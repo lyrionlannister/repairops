@@ -18,6 +18,7 @@ import type { InventoryImportRow } from "../utils/inventory-import-parser.js";
 import type { Decimal } from "decimal.js";
 import { toMoney } from "../../../core/common/utils/money.js";
 import { BusinessError } from "../../../core/http/business-error.js";
+import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import type { InventoryFilters, InventoryStats } from "../types/inventory-page.types.js";
 
@@ -68,6 +69,8 @@ export class InventoryService {
     private movementDao: InventoryMovementDao,
     private reservationDao: InventoryReservationDao,
     private supplierDao: SupplierDao,
+    // Opcional: bitácora best-effort (OWASP B4).
+    private auditLog?: AuditLogService,
   ) {}
 
   // supplierId llega del cliente -- igual que cualquier ID ajeno, se resuelve
@@ -196,7 +199,18 @@ export class InventoryService {
   }
 
   async delete(id: string): Promise<boolean> {
-    return this.itemDao.delete(id);
+    const item = await this.itemDao.findById(id);
+    if (!item) return false;
+    const deleted = await this.itemDao.delete(id);
+    if (deleted) {
+      await this.auditLog?.recordForCurrentActor({
+        action: AUDIT_ACTIONS.INVENTORY_DELETED,
+        entity: "inventory_item",
+        entityId: item.publicId,
+        details: { name: item.name, sku: item.sku ?? null },
+      });
+    }
+    return deleted;
   }
 
   // Todo-o-nada, igual que Sale/RepairNote: una fila invalida no deja items

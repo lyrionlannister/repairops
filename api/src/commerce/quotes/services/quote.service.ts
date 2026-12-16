@@ -409,6 +409,16 @@ export class QuoteService {
   }
 
   async delete(id: string): Promise<boolean> {
-    return this.quoteDao.delete(id);
+    const quote = await this.quoteDao.findById(id);
+    if (!quote) return false;
+    const deleted = await this.quoteDao.delete(id);
+    if (deleted) {
+      await this.auditLog?.recordForCurrentActor({
+        action: AUDIT_ACTIONS.QUOTES_DELETED,
+        entity: "quote",
+        entityId: quote.publicId,
+      });
+    }
+    return deleted;
   }
 }

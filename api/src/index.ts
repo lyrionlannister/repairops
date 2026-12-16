@@ -7,6 +7,7 @@ import { corsAllowedOrigins, optionalEnvNumber } from "./core/config/env.js";
 import { registerRepositories } from "./core/di/register-repositories.js";
 import { registerRoutes } from "./core/http/register-routes.js";
 import { globalRateLimit } from "./core/http/rate-limit.js";
+import { requestContextMiddleware } from "./core/http/request-context.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
 import { WhatsappInboundQueueService } from "./messaging/whatsapp-official/services/whatsapp-inbound-queue.service.js";
@@ -31,6 +32,8 @@ const allowedOrigins = corsAllowedOrigins();
 // req.ip es la IP real del cliente y el rate limiting la usa como clave.
 app.set("trust proxy", 1);
 app.use(helmet());
+// IP/user-agent en contexto para la bitácora (OWASP B4).
+app.use(requestContextMiddleware);
 app.use(globalRateLimit);
 app.use(
   cors({

@@ -28,6 +28,7 @@ import { RepairNoteServiceType } from "../entities/repair-note-service-type.enti
 import { Customer } from "../../customers/entities/customer.entity.js";
 import AppDataSource from "../../../core/config/data-source.js";
 import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
+import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import { WhatsappAccountService } from "../../../messaging/whatsapp-official/services/whatsapp-account.service.js";
 import { WhatsappNotificationQueueService } from "../../../messaging/whatsapp-official/services/whatsapp-notification-queue.service.js";
 import { buildNoteQrUrl } from "../../../messaging/whatsapp-official/utils/note-qr-url.js";
@@ -163,6 +164,8 @@ export class RepairNoteService {
     private whatsappNotificationQueueService: WhatsappNotificationQueueService,
     private itemDao: InventoryItemDao,
     private priceListDao: PriceListDao,
+    // Opcional: bitácora best-effort (OWASP B4).
+    private auditLog?: AuditLogService,
   ) {}
 
   // Precio de inventario: debe ser igual a precio_venta del item o al precio
@@ -843,8 +846,9 @@ export class RepairNoteService {
   // stock ya descontado se cancela (deja rastro), nunca se borra.
   async delete(id: string): Promise<boolean> {
     const tenantId = getCurrentTenantId();
-    if (!(await this.repairNoteDao.findById(id))) return false;
-    return AppDataSource.transaction(async (manager) => {
+    const existing = await this.repairNoteDao.findById(id);
+    if (!existing) return false;
+    const deleted = await AppDataSource.transaction(async (manager) => {
       const note = await manager.findOneBy(RepairNote, { id, tenantId });
       if (!note) return false;
       const payments = await manager.count(RepairNotePayment, {
@@ -864,5 +868,14 @@ export class RepairNoteService {
       await manager.delete(RepairNote, { id, tenantId });
       return true;
     });
+    if (deleted) {
+      await this.auditLog?.recordForCurrentActor({
+        action: AUDIT_ACTIONS.REPAIR_NOTES_DELETED,
+        entity: "repair_note",
+        entityId: existing.publicId,
+        details: { controlNumber: existing.controlNumber ?? null },
+      });
+    }
+    return deleted;
   }
 }
