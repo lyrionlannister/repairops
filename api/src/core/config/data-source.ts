@@ -63,7 +63,7 @@ import { RefreshToken } from "../../identity/auth/entities/refresh-token.entity.
 import { TenantInvitation } from "../../identity/auth/entities/tenant-invitation.entity.js";
 import { PasswordResetToken } from "../../identity/auth/entities/password-reset-token.entity.js";
 import { EmailVerificationToken } from "../../identity/auth/entities/email-verification-token.entity.js";
-import { optionalEnv, optionalEnvNumber } from "./env.js";
+import { optionalEnv, optionalEnvNumber, requiredEnv } from "./env.js";
 
 // Opciones compartidas por el DataSource de la app/tests (sin `migrations`, para que
 // TypeORM no intente cargar los archivos de migración en cada `initialize()`) y por el
@@ -73,7 +73,10 @@ export const appDataSourceOptions: DataSourceOptions = {
   host: optionalEnv("DB_HOST", "localhost"),
   port: optionalEnvNumber("DB_PORT", 5432),
   username: optionalEnv("DB_USERNAME", "n8n"),
-  password: optionalEnv("DB_PASSWORD", "n8n_password_dev"),
+  // Sin fallback: una contraseña por defecto escrita en el repo seria la
+  // de produccion si la variable falta (OWASP A2, mismo criterio que
+  // JWT_SECRET). Sin DB_PASSWORD la app no arranca.
+  password: requiredEnv("DB_PASSWORD"),
   database: optionalEnv("DB_NAME", "app_db"),
   synchronize: false,
   migrationsTableName: "migrations",
