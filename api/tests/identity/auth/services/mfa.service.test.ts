@@ -8,6 +8,10 @@ import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
 import { User } from "../../../../src/identity/auth/entities/user.entity.js";
 import { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
 import { AuthService } from "../../../../src/identity/auth/services/auth.service.js";
+import { TenantRegistrationService } from "../../../../src/identity/auth/services/tenant-registration.service.js";
+import { EmployeeService } from "../../../../src/identity/auth/services/employee.service.js";
+import { SessionService } from "../../../../src/identity/auth/services/session.service.js";
+import { EmailVerificationService } from "../../../../src/identity/auth/services/email-verification.service.js";
 import { MfaService } from "../../../../src/identity/auth/services/mfa.service.js";
 import { authMiddleware } from "../../../../src/identity/auth/middlewares/auth.middleware.js";
 import { UserMfa } from "../../../../src/identity/auth/entities/user-mfa.entity.js";
@@ -22,8 +26,6 @@ import { UserBranch } from "../../../../src/identity/branches/entities/user-bran
 import { UserBranchDao } from "../../../../src/identity/branches/daos/user-branch.dao.js";
 import { UserBranchService } from "../../../../src/identity/branches/services/user-branch.service.js";
 import { SubscriptionDao } from "../../../../src/app_platform/billing/daos/subscription.dao.js";
-import { StripePrice } from "../../../../src/app_platform/billing/entities/stripe-price.entity.js";
-import { StripePriceDao } from "../../../../src/app_platform/billing/daos/stripe-price.dao.js";
 import { PlanLimitService } from "../../../../src/app_platform/billing/services/plan-limit.service.js";
 import type { BillingService } from "../../../../src/app_platform/billing/services/billing.service.js";
 import type { ServiceTypeService } from "../../../../src/commerce/service-types/services/service-type.service.js";
@@ -143,32 +145,57 @@ describe("MFA TOTP", () => {
           .Subscription,
       ),
     );
-    authService = new AuthService(
+    const refreshTokenDao = new RefreshTokenDao(AppDataSource.getRepository(RefreshToken));
+    const roleService = new RoleService(
+      new RoleDao(AppDataSource.getRepository(Role)),
+      roleDao,
+      subscriptionDao,
+      auditLogService,
+    );
+    const sessionService = new SessionService(
       userDao,
       AppDataSource.getRepository(Tenant),
-      {} as ServiceTypeService,
-      {} as BranchService,
-      new UserBranchService(
-        new UserBranchDao(AppDataSource.getRepository(UserBranch)),
-        new BranchDao(AppDataSource.getRepository(Branch)),
-      ),
-      {} as BillingService,
-      new PlanLimitService(subscriptionDao, userDao, new BranchDao(AppDataSource.getRepository(Branch))),
-      new StripePriceDao(AppDataSource.getRepository(StripePrice)),
       subscriptionDao,
       roleDao,
-      new RoleService(
-        new RoleDao(AppDataSource.getRepository(Role)),
-        roleDao,
-        subscriptionDao,
-        auditLogService,
-      ),
-      new RefreshTokenDao(AppDataSource.getRepository(RefreshToken)),
-      {} as TenantInvitationDao,
-      {} as EmailVerificationTokenDao,
+      refreshTokenDao,
       auditLogService,
       mfaService,
-      userMfaDao,
+    );
+    const emailVerificationService = new EmailVerificationService(
+      userDao,
+      {} as EmailVerificationTokenDao,
+      auditLogService,
+      sessionService,
+    );
+    authService = new AuthService(
+      new TenantRegistrationService(
+        userDao,
+        AppDataSource.getRepository(Tenant),
+        {} as ServiceTypeService,
+        {} as BranchService,
+        {} as BillingService,
+        roleDao,
+        roleService,
+        {} as TenantInvitationDao,
+        auditLogService,
+        sessionService,
+        emailVerificationService,
+      ),
+      new EmployeeService(
+        userDao,
+        new UserBranchService(
+          new UserBranchDao(AppDataSource.getRepository(UserBranch)),
+          new BranchDao(AppDataSource.getRepository(Branch)),
+        ),
+        new PlanLimitService(subscriptionDao, userDao, new BranchDao(AppDataSource.getRepository(Branch))),
+        roleDao,
+        roleService,
+        refreshTokenDao,
+        auditLogService,
+        userMfaDao,
+      ),
+      sessionService,
+      emailVerificationService,
     );
   });
 

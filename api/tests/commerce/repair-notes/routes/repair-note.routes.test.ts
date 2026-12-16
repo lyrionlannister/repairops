@@ -6,7 +6,10 @@ import AppDataSource from "../../../../src/core/config/data-source.js";
 import { User } from "../../../../src/identity/auth/entities/user.entity.js";
 import { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
 import { AuthService } from "../../../../src/identity/auth/services/auth.service.js";
-import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
+import { EmployeeService } from "../../../../src/identity/auth/services/employee.service.js";
+import type { TenantRegistrationService } from "../../../../src/identity/auth/services/tenant-registration.service.js";
+import type { SessionService } from "../../../../src/identity/auth/services/session.service.js";
+import type { EmailVerificationService } from "../../../../src/identity/auth/services/email-verification.service.js";
 import { Local } from "../../../../src/app_platform/local/entities/local.entity.js";
 import { LocalDao } from "../../../../src/app_platform/local/daos/local.dao.js";
 import { LocalService } from "../../../../src/app_platform/local/services/local.service.js";
@@ -108,9 +111,15 @@ describe("repair-note routes: permisos por rol (modulo Taller)", () => {
       new InventoryItemDao(AppDataSource.getRepository(InventoryItem)),
       new PriceListDao(AppDataSource.getRepository(PriceListItem)),
     );
+    // Solo se ejercita getEmployeeName (EmployeeService); el resto de la
+    // fachada va vacío.
     const authService = new AuthService(
-      new UserDao(AppDataSource.getRepository(User)),
-      AppDataSource.getRepository(Tenant),
+      {} as TenantRegistrationService,
+      new (EmployeeService as new (...args: unknown[]) => EmployeeService)(
+        new UserDao(AppDataSource.getRepository(User)),
+      ),
+      {} as SessionService,
+      {} as EmailVerificationService,
     );
     const controller = new RepairNoteController(
       repairNoteService,

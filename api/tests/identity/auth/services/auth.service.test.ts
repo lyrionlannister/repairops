@@ -1,6 +1,10 @@
 import { hash } from "bcryptjs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthService } from "../../../../src/identity/auth/services/auth.service.js";
+import { TenantRegistrationService } from "../../../../src/identity/auth/services/tenant-registration.service.js";
+import { EmployeeService } from "../../../../src/identity/auth/services/employee.service.js";
+import { SessionService } from "../../../../src/identity/auth/services/session.service.js";
+import { EmailVerificationService } from "../../../../src/identity/auth/services/email-verification.service.js";
 import type { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
 import type { User } from "../../../../src/identity/auth/entities/user.entity.js";
 import type { Repository } from "typeorm";
@@ -11,7 +15,6 @@ import type { UserBranchService } from "../../../../src/identity/branches/servic
 import type { BillingService } from "../../../../src/app_platform/billing/services/billing.service.js";
 import type { PlanLimitService } from "../../../../src/app_platform/billing/services/plan-limit.service.js";
 import type { UserRoleDao } from "../../../../src/identity/auth/daos/user-role.dao.js";
-import type { StripePriceDao } from "../../../../src/app_platform/billing/daos/stripe-price.dao.js";
 import type { SubscriptionDao } from "../../../../src/app_platform/billing/daos/subscription.dao.js";
 import type { RefreshTokenDao } from "../../../../src/identity/auth/daos/refresh-token.dao.js";
 import type { TenantInvitationDao } from "../../../../src/identity/auth/daos/tenant-invitation.dao.js";
@@ -106,12 +109,6 @@ function makePlanLimitService(): PlanLimitService {
   } as unknown as PlanLimitService;
 }
 
-function makeStripePriceDao(
-  price: Partial<{ stripePriceId: string }> | null = null,
-): StripePriceDao {
-  return { findByKey: vi.fn().mockResolvedValue(price) } as unknown as StripePriceDao;
-}
-
 // findCurrent() -> null: ningún test de login ejercita el gate de 'incomplete'
 // a propósito, así se comporta igual que antes de agregarlo.
 function makeSubscriptionDao(): SubscriptionDao {
@@ -189,14 +186,14 @@ function makeAuditLogService(): AuditLogService {
   } as unknown as AuditLogService;
 }
 
-// Constructor completo: los 4 últimos son los DAOs/servicios nuevos
-// (refresh, invitaciones, verificación de correo, bitácora). Los tests pasan
-// solo lo que varían.
+// Composición completa de la fachada: los tests pasan solo lo que varían y
+// el resto sale de las factorías de arriba. Las dependencias compartidas
+// (userDao, bitácora, refresh, roles) son la misma instancia en los 4
+// servicios, igual que las resuelve tsyringe en producción.
 function makeAuthService(deps: {
   userDao: UserDao;
   tenantRepository?: Repository<Tenant>;
   billingService?: BillingService;
-  stripePriceDao?: StripePriceDao;
   userRoleDao?: UserRoleDao;
   refreshTokenDao?: RefreshTokenDao;
   tenantInvitationDao?: TenantInvitationDao;
@@ -205,24 +202,52 @@ function makeAuthService(deps: {
   mfaService?: MfaService;
   userMfaDao?: UserMfaDao;
 }): AuthService {
-  return new AuthService(
+  const tenantRepository = deps.tenantRepository ?? makeTenantRepository();
+  const userRoleDao = deps.userRoleDao ?? makeUserRoleDao();
+  const refreshTokenDao = deps.refreshTokenDao ?? makeRefreshTokenDao();
+  const auditLogService = deps.auditLogService ?? makeAuditLogService();
+  const roleService = makeRoleService();
+  const sessionService = new SessionService(
     deps.userDao,
-    deps.tenantRepository ?? makeTenantRepository(),
-    makeServiceTypeService(),
-    makeBranchService(),
-    makeUserBranchService(),
-    deps.billingService ?? makeBillingService(),
-    makePlanLimitService(),
-    deps.stripePriceDao ?? makeStripePriceDao(),
+    tenantRepository,
     makeSubscriptionDao(),
-    deps.userRoleDao ?? makeUserRoleDao(),
-    makeRoleService(),
-    deps.refreshTokenDao ?? makeRefreshTokenDao(),
-    deps.tenantInvitationDao ?? makeTenantInvitationDao(),
-    deps.emailVerificationTokenDao ?? makeEmailVerificationTokenDao(),
-    deps.auditLogService ?? makeAuditLogService(),
+    userRoleDao,
+    refreshTokenDao,
+    auditLogService,
     deps.mfaService ?? makeMfaService(),
-    deps.userMfaDao ?? makeUserMfaDao(),
+  );
+  const emailVerificationService = new EmailVerificationService(
+    deps.userDao,
+    deps.emailVerificationTokenDao ?? makeEmailVerificationTokenDao(),
+    auditLogService,
+    sessionService,
+  );
+  return new AuthService(
+    new TenantRegistrationService(
+      deps.userDao,
+      tenantRepository,
+      makeServiceTypeService(),
+      makeBranchService(),
+      deps.billingService ?? makeBillingService(),
+      userRoleDao,
+      roleService,
+      deps.tenantInvitationDao ?? makeTenantInvitationDao(),
+      auditLogService,
+      sessionService,
+      emailVerificationService,
+    ),
+    new EmployeeService(
+      deps.userDao,
+      makeUserBranchService(),
+      makePlanLimitService(),
+      userRoleDao,
+      roleService,
+      refreshTokenDao,
+      auditLogService,
+      deps.userMfaDao ?? makeUserMfaDao(),
+    ),
+    sessionService,
+    emailVerificationService,
   );
 }
 
@@ -626,7 +651,6 @@ describe("AuthService.register modes", () => {
     const service = makeAuthService({
       userDao,
       billingService: makeBillingService(),
-      stripePriceDao: makeStripePriceDao({ stripePriceId: "price_test123" }),
     });
     const result = await service.register(basePayload);
     expect(result.refreshToken).toEqual(expect.any(String));
@@ -677,7 +701,6 @@ describe("AuthService.register modes", () => {
       userDao,
       tenantInvitationDao,
       billingService: makeBillingService(),
-      stripePriceDao: makeStripePriceDao({ stripePriceId: "price_test123" }),
     });
     const result = await service.register({ ...basePayload, invitationToken: "tok123" });
     expect(result.refreshToken).toEqual(expect.any(String));
@@ -1223,7 +1246,6 @@ describe("Turnstile y default de registro (OWASP M7)", () => {
         create,
       } as unknown as UserDao,
       billingService: makeBillingService(),
-      stripePriceDao: makeStripePriceDao({ stripePriceId: "price_test123" }),
     });
     const result = await service.register({ ...basePayload, turnstileToken: "token-bueno" });
     expect(result.refreshToken).toEqual(expect.any(String));

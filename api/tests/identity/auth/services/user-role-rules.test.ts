@@ -9,6 +9,10 @@ import {
   AuthService,
   UserRoleRuleError,
 } from "../../../../src/identity/auth/services/auth.service.js";
+import { TenantRegistrationService } from "../../../../src/identity/auth/services/tenant-registration.service.js";
+import { EmployeeService } from "../../../../src/identity/auth/services/employee.service.js";
+import { SessionService } from "../../../../src/identity/auth/services/session.service.js";
+import { EmailVerificationService } from "../../../../src/identity/auth/services/email-verification.service.js";
 import { Branch } from "../../../../src/identity/branches/entities/branch.entity.js";
 import { BranchDao } from "../../../../src/identity/branches/daos/branch.dao.js";
 import { UserBranch } from "../../../../src/identity/branches/entities/user-branch.entity.js";
@@ -16,8 +20,6 @@ import { UserBranchDao } from "../../../../src/identity/branches/daos/user-branc
 import { UserBranchService } from "../../../../src/identity/branches/services/user-branch.service.js";
 import { Subscription } from "../../../../src/app_platform/billing/entities/subscription.entity.js";
 import { SubscriptionDao } from "../../../../src/app_platform/billing/daos/subscription.dao.js";
-import { StripePrice } from "../../../../src/app_platform/billing/entities/stripe-price.entity.js";
-import { StripePriceDao } from "../../../../src/app_platform/billing/daos/stripe-price.dao.js";
 import { PlanLimitService } from "../../../../src/app_platform/billing/services/plan-limit.service.js";
 import type { BillingService } from "../../../../src/app_platform/billing/services/billing.service.js";
 import type { ServiceTypeService } from "../../../../src/commerce/service-types/services/service-type.service.js";
@@ -80,36 +82,65 @@ describe("reglas de roles de usuario", () => {
     const userDao = new UserDao(AppDataSource.getRepository(User));
     const branchDao = new BranchDao(AppDataSource.getRepository(Branch));
     const subscriptionDao = new SubscriptionDao(AppDataSource.getRepository(Subscription));
-    service = new AuthService(
+    const auditLogService = makeAuditLogStub();
+    const refreshTokenDao = new RefreshTokenDao(AppDataSource.getRepository(RefreshToken));
+    const roleService = new RoleService(
+      new RoleDao(AppDataSource.getRepository(Role)),
+      roleDao,
+      subscriptionDao,
+      auditLogService,
+    );
+    const sessionService = new SessionService(
       userDao,
       AppDataSource.getRepository(Tenant),
-      {} as ServiceTypeService,
-      {} as BranchService,
-      new UserBranchService(new UserBranchDao(AppDataSource.getRepository(UserBranch)), branchDao),
-      {} as BillingService,
-      new PlanLimitService(subscriptionDao, userDao, branchDao),
-      new StripePriceDao(AppDataSource.getRepository(StripePrice)),
       subscriptionDao,
       roleDao,
-      new RoleService(
-        new RoleDao(AppDataSource.getRepository(Role)),
-        roleDao,
-        subscriptionDao,
-        makeAuditLogStub(),
-      ),
-      new RefreshTokenDao(AppDataSource.getRepository(RefreshToken)),
-      {} as TenantInvitationDao,
-      {} as EmailVerificationTokenDao,
-      makeAuditLogStub(),
+      refreshTokenDao,
+      auditLogService,
       new MfaService(
         userDao,
         roleDao,
         new UserMfaDao(AppDataSource.getRepository(UserMfa)),
         new UserMfaRecoveryCodeDao(AppDataSource.getRepository(UserMfaRecoveryCode)),
-        new RefreshTokenDao(AppDataSource.getRepository(RefreshToken)),
-        makeAuditLogStub(),
+        refreshTokenDao,
+        auditLogService,
       ),
-      new UserMfaDao(AppDataSource.getRepository(UserMfa)),
+    );
+    const emailVerificationService = new EmailVerificationService(
+      userDao,
+      {} as EmailVerificationTokenDao,
+      auditLogService,
+      sessionService,
+    );
+    service = new AuthService(
+      new TenantRegistrationService(
+        userDao,
+        AppDataSource.getRepository(Tenant),
+        {} as ServiceTypeService,
+        {} as BranchService,
+        {} as BillingService,
+        roleDao,
+        roleService,
+        {} as TenantInvitationDao,
+        auditLogService,
+        sessionService,
+        emailVerificationService,
+      ),
+      new EmployeeService(
+        userDao,
+        new UserBranchService(
+          new UserBranchDao(AppDataSource.getRepository(UserBranch)),
+          branchDao,
+        ),
+        new PlanLimitService(subscriptionDao, userDao, branchDao),
+        roleDao,
+        roleService,
+        refreshTokenDao,
+        auditLogService,
+        new UserMfaDao(AppDataSource.getRepository(UserMfa)),
+      ),
+      sessionService,
+      emailVerificationService,
     );
   });
 

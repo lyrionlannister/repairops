@@ -19,15 +19,31 @@ vi.mock("../../../../src/core/database/transaction-context.js", () => ({
 }));
 
 import { AuthService } from "../../../../src/identity/auth/services/auth.service.js";
+import { SessionService } from "../../../../src/identity/auth/services/session.service.js";
+import type { TenantRegistrationService } from "../../../../src/identity/auth/services/tenant-registration.service.js";
+import type { EmployeeService } from "../../../../src/identity/auth/services/employee.service.js";
+import type { EmailVerificationService } from "../../../../src/identity/auth/services/email-verification.service.js";
 import { passwordCompare } from "../../../../src/identity/auth/helpers/password.js";
 import type { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
 
 function makeService(userDao: Partial<UserDao>): AuthService {
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
-  const deps = new Array(17).fill({}) as unknown[];
-  deps[0] = userDao;
-  deps[14] = audit;
-  return new (AuthService as new (...args: unknown[]) => AuthService)(...deps);
+  // Solo se ejercita login: el resto de servicios de la fachada va vacío.
+  const sessionService = new (SessionService as new (...args: unknown[]) => SessionService)(
+    userDao,
+    {},
+    {},
+    {},
+    {},
+    audit,
+    {},
+  );
+  return new AuthService(
+    {} as TenantRegistrationService,
+    {} as EmployeeService,
+    sessionService,
+    {} as EmailVerificationService,
+  );
 }
 
 describe("login: compare señuelo (OWASP B3)", () => {
