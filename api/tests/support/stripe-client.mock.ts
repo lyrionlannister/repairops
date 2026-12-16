@@ -19,9 +19,10 @@ import { vi } from "vitest";
 //     async () => (await import(".../support/stripe-client.mock.js")).stripeClientMock);
 //
 // Ningún test llama a Stripe de verdad: las funciones de red devuelven
-// valores fijos. Los helpers puros del cliente (constructWebhookEvent,
-// toLocalSubscriptionStatus...) no se mockean aquí: ningún test los usa
-// a través de este mock.
+// valores fijos. Los helpers puros del cliente se replican tal cual (misma
+// lógica que stripe.client.ts): BillingWebhookService los usa y, si el mock
+// no los trajera, el servicio quedaría ligado a un módulo incompleto según
+// qué archivo cargue primero.
 export const stripeClientMock = {
   createCustomer: vi.fn().mockResolvedValue({ id: "cus_test123" }),
   createSubscriptionCheckoutSession: vi
@@ -36,4 +37,41 @@ export const stripeClientMock = {
   retrieveSubscription: vi.fn().mockResolvedValue(null),
   retrieveCheckoutSession: vi.fn().mockResolvedValue(null),
   syncExtrasSubscription: vi.fn().mockResolvedValue(undefined),
+  customerIdFrom: (object: { customer: string | { id: string } | null }): string | null => {
+    const { customer } = object;
+    if (!customer) return null;
+    return typeof customer === "string" ? customer : customer.id;
+  },
+  subscriptionIdFromInvoice: (invoice: {
+    parent?: { subscription_details?: { subscription?: string | { id: string } } };
+  }): string | null => {
+    const subscription = invoice.parent?.subscription_details?.subscription;
+    if (!subscription) return null;
+    return typeof subscription === "string" ? subscription : subscription.id;
+  },
+  subscriptionPeriod: (subscription: {
+    items: { data: Array<{ current_period_start: number; current_period_end: number }> };
+  }): { start: Date; end: Date } | null => {
+    const item = subscription.items.data[0];
+    if (!item) return null;
+    return {
+      start: new Date(item.current_period_start * 1000),
+      end: new Date(item.current_period_end * 1000),
+    };
+  },
+  toLocalSubscriptionStatus: (status: string): string => {
+    switch (status) {
+      case "trialing":
+        return "trialing";
+      case "active":
+        return "active";
+      case "incomplete":
+        return "incomplete";
+      case "canceled":
+      case "incomplete_expired":
+        return "canceled";
+      default:
+        return "past_due";
+    }
+  },
 };
