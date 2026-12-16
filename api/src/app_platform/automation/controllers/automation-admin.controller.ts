@@ -4,7 +4,7 @@ import { bodyOf } from "../../../core/http/request-body.js";
 import { settingsService } from "../../../identity/settings/settings.service.js";
 import { parseAbsoluteUrl } from "../../../core/common/utils/absolute-url.js";
 import { sendError } from "../../../core/http/error-response.js";
-import { AUTOMATION_ALLOWED_DOMAINS, isAllowedAutomationDomain } from "../utils/allowed-domains.js";
+import { checkAutomationUrl } from "../../../core/common/utils/automation-url.js";
 
 @singleton()
 export class AutomationAdminController {
@@ -28,11 +28,9 @@ export class AutomationAdminController {
         res.status(400).json({ error: "La URL de automatización debe ser una URL absoluta válida" });
         return;
       }
-      if (!isAllowedAutomationDomain(parsedUrl.hostname)) {
-        res.status(400).json({
-          error: "El dominio de la URL de automatización no está permitido",
-          allowedDomains: AUTOMATION_ALLOWED_DOMAINS,
-        });
+      const check = checkAutomationUrl(parsedUrl.toString());
+      if (!check.ok) {
+        res.status(400).json({ error: check.error });
         return;
       }
       const savedUrl = await settingsService.setAutomationUrl(parsedUrl.toString());

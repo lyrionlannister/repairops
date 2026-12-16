@@ -33,7 +33,14 @@ export async function triggerImportStagingWorkflow(params: {
   form.set("internalToken", params.internalToken);
   form.set("file", new Blob([new Uint8Array(params.fileBuffer)]), params.fileName);
 
-  const response = await fetch(WEBHOOK_URL, { method: "POST", body: form });
+  // Timeout (OWASP B1): sin él un n8n colgado deja la importación esperando
+  // para siempre. La URL es de entorno del operador (red interna), no la
+  // configura un usuario, así que no pasa por la allowlist de automatización.
+  const response = await fetch(WEBHOOK_URL, {
+    method: "POST",
+    body: form,
+    signal: AbortSignal.timeout(30_000),
+  });
   if (!response.ok) {
     throw new Error(`n8n respondió ${response.status} al disparar import-staging`);
   }

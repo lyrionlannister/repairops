@@ -14,6 +14,10 @@ export type TemplateDefinition = {
 
 const GRAPH_API_VERSION = optionalEnv("WHATSAPP_GRAPH_API_VERSION", "v21.0");
 const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`;
+// Timeout en todo fetch saliente (OWASP B1): un Meta lento no debe colgar
+// jobs de la cola ni peticiones HTTP sin límite.
+const GRAPH_TIMEOUT_MS = 15_000;
+const MEDIA_DOWNLOAD_TIMEOUT_MS = 60_000;
 
 export type GraphTemplate = {
   id: string;
@@ -34,6 +38,7 @@ type GraphErrorBody = { error?: { message?: string } } | null;
 async function graphFetch<T>(path: string, accessToken: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${GRAPH_API_BASE}${path}`, {
     ...init,
+    signal: init?.signal ?? AbortSignal.timeout(GRAPH_TIMEOUT_MS),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
@@ -231,7 +236,10 @@ export async function getMediaInfo(mediaId: string, accessToken: string): Promis
 
 // Descarga con tope de bytes: aborta en cuanto se pasa, sin cargar todo en memoria.
 export async function downloadMedia(url: string, accessToken: string, maxBytes: number): Promise<Buffer> {
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(MEDIA_DOWNLOAD_TIMEOUT_MS),
+  });
   if (!response.ok) {
     throw new WhatsappGraphApiError(`La descarga del archivo respondió ${response.status}`, response.status, null);
   }
