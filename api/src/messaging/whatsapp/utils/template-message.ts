@@ -94,3 +94,9 @@ export function buildTemplateMessageComponents(
   }
   return message;
 }
+
+export function renderTemplateBody(components: TemplateComponent[], variables: Record<string, string>): string {
+  const body = components.find((component) => component.type === "BODY");
+  const text = body && "text" in body ? (body.text ?? "") : "";
+  return text.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/g, (_match, name: string) => variables[name] ?? "");
+}

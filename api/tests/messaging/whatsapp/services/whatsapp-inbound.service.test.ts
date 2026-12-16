@@ -8,7 +8,6 @@ import type { WhatsappSendService } from "../../../../src/messaging/whatsapp/ser
 import type { ChatsService } from "../../../../src/messaging/chats/services/chats.service.js";
 import type { ChatMediaService } from "../../../../src/messaging/chats/services/chat-media.service.js";
 import type { WhatsappAutomationQueueService } from "../../../../src/messaging/whatsapp/services/whatsapp-automation-queue.service.js";
-import type { WhatsappNotificationQueueService } from "../../../../src/messaging/whatsapp/services/whatsapp-notification-queue.service.js";
 import type { LocalService } from "../../../../src/app_platform/local/services/local.service.js";
 import type { WhatsappAccount } from "../../../../src/messaging/whatsapp/entities/whatsapp-account.entity.js";
 import type { RepairNote } from "../../../../src/commerce/repair-notes/entities/repair-note.entity.js";
@@ -70,15 +69,11 @@ function makeDeps(
   const automationQueue = {
     enqueue: vi.fn().mockResolvedValue(undefined),
   } as unknown as WhatsappAutomationQueueService;
-  const notificationQueue = {
-    flushPending: vi.fn().mockResolvedValue(undefined),
-  } as unknown as WhatsappNotificationQueueService;
 
   const service = new WhatsappInboundService(
     tenantResolver,
     settingsService,
     new InboundMessageRecorder(chatsService, chatMediaService),
-    notificationQueue,
     automationQueue,
     new WhatsappNoteStatusReplyService(whatsappSendService, chatsService, localService),
   );
@@ -89,7 +84,6 @@ function makeDeps(
     chatsService,
     settingsService,
     automationQueue,
-    notificationQueue,
   };
 }
 
@@ -118,16 +112,11 @@ describe("WhatsappInboundService.handleIncomingMessage", () => {
   });
 
   it("con ref valido guarda el entrante, responde el estado y guarda la respuesta", async () => {
-    const { service, chatsService, whatsappSendService, notificationQueue } = makeDeps();
+    const { service, chatsService, whatsappSendService } = makeDeps();
     vi.mocked(humanModeService.isActive).mockResolvedValue(false);
 
     await service.handle({ ...incoming, contactName: "Ana" });
 
-    expect(notificationQueue.flushPending).toHaveBeenCalledWith(
-      "note-9",
-      "5215500000000",
-      channel,
-    );
     expect(chatsService.recordMessage).toHaveBeenNthCalledWith(1, {
       contactPhone: "5215500000000",
       direction: "inbound",
@@ -168,8 +157,8 @@ describe("WhatsappInboundService.handleIncomingMessage", () => {
     expect(sent).not.toMatch(/Ana|\$|saldo/i);
   });
 
-  it("sin nota (sin ref o ref inexistente) guarda el mensaje, no responde y no intenta destrabar pendientes", async () => {
-    const { service, chatsService, whatsappSendService, notificationQueue } = makeDeps({
+  it("sin nota (sin ref o ref inexistente) guarda el mensaje, y no responde", async () => {
+    const { service, chatsService, whatsappSendService } = makeDeps({
       channel,
       note: null,
     });
@@ -179,7 +168,6 @@ describe("WhatsappInboundService.handleIncomingMessage", () => {
 
     expect(chatsService.recordMessage).toHaveBeenCalledTimes(1);
     expect(whatsappSendService.sendFreeText).not.toHaveBeenCalled();
-    expect(notificationQueue.flushPending).not.toHaveBeenCalled();
   });
 
   it("un estado desconocido no genera respuesta", async () => {

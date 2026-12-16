@@ -29,7 +29,7 @@ describe("WhatsappTemplateUsageService", () => {
   it("lista los eventos con su uso y las candidatas del ámbito del canal", async () => {
     const { service, editor, platformDao } = makeService(true);
     const list = await service.list();
-    expect(list.triggers[0]).toEqual(expect.objectContaining({ event: EVENT, usage: expect.objectContaining({ catalogEntryId: "7" }) }));
+    expect(list.triggers.find((trigger) => trigger.event === EVENT)).toEqual(expect.objectContaining({ event: EVENT, usage: expect.objectContaining({ catalogEntryId: "7" }) }));
     expect(editor.list).toHaveBeenCalledWith(platformDao, "waba-plat");
   });
 

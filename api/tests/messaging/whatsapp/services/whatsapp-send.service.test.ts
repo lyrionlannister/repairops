@@ -38,6 +38,8 @@ function makeDaos() {
   const outboundDao = {
     findByIdempotencyKey: vi.fn(),
     create: vi.fn(),
+    reserve: vi.fn(async (data: Partial<WhatsappOutboundMessage>) => mockEntity<WhatsappOutboundMessage>({ id: "out-1", ...data })),
+    update: vi.fn(async (_id: string, data: Partial<WhatsappOutboundMessage>) => mockEntity<WhatsappOutboundMessage>({ id: "out-1", ...data })),
   } as unknown as WhatsappOutboundMessageDao;
   const templateStatusDao = {
     findForEntry: vi.fn(),
@@ -52,78 +54,44 @@ function makeDaos() {
 }
 
 describe("WhatsappSendService.sendTemplate", () => {
-  it("blocks without calling Meta when the template is not APPROVED", async () => {
-    const { outboundDao, templateStatusDao, mediaService, quotaService } =
-      makeDaos();
-    vi.mocked(outboundDao.findByIdempotencyKey).mockResolvedValue(null);
-    vi.mocked(templateStatusDao.findForEntry).mockResolvedValue(
-      mockEntity<WhatsappTemplateStatus>({ status: "PENDING" }),
+  const send = (deps: ReturnType<typeof makeDaos>, entry: WhatsappTemplateCatalogEntry | null = orderReadyEntry) =>
+    new WhatsappSendService(deps.outboundDao, deps.templateStatusDao, deps.mediaService, deps.quotaService).sendTemplate(
+      channel,
+      entry,
+      "order_ready",
+      "5215500000000",
+      { nombre: "Ana", modelo: "A52" },
+      "order-ready:note-1",
     );
-    vi.mocked(outboundDao.create).mockResolvedValue(
-      mockEntity<WhatsappOutboundMessage>({ status: "blocked_not_approved" }),
-    );
+
+  it("bloquea sin llamar a Meta cuando la plantilla no está APPROVED", async () => {
+    const deps = makeDaos();
+    vi.mocked(deps.outboundDao.findByIdempotencyKey).mockResolvedValue(null);
+    vi.mocked(deps.templateStatusDao.findForEntry).mockResolvedValue(mockEntity<WhatsappTemplateStatus>({ status: "PENDING" }));
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
-    const service = new WhatsappSendService(
-      outboundDao,
-      templateStatusDao,
-      mediaService,
-      quotaService,
-    );
-    const result = await service.sendTemplate(
-      channel,
-      orderReadyEntry,
-      "order_ready",
-      "5215500000000",
-      { nombre: "Ana", modelo: "A52" },
-      "order-ready:note-1",
-    );
+    const result = await send(deps);
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(outboundDao.create).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "blocked_not_approved" }),
-    );
+    expect(deps.outboundDao.reserve).toHaveBeenCalledWith(expect.objectContaining({ status: "blocked_not_approved" }));
     expect(result.status).toBe("blocked_not_approved");
   });
 
-  it("sends via Graph API and stores the message id when the template is APPROVED", async () => {
-    const { outboundDao, templateStatusDao, mediaService, quotaService } =
-      makeDaos();
-    vi.mocked(outboundDao.findByIdempotencyKey).mockResolvedValue(null);
-    vi.mocked(templateStatusDao.findForEntry).mockResolvedValue(
-      mockEntity<WhatsappTemplateStatus>({ status: "APPROVED" }),
-    );
-    vi.mocked(outboundDao.create).mockResolvedValue(
-      mockEntity<WhatsappOutboundMessage>({ status: "sent", metaMessageId: "wamid-1" }),
-    );
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: "wamid-1" }] }) }),
-    );
+  it("reserva la llave antes de llamar a Meta y guarda el id del mensaje", async () => {
+    const deps = makeDaos();
+    vi.mocked(deps.outboundDao.findByIdempotencyKey).mockResolvedValue(null);
+    vi.mocked(deps.templateStatusDao.findForEntry).mockResolvedValue(mockEntity<WhatsappTemplateStatus>({ status: "APPROVED" }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: "wamid-1" }] }) }));
 
-    const service = new WhatsappSendService(
-      outboundDao,
-      templateStatusDao,
-      mediaService,
-      quotaService,
-    );
-    const result = await service.sendTemplate(
-      channel,
-      orderReadyEntry,
-      "order_ready",
-      "5215500000000",
-      { nombre: "Ana", modelo: "A52" },
-      "order-ready:note-1",
-    );
+    const result = await send(deps);
 
-    expect(outboundDao.create).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "sent", metaMessageId: "wamid-1" }),
+    expect(deps.outboundDao.reserve).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "sending", idempotencyKey: "order-ready:note-1" }),
     );
+    expect(deps.outboundDao.update).toHaveBeenCalledWith("out-1", { status: "sent", metaMessageId: "wamid-1" });
     expect(result.metaMessageId).toBe("wamid-1");
-    expect(templateStatusDao.findForEntry).toHaveBeenCalledWith("waba-1", "entry-1");
+    expect(deps.templateStatusDao.findForEntry).toHaveBeenCalledWith("waba-1", "entry-1");
     const [, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(init.body as string).template).toEqual({
       name: "orden_lista_recoger",
@@ -140,65 +108,57 @@ describe("WhatsappSendService.sendTemplate", () => {
     });
   });
 
-  it("blocks without calling Meta when the catalog entry no longer exists", async () => {
-    const { outboundDao, templateStatusDao, mediaService, quotaService } =
-      makeDaos();
-    vi.mocked(outboundDao.findByIdempotencyKey).mockResolvedValue(null);
-    vi.mocked(outboundDao.create).mockResolvedValue(
-      mockEntity<WhatsappOutboundMessage>({ status: "blocked_catalog_missing" }),
-    );
+  it("si otra llamada ya reservó la llave no vuelve a mandar y devuelve su fila", async () => {
+    const deps = makeDaos();
+    vi.mocked(deps.outboundDao.findByIdempotencyKey)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(mockEntity<WhatsappOutboundMessage>({ status: "sending" }));
+    vi.mocked(deps.templateStatusDao.findForEntry).mockResolvedValue(mockEntity<WhatsappTemplateStatus>({ status: "APPROVED" }));
+    vi.mocked(deps.outboundDao.reserve).mockResolvedValue(null);
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
-    const service = new WhatsappSendService(
-      outboundDao,
-      templateStatusDao,
-      mediaService,
-      quotaService,
-    );
-    const result = await service.sendTemplate(
-      channel,
-      null,
-      "order_ready",
-      "5215500000000",
-      { nombre: "Ana", modelo: "A52" },
-      "order-ready:note-1",
-    );
+    const result = await send(deps);
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(templateStatusDao.findForEntry).not.toHaveBeenCalled();
-    expect(outboundDao.create).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "blocked_catalog_missing" }),
-    );
+    expect(result.status).toBe("sending");
+  });
+
+  it("marca la reserva como failed si Meta rechaza el envío", async () => {
+    const deps = makeDaos();
+    vi.mocked(deps.outboundDao.findByIdempotencyKey).mockResolvedValue(null);
+    vi.mocked(deps.templateStatusDao.findForEntry).mockResolvedValue(mockEntity<WhatsappTemplateStatus>({ status: "APPROVED" }));
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Meta caído")));
+
+    const result = await send(deps);
+
+    expect(deps.outboundDao.update).toHaveBeenCalledWith("out-1", { status: "failed", errorMessage: "Meta caído" });
+    expect(result.status).toBe("failed");
+  });
+
+  it("bloquea sin llamar a Meta cuando la plantilla ya no existe", async () => {
+    const deps = makeDaos();
+    vi.mocked(deps.outboundDao.findByIdempotencyKey).mockResolvedValue(null);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const result = await send(deps, null);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(deps.templateStatusDao.findForEntry).not.toHaveBeenCalled();
     expect(result.status).toBe("blocked_catalog_missing");
   });
 
-  it("does not resend when the idempotency key already has a row", async () => {
-    const { outboundDao, templateStatusDao, mediaService, quotaService } =
-      makeDaos();
-    vi.mocked(outboundDao.findByIdempotencyKey).mockResolvedValue(
-      mockEntity<WhatsappOutboundMessage>({ status: "sent" }),
-    );
+  it("no reenvía cuando la llave ya tiene fila", async () => {
+    const deps = makeDaos();
+    vi.mocked(deps.outboundDao.findByIdempotencyKey).mockResolvedValue(mockEntity<WhatsappOutboundMessage>({ status: "sent" }));
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
-    const service = new WhatsappSendService(
-      outboundDao,
-      templateStatusDao,
-      mediaService,
-      quotaService,
-    );
-    const result = await service.sendTemplate(
-      channel,
-      orderReadyEntry,
-      "order_ready",
-      "5215500000000",
-      { nombre: "Ana", modelo: "A52" },
-      "order-ready:note-1",
-    );
+    const result = await send(deps);
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(outboundDao.create).not.toHaveBeenCalled();
+    expect(deps.outboundDao.reserve).not.toHaveBeenCalled();
     expect(result.status).toBe("sent");
   });
 });

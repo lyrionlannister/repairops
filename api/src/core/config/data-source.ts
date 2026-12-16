@@ -39,7 +39,6 @@ import { WhatsappTemplateStatus } from "../../messaging/whatsapp/entities/whatsa
 import { WhatsappTemplateUsage } from "../../messaging/whatsapp/entities/whatsapp-template-usage.entity.js";
 import { WhatsappOutboundMessage } from "../../messaging/whatsapp/entities/whatsapp-outbound-message.entity.js";
 import { WhatsappTemplateCatalogEntry } from "../../messaging/whatsapp/entities/whatsapp-template-catalog-entry.entity.js";
-import { WhatsappPendingNotification } from "../../messaging/whatsapp/entities/whatsapp-pending-notification.entity.js";
 import { Return } from "../../commerce/returns/entities/return.entity.js";
 import { ReturnItem } from "../../commerce/returns/entities/return-item.entity.js";
 import { InventoryTransfer } from "../../commerce/inventory/entities/inventory-transfer.entity.js";
@@ -120,7 +119,6 @@ export const appDataSourceOptions: DataSourceOptions = {
     WhatsappTemplateUsage,
     WhatsappOutboundMessage,
     WhatsappTemplateCatalogEntry,
-    WhatsappPendingNotification,
     Return,
     ReturnItem,
     InventoryTransfer,

@@ -39,10 +39,10 @@ export class WhatsappSendService {
     private whatsappQuotaService: WhatsappQuotaService,
   ) {}
 
-  // Idempotente por `idempotencyKey`: una causa que dispara el mismo envío
-  // dos veces encuentra la fila existente y nunca vuelve a llamar a Meta. Sin
-  // plantilla queda `blocked_catalog_missing`; si no está APPROVED en la WABA
-  // del canal, `blocked_not_approved`. Nunca lanza: no tumba a quien llamó.
+  // Idempotente por `idempotencyKey`: la fila se reserva antes de llamar a Meta, así una
+  // misma causa disparada dos veces (incluso a la vez) nunca manda el mensaje dos veces. Sin
+  // plantilla queda `blocked_catalog_missing`; si no está APPROVED en la WABA del canal,
+  // `blocked_not_approved`. Solo lanza si se agotó la cuota.
   async sendTemplate(
     channel: WhatsappChannel,
     entry: WhatsappTemplateCatalogEntry | null,
@@ -54,63 +54,54 @@ export class WhatsappSendService {
     const existing = await this.whatsappOutboundMessageDao.findByIdempotencyKey(idempotencyKey);
     if (existing) return existing;
 
-    const accountId = channel.account.id;
+    const templateStatus = entry
+      ? await this.whatsappTemplateStatusDao.findForEntry(channel.credentials.wabaId, entry.id)
+      : null;
+    const status = !entry
+      ? "blocked_catalog_missing"
+      : templateStatus?.status !== "APPROVED"
+        ? "blocked_not_approved"
+        : "sending";
+    if (status === "sending") await this.whatsappQuotaService.assertCanSend();
+
+    const reserved = await this.whatsappOutboundMessageDao.reserve({
+      accountId: channel.account.id,
+      catalogKey,
+      to,
+      variables,
+      idempotencyKey,
+      status,
+      metaMessageId: null,
+      errorMessage: null,
+    });
+    if (!reserved) return this.alreadyReserved(idempotencyKey);
+    if (!entry || status !== "sending") return reserved;
+
     const { credentials } = channel;
-    if (!entry) {
-      return this.whatsappOutboundMessageDao.create({
-        accountId,
-        catalogKey,
-        to,
-        variables,
-        idempotencyKey,
-        status: "blocked_catalog_missing",
-        metaMessageId: null,
-        errorMessage: null,
-      });
-    }
-
-    const templateStatus = await this.whatsappTemplateStatusDao.findForEntry(credentials.wabaId, entry.id);
-    if (templateStatus?.status !== "APPROVED") {
-      return this.whatsappOutboundMessageDao.create({
-        accountId,
-        catalogKey,
-        to,
-        variables,
-        idempotencyKey,
-        status: "blocked_not_approved",
-        metaMessageId: null,
-        errorMessage: null,
-      });
-    }
-
-    await this.whatsappQuotaService.assertCanSend();
-
     try {
       const headerMediaId = await this.whatsappTemplateMediaService.mediaIdForSend(entry.headerValue, credentials);
       const components = buildTemplateMessageComponents(entry, variables, entry.headerValue, headerMediaId);
       const result = await sendTemplateMessage(credentials.phoneNumberId, credentials.accessToken, to, entry, components);
-      return this.whatsappOutboundMessageDao.create({
-        accountId,
-        catalogKey,
-        to,
-        variables,
-        idempotencyKey,
-        status: "sent",
-        metaMessageId: result.messages?.[0]?.id ?? null,
-        errorMessage: null,
-      });
+      return this.finish(reserved, { status: "sent", metaMessageId: result.messages?.[0]?.id ?? null });
     } catch (error) {
-      return this.whatsappOutboundMessageDao.create({
-        accountId,
-        catalogKey,
-        to,
-        variables,
-        idempotencyKey,
+      return this.finish(reserved, {
         status: "failed",
-        metaMessageId: null,
         errorMessage: error instanceof Error ? error.message : "Error desconocido al enviar",
       });
     }
+  }
+
+  private async alreadyReserved(idempotencyKey: string): Promise<WhatsappOutboundMessage> {
+    const row = await this.whatsappOutboundMessageDao.findByIdempotencyKey(idempotencyKey);
+    if (!row) throw new Error("No se pudo reservar el envío de la plantilla");
+    return row;
+  }
+
+  private async finish(
+    reserved: WhatsappOutboundMessage,
+    changes: Partial<WhatsappOutboundMessage>,
+  ): Promise<WhatsappOutboundMessage> {
+    return (await this.whatsappOutboundMessageDao.update(reserved.id, changes)) ?? Object.assign(reserved, changes);
   }
 
   // Gate de ventana de 24h desde el ultimo mensaje entrante del contacto --

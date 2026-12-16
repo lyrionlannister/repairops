@@ -18,7 +18,7 @@ import { ServiceType } from "../../../../src/commerce/service-types/entities/ser
 import { ServiceTypeDao } from "../../../../src/commerce/service-types/daos/service-type.dao.js";
 import { RepairNoteService } from "../../../../src/commerce/repair-notes/services/repair-note.service.js";
 import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
-import type { WhatsappNotificationQueueService } from "../../../../src/messaging/whatsapp/services/whatsapp-notification-queue.service.js";
+import type { WhatsappNoteStatusNotifier } from "../../../../src/messaging/whatsapp/services/whatsapp-note-status-notifier.service.js";
 import { InventoryItem } from "../../../../src/commerce/inventory/entities/inventory-item.entity.js";
 import { InventoryMovement } from "../../../../src/commerce/inventory/entities/inventory-movement.entity.js";
 import { InventoryItemDao } from "../../../../src/commerce/inventory/daos/inventory-item.dao.js";
@@ -37,11 +37,11 @@ import { CashMovement } from "../../../../src/commerce/cash/entities/cash-moveme
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 
 // Avisos de WhatsApp van por su propio suite de unit tests
-// (whatsapp-notification-queue.service.test.ts); aqui, contra Postgres real,
+// (whatsapp-note-status-notifier.service.test.ts); aqui, contra Postgres real,
 // solo interesa el estado de la nota -- un stub evita red real hacia Meta.
 const notificationQueueStub = {
   notifyStatusChange: async () => {},
-} as unknown as WhatsappNotificationQueueService;
+} as unknown as WhatsappNoteStatusNotifier;
 
 // Integration test against a real Postgres. Fase 5, Pieza 3 (Inventario
 // vivo): agregar una refaccion a una nota RESERVA (no descuenta stock real)

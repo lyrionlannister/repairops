@@ -15,7 +15,7 @@ import { WhatsappAccount } from "./whatsapp-account.entity.js";
 import type { WhatsappMetaPricingCategory } from "./whatsapp-meta-pricing.entity.js";
 
 export type WhatsappOutboundMessageStatus =
-  "sent" | "failed" | "blocked_not_approved" | "blocked_catalog_missing";
+  "sending" | "sent" | "failed" | "blocked_not_approved" | "blocked_catalog_missing";
 
 // Una fila por intento de envío de una plantilla proactiva (Checkpoint 3 del
 // plan Fase 4). `idempotencyKey` es propia de este módulo -- nunca la de

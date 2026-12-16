@@ -2,7 +2,6 @@ import { singleton } from "tsyringe";
 import { WhatsappTenantResolver } from "./whatsapp-tenant-resolver.service.js";
 import { WhatsappSettingsService } from "./whatsapp-settings.service.js";
 import { InboundMessageRecorder } from "./inbound-message-recorder.service.js";
-import { WhatsappNotificationQueueService } from "./whatsapp-notification-queue.service.js";
 import { WhatsappAutomationQueueService } from "./whatsapp-automation-queue.service.js";
 import { WhatsappNoteStatusReplyService } from "./whatsapp-note-status-reply.service.js";
 import { humanModeService } from "../../../app_platform/human-mode/human-mode.service.js";
@@ -17,7 +16,6 @@ export class WhatsappInboundService {
     private tenantResolver: WhatsappTenantResolver,
     private whatsappSettingsService: WhatsappSettingsService,
     private inboundMessageRecorder: InboundMessageRecorder,
-    private whatsappNotificationQueueService: WhatsappNotificationQueueService,
     private whatsappAutomationQueueService: WhatsappAutomationQueueService,
     private whatsappNoteStatusReplyService: WhatsappNoteStatusReplyService,
   ) {}
@@ -39,12 +37,6 @@ export class WhatsappInboundService {
     // Se guarda antes de decidir si se responde: el inbox ve todo lo que escribe el cliente
     // y la ventana de 24h se calcula sobre este mensaje.
     await this.inboundMessageRecorder.record(message, context);
-
-    // Un aviso pendiente sale apenas se abre la ventana, aunque nadie vaya a responder. Se
-    // busca por la nota y no por el telefono: el cliente puede escribir desde otro numero.
-    if (note) {
-      await this.whatsappNotificationQueueService.flushPending(note.id, message.from, channel);
-    }
 
     if (!(await this.whatsappSettingsService.aiRepliesEnabled())) {
       console.log("Mensaje sin respuesta automática: deshabilitadas en el tenant");

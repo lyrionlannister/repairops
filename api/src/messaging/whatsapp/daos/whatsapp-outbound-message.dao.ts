@@ -19,6 +19,20 @@ export class WhatsappOutboundMessageDao extends TenantScopedDao<WhatsappOutbound
       .getOne();
   }
 
+  // Inserta solo si la llave no existe: la fila es el candado que impide que dos llamadas
+  // simultáneas con la misma causa lleguen ambas a Meta. null si otra ya la tomó.
+  async reserve(data: Partial<WhatsappOutboundMessage>): Promise<WhatsappOutboundMessage | null> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .insert()
+      .values({ ...data, tenantId: this.currentTenantId() })
+      .orIgnore()
+      .returning(["id"])
+      .execute();
+    const inserted = result.raw as { id: string }[];
+    return inserted.length ? this.findById(inserted[0].id) : null;
+  }
+
   // Sin tope superior: el período vigente siempre es "desde periodStart hasta
   // ahora" -- al renovar, el webhook de Stripe adelanta currentPeriodStart, así
   // que este mismo conteo vuelve a arrancar en 0 sin necesitar un corte explícito.

@@ -89,4 +89,18 @@ describe("WhatsappOutboundMessageDao tenant isolation y costo de Meta", () => {
     expect(Number(rowA!.messageCount)).toBe(1);
     expect(Number(rowA!.totalCostUsd)).toBeCloseTo(0.0085, 4);
   });
+
+  it("reserve: de dos reservas simultáneas con la misma llave solo una gana, y la llave no choca entre tenants", async () => {
+    const idempotencyKey = `reserve-${base}`;
+    const data = { catalogKey: "nota_lista", to: "5215500000000", idempotencyKey, status: "sending" as const };
+
+    const results = await runWithTenant(tenantA, () =>
+      Promise.all([dao.reserve({ ...data, accountId: accountA.id }), dao.reserve({ ...data, accountId: accountA.id })]),
+    );
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(results.find(Boolean)?.tenantId).toBe(tenantA);
+
+    const inB = await runWithTenant(tenantB, () => dao.reserve({ ...data, accountId: accountB.id }));
+    expect(inB?.tenantId).toBe(tenantB);
+  });
 });

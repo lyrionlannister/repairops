@@ -29,7 +29,7 @@ import { Customer } from "../../customers/entities/customer.entity.js";
 import AppDataSource from "../../../core/config/data-source.js";
 import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
 import { WhatsappAccountService } from "../../../messaging/whatsapp/services/whatsapp-account.service.js";
-import { WhatsappNotificationQueueService } from "../../../messaging/whatsapp/services/whatsapp-notification-queue.service.js";
+import { WhatsappNoteStatusNotifier } from "../../../messaging/whatsapp/services/whatsapp-note-status-notifier.service.js";
 import { buildNoteQrUrl } from "../../../messaging/whatsapp/utils/note-qr-url.js";
 import { generatePublicRef } from "../utils/public-ref.js";
 import { Decimal } from "decimal.js";
@@ -128,7 +128,7 @@ export class RepairNoteService {
     private inventoryReservationService: InventoryReservationService,
     private repairNotePaymentDao: RepairNotePaymentDao,
     private repairNoteDeviceDao: RepairNoteDeviceDao,
-    private whatsappNotificationQueueService: WhatsappNotificationQueueService,
+    private whatsappNoteStatusNotifier: WhatsappNoteStatusNotifier,
     private itemDao: InventoryItemDao,
     private priceListDao: PriceListDao,
   ) {}
@@ -295,7 +295,7 @@ export class RepairNoteService {
           advancePayment,
           receivedTime,
         );
-        await this.whatsappNotificationQueueService.notifyStatusChange(note, undefined);
+        await this.whatsappNoteStatusNotifier.notifyStatusChange(note, undefined);
         return Object.assign(note, { devices });
       } catch (error) {
         const isRefCollision =
@@ -545,7 +545,6 @@ export class RepairNoteService {
       if (!note.deliveryDate) note.deliveryDate = today;
       return manager.save(note);
     });
-    await this.whatsappNotificationQueueService.notifyStatusChange(deliveredNote, "done");
     return deliveredNote;
   }
 
@@ -624,7 +623,7 @@ export class RepairNoteService {
     if (items === undefined) {
       let previousStatus: string | undefined;
       const savedNote = await AppDataSource.transaction(async (manager) => {
-        const note = await manager.findOneBy(RepairNote, { id, tenantId });
+        const note = await manager.findOne(RepairNote, { where: { id, tenantId }, lock: { mode: "pessimistic_write" } });
         if (!note) return null;
         previousStatus = note.status;
         Object.assign(note, data);
@@ -638,13 +637,13 @@ export class RepairNoteService {
         return saved;
       });
       if (savedNote)
-        await this.whatsappNotificationQueueService.notifyStatusChange(savedNote, previousStatus);
+        await this.whatsappNoteStatusNotifier.notifyStatusChange(savedNote, previousStatus);
       return this.withDevicesOne(savedNote);
     }
 
     let previousStatus: string | undefined;
     const savedNote = await AppDataSource.transaction(async (manager) => {
-      const note = await manager.findOneBy(RepairNote, { id, tenantId });
+      const note = await manager.findOne(RepairNote, { where: { id, tenantId }, lock: { mode: "pessimistic_write" } });
       if (!note) return null;
       previousStatus = note.status;
       const wasCommitted = isCommitted(previousStatus);
@@ -711,7 +710,7 @@ export class RepairNoteService {
       return savedNote;
     });
     if (savedNote)
-      await this.whatsappNotificationQueueService.notifyStatusChange(savedNote, previousStatus);
+      await this.whatsappNoteStatusNotifier.notifyStatusChange(savedNote, previousStatus);
     return this.withDevicesOne(savedNote);
   }
 
@@ -757,7 +756,7 @@ export class RepairNoteService {
     if (!(await this.repairNoteDao.findById(id))) throw new BusinessError("Nota no encontrada");
     let previousStatus = "";
     const cancelledNote = await AppDataSource.transaction(async (manager) => {
-      const note = await manager.findOneBy(RepairNote, { id, tenantId });
+      const note = await manager.findOne(RepairNote, { where: { id, tenantId }, lock: { mode: "pessimistic_write" } });
       if (!note) throw new BusinessError("Nota no encontrada");
       if (note.status === "cancelled") throw new BusinessError("La nota ya está cancelada");
       if (note.status === "delivered")
@@ -784,7 +783,7 @@ export class RepairNoteService {
       note.status = "cancelled";
       return manager.save(note);
     });
-    await this.whatsappNotificationQueueService.notifyStatusChange(cancelledNote, previousStatus);
+    await this.whatsappNoteStatusNotifier.notifyStatusChange(cancelledNote, previousStatus);
     return cancelledNote;
   }
 
