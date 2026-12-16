@@ -39,7 +39,12 @@ const tryRefreshSession = async (): Promise<boolean> => {
 // cualquier metodo). Excepciones: chats/notificaciones son alta frecuencia o
 // polling, y logout redirige solo, asi que unicamente avisa errores.
 const SILENT_PREFIXES = ["/chats", "/notifications"];
-const SILENT_SUCCESS_PREFIXES = ["/auth/logout", "/auth/forgot-password", "/auth/reset-password"];
+const SILENT_SUCCESS_PREFIXES = [
+  "/auth/logout",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+  "/auth/mfa/enroll/start",
+];
 
 // Solo las rutas donde un 401 es un fallo real de credenciales. /auth/users/me
 // y /auth/employees si renuevan: antes todo /auth/* quedaba fuera, y al vencer
@@ -47,6 +52,7 @@ const SILENT_SUCCESS_PREFIXES = ["/auth/logout", "/auth/forgot-password", "/auth
 // usuario activo aunque su refresh token siguiera vigente.
 const NO_REFRESH_PREFIXES = [
   "/auth/login",
+  "/auth/mfa/verify-login",
   "/auth/register",
   "/auth/refresh",
   "/auth/logout",
@@ -64,6 +70,12 @@ const SUCCESS_TITLE: Record<string, string> = {
 
 const SPECIFIC_TITLE: Array<[RegExp, string]> = [
   [/^\/auth\/login/, "Sesión iniciada"],
+  [/^\/auth\/mfa\/verify-login/, "Sesión iniciada"],
+  [/^\/auth\/mfa\/enroll\/confirm/, "Verificación en dos pasos activada"],
+  [/^\/auth\/mfa\/disable/, "Verificación en dos pasos desactivada"],
+  [/^\/auth\/mfa\/recovery-codes\/regenerate/, "Códigos de recuperación regenerados"],
+  [/^\/auth\/users\/.+\/mfa\/reset/, "Verificación en dos pasos reseteada"],
+  [/^\/platform\/users\/.+\/mfa\/reset/, "Verificación en dos pasos reseteada"],
   [/^\/auth\/register/, "Registro completado"],
   [/^\/cash\/sessions\/[^/]+\/close/, "Caja cerrada"],
   [/^\/cash\/sessions(\?|$)/, "Caja abierta"],
@@ -190,6 +202,10 @@ export const useApiClient = () => {
           // que confirme el enlace o pida uno nuevo, lo manda directo ahí.
           if ((body as { code?: string }).code === "email_unverified") {
             navigate("/identity/verify-email", { replace: true });
+          } else if ((body as { code?: string }).code === "mfa_enrollment_required") {
+            // Privilegiado sin enrolar con la obligatoriedad activa (ver
+            // tenant.middleware.ts): a enrolar antes de seguir.
+            navigate("/identity/mfa-enroll", { replace: true });
           } else {
             showToast({
               title: "No se pudo completar la acción",

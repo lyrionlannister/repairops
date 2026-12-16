@@ -16,6 +16,7 @@ export interface UsersTableProps {
   onCreate: () => void;
   onEdit: (id: string) => void;
   onToggleStatus: (id: string) => void;
+  onResetMfa: (id: string) => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
 }

@@ -50,7 +50,12 @@ export const useEmailVerification = () => {
       sessionStorage.setItem("user", JSON.stringify(result.user));
       setStatus("verified");
       setTimeout(() => {
-        navigate("/identity/onboarding", { replace: true });
+        // Owner recién registrado con MFA obligatorio: enrolar antes del
+        // onboarding (la API bloquea el resto hasta enrolar).
+        navigate(
+          result.user.mfaEnrollmentRequired ? "/identity/mfa-enroll" : "/identity/onboarding",
+          { replace: true },
+        );
       }, AUTH_REDIRECT_DELAY_MS);
     } catch (err) {
       setStatus("error");

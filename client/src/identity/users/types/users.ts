@@ -24,6 +24,7 @@ export interface UserRecord {
   branchIds: string[];
   primaryBranchId: string | null;
   isActive: boolean;
+  mfaEnrolled?: boolean;
   online?: boolean;
   createdAt: string;
   updatedAt: string;
