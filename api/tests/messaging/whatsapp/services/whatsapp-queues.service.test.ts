@@ -103,6 +103,7 @@ describe("WhatsappAutomationQueueService", () => {
     body: "hola",
     repairNoteId: null,
     sourceMessageId: "wamid.A",
+    statusReplied: false,
   };
 
   it("encola un solo intento con jobId derivado del wamid", async () => {

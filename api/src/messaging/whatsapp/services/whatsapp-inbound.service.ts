@@ -47,6 +47,9 @@ export class WhatsappInboundService {
       return;
     }
 
+    // Un ref inexistente no recibe nada que confirme o niegue que existe.
+    const statusReplied = note ? await this.whatsappNoteStatusReplyService.reply(message, channel, note) : false;
+
     // Cola aparte: n8n retiene cada llamada mientras el contacto sigue escribiendo, y
     // esperarla aqui serializaria los mensajes y anularia su buffer.
     if (message.body.trim()) {
@@ -57,10 +60,8 @@ export class WhatsappInboundService {
         body: message.body,
         repairNoteId: note?.id ?? null,
         sourceMessageId: message.messageId,
+        statusReplied,
       });
     }
-
-    // Un ref inexistente no recibe nada que confirme o niegue que existe.
-    if (note) await this.whatsappNoteStatusReplyService.reply(message, channel, note);
   }
 }

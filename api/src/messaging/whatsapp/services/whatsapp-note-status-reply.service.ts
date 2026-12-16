@@ -15,10 +15,10 @@ export class WhatsappNoteStatusReplyService {
     private localService: LocalService,
   ) {}
 
-  async reply(message: IncomingWhatsappMessage, channel: WhatsappChannel, note: RepairNote): Promise<void> {
+  async reply(message: IncomingWhatsappMessage, channel: WhatsappChannel, note: RepairNote): Promise<boolean> {
     const local = await this.localService.getConfig();
     const reply = buildNoteStatusReply(note.controlNumber, local.name, note.status);
-    if (!reply) return;
+    if (!reply) return false;
 
     const waMessageId = message.messageId
       ? await this.whatsappSendService.sendFreeTextOnce(`status:${message.messageId}`, channel, message.from, reply, new Date())
@@ -31,5 +31,6 @@ export class WhatsappNoteStatusReplyService {
       waMessageId,
       repairNoteId: note.id,
     });
+    return true;
   }
 }

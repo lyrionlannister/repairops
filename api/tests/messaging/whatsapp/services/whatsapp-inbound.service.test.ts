@@ -170,8 +170,8 @@ describe("WhatsappInboundService.handleIncomingMessage", () => {
     expect(whatsappSendService.sendFreeText).not.toHaveBeenCalled();
   });
 
-  it("un estado desconocido no genera respuesta", async () => {
-    const { service, whatsappSendService } = makeDeps({
+  it("un estado desconocido no genera respuesta y n8n queda libre de contestar", async () => {
+    const { service, whatsappSendService, automationQueue } = makeDeps({
       channel,
       note: { ...note, status: "raro" },
     });
@@ -180,6 +180,7 @@ describe("WhatsappInboundService.handleIncomingMessage", () => {
     await service.handle(incoming);
 
     expect(whatsappSendService.sendFreeText).not.toHaveBeenCalled();
+    expect(automationQueue.enqueue).toHaveBeenCalledWith(expect.objectContaining({ statusReplied: false }));
   });
 
   it("un teléfono excluido no se guarda ni recibe respuesta", async () => {
@@ -246,17 +247,18 @@ describe("WhatsappInboundService reenvio a n8n", () => {
       body: "hola",
       repairNoteId: null,
       sourceMessageId: "wamid.in-1",
+      statusReplied: false,
     });
   });
 
-  it("con ref valido encola con la nota y ademas responde el estado", async () => {
+  it("con ref valido responde el estado y encola avisando a n8n que ya se respondió", async () => {
     const { service, automationQueue, whatsappSendService } = makeDeps();
     vi.mocked(humanModeService.isActive).mockResolvedValue(false);
 
     await service.handle(incoming);
 
     expect(automationQueue.enqueue).toHaveBeenCalledWith(
-      expect.objectContaining({ repairNoteId: "note-9" }),
+      expect.objectContaining({ repairNoteId: "note-9", statusReplied: true }),
     );
     expect(whatsappSendService.sendFreeText).toHaveBeenCalledTimes(1);
   });

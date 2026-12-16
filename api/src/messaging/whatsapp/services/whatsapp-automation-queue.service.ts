@@ -11,7 +11,7 @@ export const WHATSAPP_AUTOMATION_QUEUE_NAME = "whatsapp-automation";
 
 // Sin el access token de Meta: el job vive en Redis en texto plano, el worker
 // recarga la cuenta (cifrada en Postgres) por id.
-export type AutomationJob = AutomationReplyRequest & { tenantId: string; sourceMessageId?: string };
+export type AutomationJob = AutomationReplyRequest & { tenantId: string };
 
 // Concurrencia alta: cada job queda retenido en n8n hasta 3 s sin mensajes
 // nuevos del contacto, y el buffer solo acumula si los jobs corren a la vez.

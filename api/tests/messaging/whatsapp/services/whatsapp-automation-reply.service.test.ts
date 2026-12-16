@@ -24,6 +24,7 @@ const request = {
   from: "5215500000000",
   body: "hola\nmi celular",
   repairNoteId: "note-9",
+  statusReplied: true,
 };
 
 function build(found: WhatsappAccount | null, automationResponse: { reply?: string } | null) {
@@ -32,6 +33,7 @@ function build(found: WhatsappAccount | null, automationResponse: { reply?: stri
   } as unknown as WhatsappAccountDao;
   const whatsappSendService = {
     sendFreeText: vi.fn().mockResolvedValue("wamid.out-1"),
+    sendFreeTextOnce: vi.fn().mockResolvedValue("wamid.out-2"),
   } as unknown as WhatsappSendService;
   const chatsService = {
     recordMessage: vi.fn().mockResolvedValue(undefined),
@@ -68,6 +70,7 @@ describe("WhatsappAutomationReplyService.reply", () => {
       tenantId: "tenant-1",
       from: "5215500000000",
       body: "hola\nmi celular",
+      statusReplied: true,
     });
     expect(whatsappSendService.sendFreeText).toHaveBeenCalledWith(
       channel,
@@ -83,6 +86,22 @@ describe("WhatsappAutomationReplyService.reply", () => {
         repairNoteId: "note-9",
       }),
     );
+  });
+
+  it("con el wamid de origen envía con llave de idempotencia: un reintento no duplica la respuesta", async () => {
+    const { service, whatsappSendService, chatsService } = build(account, { reply: "Listo" });
+
+    await service.reply({ ...request, sourceMessageId: "wamid.in-7" });
+
+    expect(whatsappSendService.sendFreeTextOnce).toHaveBeenCalledWith(
+      "automation:wamid.in-7",
+      channel,
+      "5215500000000",
+      "Listo",
+      expect.any(Date),
+    );
+    expect(whatsappSendService.sendFreeText).not.toHaveBeenCalled();
+    expect(chatsService.recordMessage).toHaveBeenCalledWith(expect.objectContaining({ waMessageId: "wamid.out-2" }));
   });
 
   it("sin reply (mensaje absorbido por el buffer) no envia ni guarda nada", async () => {

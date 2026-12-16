@@ -1,0 +1,47 @@
+{
+  "id": "WaErroresN8n0001",
+  "name": "whatsapp-errores",
+  "nodes": [
+    {
+      "id": "a1f0c002-0000-4000-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a1f0c002-0000-4000-8000-000000000002",
+      "name": "Registrar Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const { execution = {}, workflow = {} } = $json;\nconst detail = {\n  workflow: workflow.name,\n  executionId: execution.id,\n  node: execution.lastNodeExecuted,\n  error: execution.error?.message,\n  url: execution.url,\n};\nconsole.error('Fallo en n8n', JSON.stringify(detail));\n\nreturn [{ json: detail }];"
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Registrar Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

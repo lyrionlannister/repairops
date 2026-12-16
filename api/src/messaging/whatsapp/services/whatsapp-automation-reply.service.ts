@@ -10,6 +10,8 @@ export type AutomationReplyRequest = {
   from: string;
   body: string;
   repairNoteId: string | null;
+  sourceMessageId?: string;
+  statusReplied: boolean;
 };
 
 @singleton()
@@ -30,16 +32,15 @@ export class WhatsappAutomationReplyService {
       tenantId: account.tenantId,
       from: request.from,
       body: request.body,
+      statusReplied: request.statusReplied,
     });
     const reply = response?.reply?.trim();
     if (!reply) return;
 
-    const waMessageId = await this.whatsappSendService.sendFreeText(
-      await this.whatsappChannelService.forAccount(account),
-      request.from,
-      reply,
-      new Date(),
-    );
+    const channel = await this.whatsappChannelService.forAccount(account);
+    const waMessageId = request.sourceMessageId
+      ? await this.whatsappSendService.sendFreeTextOnce(`automation:${request.sourceMessageId}`, channel, request.from, reply, new Date())
+      : await this.whatsappSendService.sendFreeText(channel, request.from, reply, new Date());
     await this.chatsService.recordMessage({
       contactPhone: request.from,
       direction: "outbound",

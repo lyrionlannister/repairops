@@ -5,6 +5,7 @@ export type IncomingChatMessage = {
   tenantId: string;
   from: string;
   body: string;
+  statusReplied: boolean;
 };
 
 export type ChatAutomationResponse = {
@@ -14,7 +15,8 @@ export type ChatAutomationResponse = {
 
 // Contrato HTTP hacia n8n (workflow automation/workflows/whatsapp-inbound.json),
 // independiente del transporte. Una respuesta sin reply significa "no contestar":
-// es lo que devuelve n8n a los mensajes que absorbio en el buffer.
+// es lo que devuelve n8n a los mensajes que absorbio en el buffer. `statusReplied` avisa
+// que el API ya contestó el estado de la nota a este mensaje, para no repetirlo.
 @singleton()
 export class ChatAutomationService {
   async send(message: IncomingChatMessage): Promise<ChatAutomationResponse | null> {
