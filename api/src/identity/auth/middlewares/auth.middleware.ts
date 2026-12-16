@@ -53,7 +53,19 @@ export const authMiddleware = (
 
   try {
     const decoded = verify(token, requireJwtSecret());
-    const { id, email, tenantId } = decoded as { id: string; email: string; tenantId: string };
+    const { id, email, tenantId, purpose } = decoded as {
+      id: string;
+      email: string;
+      tenantId: string;
+      purpose?: string;
+    };
+    // Un token con `purpose` (p. ej. el intermedio de MFA, emitido tras la
+    // contraseña y antes del código) no es un access token: solo sirve en
+    // el endpoint que lo emitió, nunca en rutas normales.
+    if (purpose) {
+      res.status(401).json({ error: "No autenticado" });
+      return;
+    }
     req.user = { id: "", publicId: id, email, tenantId: "", tenantPublicId: tenantId };
     next();
   } catch (error) {

@@ -37,3 +37,10 @@ export const EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 // Enlace para restablecer contraseña: 1 hora, de un solo uso.
 export const PASSWORD_RESET_TOKEN_MAX_AGE_MS = 60 * 60 * 1000;
+
+// Token intermedio del login con MFA: tras la contraseña correcta y antes
+// del código, solo sirve para POST /auth/mfa/verify-login (claim `purpose`;
+// authMiddleware lo rechaza como access token). 5 minutos alcanzan para
+// abrir la app autenticadora sin dejar una credencial útil dando vueltas.
+export const MFA_CHALLENGE_PURPOSE = "mfa_login";
+export const MFA_CHALLENGE_MAX_AGE = "5m";

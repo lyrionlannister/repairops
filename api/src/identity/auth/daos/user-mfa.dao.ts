@@ -14,6 +14,12 @@ export class UserMfaDao extends TenantScopedDao<UserMfa> {
     return this.findOne({ userId });
   }
 
+  // save() sobre la entidad cargada: update() parcial no garantiza que el
+  // transformer de cifrado se aplique a secret/pendingSecret.
+  async save(mfa: UserMfa): Promise<UserMfa> {
+    return this.repository.save(mfa);
+  }
+
   // Para el listado de usuarios del taller (quién tiene MFA) sin N+1.
   async findEnrolledUserIds(): Promise<Set<string>> {
     const rows = await this.scoped("mfa")

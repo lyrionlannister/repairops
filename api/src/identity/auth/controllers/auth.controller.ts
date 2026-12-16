@@ -17,6 +17,7 @@ import { PresenceService } from "../services/presence.service.js";
 import { RegisterUserDto } from "../dtos/register-user.dto.js";
 import { LoginUserDto } from "../dtos/login-user.dto.js";
 import { VerifyEmailDto } from "../dtos/verify-email.dto.js";
+import { MfaVerifyLoginDto } from "../dtos/mfa-verify-login.dto.js";
 import { CreateEmployeeDto } from "../dtos/create-employee.dto.js";
 import { UpdateEmployeeDto } from "../dtos/update-employee.dto.js";
 import type { AuthenticatedRequest } from "../middlewares/auth.middleware.js";
@@ -184,18 +185,46 @@ export class AuthController {
         return;
       }
 
-      const { user, token, refreshToken } = await this.authService.login(dto);
+      const result = await this.authService.login(dto);
+
+      // Con MFA enrolado todavía no hay sesión: el front pide el código y
+      // lo manda a /auth/mfa/verify-login con este token intermedio.
+      if ("mfaRequired" in result) {
+        res.status(200).json({ mfaRequired: true, challengeToken: result.challengeToken });
+        return;
+      }
 
       // httpOnly: el token nunca llega al JSON ni es legible por JS (OWASP
       // Session Management Cheat Sheet) -- viaja solo por Set-Cookie.
-      setSessionCookies(res, token, refreshToken);
+      setSessionCookies(res, result.token, result.refreshToken);
 
       res.status(200).json({
         message: AUTH_MESSAGES.LOGIN_SUCCESS,
-        user,
+        user: result.user,
       });
     } catch (error) {
       sendError(res, error, 401, AUTH_MESSAGES.LOGIN_ERROR);
+    }
+  };
+
+  // Segundo paso del login con MFA: token intermedio + código. Recién acá
+  // se escriben las cookies de sesión.
+  verifyMfaLogin = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const dto = plainToInstance(MfaVerifyLoginDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: getValidationMessages(errors) });
+        return;
+      }
+      const { user, token, refreshToken } = await this.authService.verifyMfaLogin(
+        dto.challengeToken,
+        dto.code,
+      );
+      setSessionCookies(res, token, refreshToken);
+      res.status(200).json({ message: AUTH_MESSAGES.LOGIN_SUCCESS, user });
+    } catch (error) {
+      sendError(res, error, 401, "El código no es válido.");
     }
   };
 

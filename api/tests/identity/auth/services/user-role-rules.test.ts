@@ -32,6 +32,11 @@ import { makeAuditLogStub } from "../../../support/authz-deps.js";
 import { Role } from "../../../../src/identity/authz/entities/role.entity.js";
 import { RoleDao } from "../../../../src/identity/authz/daos/role.dao.js";
 import { RoleService } from "../../../../src/identity/authz/services/role.service.js";
+import { MfaService } from "../../../../src/identity/auth/services/mfa.service.js";
+import { UserMfa } from "../../../../src/identity/auth/entities/user-mfa.entity.js";
+import { UserMfaDao } from "../../../../src/identity/auth/daos/user-mfa.dao.js";
+import { UserMfaRecoveryCode } from "../../../../src/identity/auth/entities/user-mfa-recovery-code.entity.js";
+import { UserMfaRecoveryCodeDao } from "../../../../src/identity/auth/daos/user-mfa-recovery-code.dao.js";
 
 // Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
 // pool vmThreads el servicio queda ligado a la instancia del primer
@@ -96,6 +101,15 @@ describe("reglas de roles de usuario", () => {
       {} as TenantInvitationDao,
       {} as EmailVerificationTokenDao,
       makeAuditLogStub(),
+      new MfaService(
+        userDao,
+        roleDao,
+        new UserMfaDao(AppDataSource.getRepository(UserMfa)),
+        new UserMfaRecoveryCodeDao(AppDataSource.getRepository(UserMfaRecoveryCode)),
+        new RefreshTokenDao(AppDataSource.getRepository(RefreshToken)),
+        makeAuditLogStub(),
+      ),
+      new UserMfaDao(AppDataSource.getRepository(UserMfa)),
     );
   });
 

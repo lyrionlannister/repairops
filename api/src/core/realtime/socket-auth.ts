@@ -2,7 +2,7 @@ import type { IncomingMessage } from "node:http";
 import jwt from "jsonwebtoken";
 import { requireJwtSecret } from "../../identity/auth/jwt-secret.js";
 import { ACCESS_TOKEN_COOKIE } from "../../identity/auth/constants/auth.constants.js";
-import { loadAccess } from "../tenancy/tenant.middleware.js";
+import { isMfaEnrollmentBlocked, loadAccess } from "../tenancy/tenant.middleware.js";
 import { effectivePermissionsFromSets, toPermissions } from "../../identity/authz/permissions.js";
 import type { Permission } from "../../identity/authz/permissions.js";
 
@@ -54,6 +54,9 @@ export async function loadSocketActor(
 ): Promise<SocketActor | null> {
   const access = await loadAccess(tenantPublicId, userPublicId);
   if (!access) return null;
+  // Mismo gate que tenantMiddleware: un privilegiado sin enrolar (con la
+  // obligatoriedad activa) no entra tampoco por socket.
+  if (isMfaEnrollmentBlocked(access, "", "")) return null;
   return {
     tenantId: access.tenantId,
     userId: access.id,
@@ -74,7 +77,12 @@ export async function authenticateSocket(req: IncomingMessage): Promise<SocketAc
     req.headers.authorization?.split(" ")[1] ?? readCookie(req.headers.cookie, ACCESS_TOKEN_COOKIE);
   if (!token) return null;
   try {
-    const decoded = verify(token, requireJwtSecret()) as { id: string; tenantId: string };
+    const decoded = verify(token, requireJwtSecret()) as {
+      id: string;
+      tenantId: string;
+      purpose?: string;
+    };
+    if (decoded.purpose) return null;
     return await loadSocketActor(decoded.tenantId, decoded.id);
   } catch {
     return null;

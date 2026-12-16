@@ -2,6 +2,7 @@ import { container } from "tsyringe";
 import type { Express } from "express";
 
 import { AuthController } from "../../identity/auth/controllers/auth.controller.js";
+import { MfaController } from "../../identity/auth/controllers/mfa.controller.js";
 import { PasswordResetController } from "../../identity/auth/controllers/password-reset.controller.js";
 import { createAuthRouter } from "../../identity/auth/routes/auth.routes.js";
 import { RolesController } from "../../identity/authz/controllers/roles.controller.js";
@@ -82,7 +83,11 @@ import { createMonitoringRouter } from "../../app_platform/monitoring/routes/mon
 export function registerRoutes(app: Express): void {
   app.use(
     "/api/v1/auth",
-    createAuthRouter(container.resolve(AuthController), container.resolve(PasswordResetController)),
+    createAuthRouter(
+      container.resolve(AuthController),
+      container.resolve(PasswordResetController),
+      container.resolve(MfaController),
+    ),
   );
   app.use("/api/v1/roles", createRolesRouter(container.resolve(RolesController)));
   app.use(
@@ -101,7 +106,7 @@ export function registerRoutes(app: Express): void {
   );
   app.use("/api/v1/billing", createBillingRouter(container.resolve(BillingController)));
   app.use("/api/v1/platform", createPlatformBillingRouter(container.resolve(BillingController)));
-  app.use("/api/v1/platform", createPlatformRouter(container.resolve(PlatformController)));
+  app.use("/api/v1/platform", createPlatformRouter(container.resolve(PlatformController), container.resolve(MfaController)));
   app.use("/api/v1/platform", createMonitoringRouter(container.resolve(MonitoringController)));
   app.use("/api/v1/chats", createChatsRouter(container.resolve(ChatsController)));
   app.use("/api/v1/local", createLocalRouter(container.resolve(LocalController)));

@@ -22,6 +22,14 @@ export class UserDao extends TenantScopedDao<User> {
     return this.repository.findOneBy({ email });
   }
 
+  // Misma excepción deliberada, para resolver el objetivo de un reset MFA
+  // de plataforma y el usuario de un token intermedio de login: el
+  // publicId ya es un identificador no enumerable y quien llama valida
+  // después dentro del tenant real del usuario.
+  async findByPublicIdAcrossTenants(publicId: string): Promise<User | null> {
+    return this.repository.findOneBy({ publicId });
+  }
+
   async countActive(): Promise<number> {
     return this.scoped("user").andWhere("user.isActive = true").getCount();
   }

@@ -83,3 +83,14 @@ export const passwordResetRateLimit = rateLimit({
   legacyHeaders: false,
   message: { error: TOO_MANY_ATTEMPTS },
 });
+
+// Códigos MFA (verificar login, confirmar enrolamiento, desactivar,
+// regenerar): 10 intentos por IP cada 15 minutos, además del bloqueo
+// temporal por usuario tras fallos seguidos (MfaService).
+export const mfaRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: optionalEnvNumber("RATE_LIMIT_MFA_MAX", 10),
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: TOO_MANY_ATTEMPTS },
+});

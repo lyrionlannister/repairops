@@ -18,6 +18,8 @@ import type { TenantInvitationDao } from "../../../../src/identity/auth/daos/ten
 import type { EmailVerificationTokenDao } from "../../../../src/identity/auth/daos/email-verification-token.dao.js";
 import type { AuditLogService } from "../../../../src/core/audit/services/audit-log.service.js";
 import type { RoleService } from "../../../../src/identity/authz/services/role.service.js";
+import type { MfaService } from "../../../../src/identity/auth/services/mfa.service.js";
+import type { UserMfaDao } from "../../../../src/identity/auth/daos/user-mfa.dao.js";
 import { BusinessError } from "../../../../src/core/http/business-error.js";
 import { ROLE_PERMISSIONS } from "../../../../src/identity/authz/permissions.js";
 
@@ -155,6 +157,22 @@ function makeEmailVerificationTokenDao(): EmailVerificationTokenDao {
   } as unknown as EmailVerificationTokenDao;
 }
 
+// MFA sin enrolar por defecto: el login sigue el camino de siempre (la
+// bandera obligatoria además va apagada en tests/setup.ts).
+function makeMfaService(): MfaService {
+  return {
+    isEnrolled: vi.fn().mockResolvedValue(false),
+    verifyLoginCode: vi.fn().mockResolvedValue(null),
+  } as unknown as MfaService;
+}
+
+function makeUserMfaDao(): UserMfaDao {
+  return {
+    findByUserId: vi.fn().mockResolvedValue(null),
+    findEnrolledUserIds: vi.fn().mockResolvedValue(new Set()),
+  } as unknown as UserMfaDao;
+}
+
 function makeAuditLogService(): AuditLogService {
   return {
     record: vi.fn().mockResolvedValue(undefined),
@@ -175,6 +193,8 @@ function makeAuthService(deps: {
   tenantInvitationDao?: TenantInvitationDao;
   emailVerificationTokenDao?: EmailVerificationTokenDao;
   auditLogService?: AuditLogService;
+  mfaService?: MfaService;
+  userMfaDao?: UserMfaDao;
 }): AuthService {
   return new AuthService(
     deps.userDao,
@@ -192,6 +212,8 @@ function makeAuthService(deps: {
     deps.tenantInvitationDao ?? makeTenantInvitationDao(),
     deps.emailVerificationTokenDao ?? makeEmailVerificationTokenDao(),
     deps.auditLogService ?? makeAuditLogService(),
+    deps.mfaService ?? makeMfaService(),
+    deps.userMfaDao ?? makeUserMfaDao(),
   );
 }
 
@@ -282,6 +304,7 @@ describe("AuthService.login", () => {
       password: "correct-password",
     });
 
+    if ("mfaRequired" in result) throw new Error("login no debió pedir MFA");
     expect(result.token).toEqual(expect.any(String));
     expect(result.user).not.toHaveProperty("password");
     expect(result.user.email).toBe("admin@example.com");
@@ -306,6 +329,7 @@ describe("AuthService.login", () => {
       password: "correct-password",
     });
 
+    if ("mfaRequired" in result) throw new Error("login no debió pedir MFA");
     expect(result.user.roles).toEqual(["cashier"]);
     expect(result.user.isOwner).toBe(false);
   });

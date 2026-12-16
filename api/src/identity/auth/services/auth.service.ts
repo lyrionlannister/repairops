@@ -11,7 +11,7 @@ import { EmailVerificationTokenDao } from "../daos/email-verification-token.dao.
 import { sendVerificationEmail } from "../clients/resend.client.js";
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import { BusinessError } from "../../../core/http/business-error.js";
-import { registrationMode, optionalEnv } from "../../../core/config/env.js";
+import { mfaRequiredForPrivileged, registrationMode, optionalEnv } from "../../../core/config/env.js";
 import { RegisterUserDto } from "../dtos/register-user.dto.js";
 import { LoginUserDto } from "../dtos/login-user.dto.js";
 import { CreateEmployeeDto } from "../dtos/create-employee.dto.js";
@@ -50,9 +50,13 @@ import { normalizeEmail } from "../../../core/common/utils/email.js";
 import {
   REFRESH_TOKEN_MAX_AGE_MS,
   EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS,
+  MFA_CHALLENGE_PURPOSE,
+  MFA_CHALLENGE_MAX_AGE,
 } from "../constants/auth.constants.js";
+import { MfaService } from "./mfa.service.js";
+import { UserMfaDao } from "../daos/user-mfa.dao.js";
 
-const { sign } = jwt;
+const { sign, verify } = jwt;
 
 // Solo se guarda el hash SHA-256 de un token opaco (refresh o invitación):
 // si la base se filtra, los tokens no sirven sin el valor en claro.
@@ -66,7 +70,17 @@ export type SessionUser = PublicUser & {
   isOwner: boolean;
   permissions: Permission[];
   subscriptionStatus: SubscriptionStatus;
+  mfaEnrolled: boolean;
+  // Privilegiado (owner/platform-admin) sin enrolar con la obligatoriedad
+  // activa: el front lo lleva a enrolar y tenantMiddleware bloquea el resto.
+  mfaEnrollmentRequired: boolean;
 };
+
+// Resultado del login: sesión completa, o segundo paso MFA pendiente con un
+// token intermedio de alcance limitado (sin cookies de sesión todavía).
+export type LoginResult =
+  | { user: SessionUser; token: string; refreshToken: string }
+  | { mfaRequired: true; challengeToken: string };
 
 const withoutPassword = ({ password, ...rest }: User): Omit<User, "password"> => rest;
 
@@ -88,6 +102,8 @@ export class AuthService {
     private tenantInvitationDao: TenantInvitationDao,
     private emailVerificationTokenDao: EmailVerificationTokenDao,
     private auditLogService: AuditLogService,
+    private mfaService: MfaService,
+    private userMfaDao: UserMfaDao,
   ) {}
 
   // Ya no pide plan en el registro: el owner entra directo (auto-login) a un
@@ -275,15 +291,17 @@ export class AuthService {
 
   // Cada usuario sale con sus roles y sus sucursales (branchIds y la principal); el owner
   // no tiene filas de sucursal.
-  async getAllUsers(): Promise<Array<PublicUser & BranchAssignment>> {
-    const [users, assignments, roles] = await Promise.all([
+  async getAllUsers(): Promise<Array<PublicUser & BranchAssignment & { mfaEnrolled: boolean }>> {
+    const [users, assignments, roles, mfaEnrolledIds] = await Promise.all([
       this.userDao.findAll(),
       this.userBranchService.getAssignments(),
       this.userRoleDao.findAllOfTenant(),
+      this.userMfaDao.findEnrolledUserIds(),
     ]);
     return users.map((user) => ({
       ...withoutPassword(user),
       roles: roles.get(String(user.id)) ?? [],
+      mfaEnrolled: mfaEnrolledIds.has(String(user.id)),
       ...(assignments.get(String(user.id)) ?? { branchIds: [], primaryBranchId: null }),
     }));
   }
@@ -494,11 +512,7 @@ export class AuthService {
     return { ...withoutPassword(user), roles: await this.userRoleDao.findRolePublicIdsOf(id) };
   }
 
-  async login(data: LoginUserDto): Promise<{
-    user: SessionUser;
-    token: string;
-    refreshToken: string;
-  }> {
+  async login(data: LoginUserDto): Promise<LoginResult> {
     // findByEmail necesita tenant en contexto, pero en login todavia no se
     // sabe el tenant del usuario: se busca en scope de sistema por email
     // (unico campo sin ambiguedad antes de autenticar) y luego se re-entra
@@ -548,6 +562,29 @@ export class AuthService {
         throw new BusinessError("Correo o contraseña inválidos");
       }
 
+      // Segundo factor (OWASP A4): con MFA enrolado, la contraseña sola no
+      // emite sesión -- sale un token intermedio de 5 minutos cuyo único
+      // alcance es POST /auth/mfa/verify-login (authMiddleware lo rechaza
+      // como access token por el claim `purpose`).
+      if (await this.mfaService.isEnrolled(user.id)) {
+        const tenantForChallenge = await this.tenantRepository.findOneByOrFail({
+          id: user.tenantId,
+        });
+        return {
+          mfaRequired: true as const,
+          challengeToken: sign(
+            {
+              id: user.publicId,
+              email: user.email,
+              tenantId: tenantForChallenge.publicId,
+              purpose: MFA_CHALLENGE_PURPOSE,
+            },
+            requireJwtSecret(),
+            { expiresIn: MFA_CHALLENGE_MAX_AGE },
+          ),
+        };
+      }
+
       // Solo identidad: roles, permisos y el flag de plataforma se leen de la base en
       // cada petición (tenantMiddleware), así un cambio aplica sin esperar a que expire.
       const tenant = await this.tenantRepository.findOneByOrFail({ id: user.tenantId });
@@ -566,6 +603,70 @@ export class AuthService {
         action: AUDIT_ACTIONS.AUTH_LOGIN,
         entity: "user",
         entityId: user.publicId,
+      });
+      return { user: sessionUser, token: session.accessToken, refreshToken: session.refreshToken };
+    });
+  }
+
+  // Segundo paso del login MFA: valida el token intermedio y el código
+  // (TOTP o de recuperación) y recién ahí emite la sesión completa.
+  async verifyMfaLogin(
+    challengeToken: string,
+    code: string,
+  ): Promise<{ user: SessionUser; token: string; refreshToken: string }> {
+    let claims: { id?: string; tenantId?: string; purpose?: string };
+    try {
+      claims = verify(challengeToken, requireJwtSecret()) as typeof claims;
+    } catch {
+      throw new BusinessError("La sesión de verificación expiró. Inicia sesión de nuevo.");
+    }
+    if (claims.purpose !== MFA_CHALLENGE_PURPOSE || !claims.id || !claims.tenantId) {
+      throw new BusinessError("La sesión de verificación expiró. Inicia sesión de nuevo.");
+    }
+    const user = await allowSystemScope(() =>
+      this.userDao.findByPublicIdAcrossTenants(claims.id!),
+    );
+    if (!user || !user.isActive) {
+      throw new BusinessError("La sesión de verificación expiró. Inicia sesión de nuevo.");
+    }
+
+    return runWithTenant(user.tenantId, async () => {
+      const tenant = await this.tenantRepository.findOneByOrFail({ id: user.tenantId });
+      if (tenant.publicId !== claims.tenantId) {
+        throw new BusinessError("La sesión de verificación expiró. Inicia sesión de nuevo.");
+      }
+      const method = await this.mfaService.verifyLoginCode(user, code);
+      if (!method) {
+        await this.auditLogService.record({
+          tenantId: user.tenantId,
+          userId: user.id,
+          actorEmail: user.email,
+          action: AUDIT_ACTIONS.AUTH_MFA_LOGIN_FAILED,
+          entity: "user",
+          entityId: user.publicId,
+          details: { reason: "invalid_code" },
+        });
+        throw new BusinessError("El código no es válido.");
+      }
+      const sessionUser = await this.toSessionUser(user);
+      const session = await this.issueSession(user, tenant);
+      await this.auditLogService.record({
+        tenantId: user.tenantId,
+        userId: user.id,
+        actorEmail: user.email,
+        action: AUDIT_ACTIONS.AUTH_MFA_LOGIN_SUCCEEDED,
+        entity: "user",
+        entityId: user.publicId,
+        details: { method },
+      });
+      await this.auditLogService.record({
+        tenantId: user.tenantId,
+        userId: user.id,
+        actorEmail: user.email,
+        action: AUDIT_ACTIONS.AUTH_LOGIN,
+        entity: "user",
+        entityId: user.publicId,
+        details: { mfa: method },
       });
       return { user: sessionUser, token: session.accessToken, refreshToken: session.refreshToken };
     });
@@ -737,9 +838,10 @@ export class AuthService {
   }
 
   private async toSessionUser(user: User): Promise<SessionUser> {
-    const [roles, subscription] = await Promise.all([
+    const [roles, subscription, mfaEnrolled] = await Promise.all([
       this.userRoleDao.findRolesOf(user.id),
       this.subscriptionDao.findCurrent(),
+      this.mfaService.isEnrolled(user.id),
     ]);
     const permissions = roles.flatMap((role) =>
       (role.rolePermissions ?? []).map((row) => row.permission),
@@ -750,6 +852,11 @@ export class AuthService {
       isOwner: roles.some(isOwnerRole),
       permissions: [...effectivePermissionsFromSets([permissions], user.isPlatformAdmin)],
       subscriptionStatus: subscription?.status ?? "active",
+      mfaEnrolled,
+      mfaEnrollmentRequired:
+        !mfaEnrolled &&
+        mfaRequiredForPrivileged() &&
+        (user.isPlatformAdmin || roles.some(isOwnerRole)),
     };
   }
 
