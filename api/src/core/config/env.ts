@@ -38,3 +38,15 @@ export function registrationMode(): RegistrationMode {
 export function isProduction(): boolean {
   return env("NODE_ENV") === "production";
 }
+
+// MFA TOTP obligatorio para cuentas privilegiadas (owner y platform-admin,
+// OWASP A4). Sin la variable: obligatorio en producción, opcional en
+// desarrollo/tests para no frenar el trabajo local. MFA_REQUIRED_FOR_PRIVILEGED
+// =true|false fuerza el comportamiento en cualquier entorno.
+export function mfaRequiredForPrivileged(): boolean {
+  const raw = env("MFA_REQUIRED_FOR_PRIVILEGED")?.toLowerCase();
+  if (raw === undefined || raw === "") return isProduction();
+  if (raw === "true" || raw === "1") return true;
+  if (raw === "false" || raw === "0") return false;
+  throw new Error(`MFA_REQUIRED_FOR_PRIVILEGED inválido: ${raw} (true|false)`);
+}
