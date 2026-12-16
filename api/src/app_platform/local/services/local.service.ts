@@ -31,6 +31,29 @@ const FOLIO_FIELDS: ReadonlyArray<{
 
 export type LocalWithPalette = Local & { brandPalette: BrandPalette };
 
+// Vista para quien NO tiene local.manage (OWASP B7): identidad y operación
+// diaria que la UI necesita en cualquier rol (encabezado, moneda, zona
+// horaria, formato de ticket, impuesto y redondeo del POS, garantía del
+// recibo -- todo eso ya sale impreso para el cliente). Fuera quedan los
+// folios siguientes y el tope de diferencia de caja sin autorizar: conocer
+// el tope es saber cuánto se puede descuadrar sin que nadie autorice.
+export type PublicLocalConfig = Pick<
+  Local,
+  | "id"
+  | "publicId"
+  | "name"
+  | "address"
+  | "phone"
+  | "logo"
+  | "currency"
+  | "timeZone"
+  | "brandColor"
+  | "defaultTicketSize"
+  | "warrantyClause"
+  | "taxRatePercent"
+  | "cashRoundingUnit"
+> & { brandPalette: BrandPalette };
+
 @singleton()
 export class LocalService {
   constructor(private localDao: LocalDao) {}
@@ -41,6 +64,44 @@ export class LocalService {
 
   async getConfigWithPalette(): Promise<LocalWithPalette> {
     return this.withPalette(await this.getConfig());
+  }
+
+  // GET /local según permiso (OWASP B7): completo solo con local.manage.
+  async getConfigForActor(canManage: boolean): Promise<LocalWithPalette | PublicLocalConfig> {
+    const local = await this.getConfigWithPalette();
+    if (canManage) return local;
+    const {
+      id,
+      publicId,
+      name,
+      address,
+      phone,
+      logo,
+      currency,
+      timeZone,
+      brandColor,
+      defaultTicketSize,
+      warrantyClause,
+      taxRatePercent,
+      cashRoundingUnit,
+      brandPalette,
+    } = local;
+    return {
+      id,
+      publicId,
+      name,
+      address,
+      phone,
+      logo,
+      currency,
+      timeZone,
+      brandColor,
+      defaultTicketSize,
+      warrantyClause,
+      taxRatePercent,
+      cashRoundingUnit,
+      brandPalette,
+    };
   }
 
   async updateConfig(data: UpdateLocalDto): Promise<LocalWithPalette> {

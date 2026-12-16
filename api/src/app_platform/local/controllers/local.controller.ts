@@ -1,6 +1,7 @@
 import { singleton } from "tsyringe";
 import { Request, Response } from "express";
 import { LocalService, LocalValidationError } from "../services/local.service.js";
+import type { AuthenticatedRequest } from "../../../identity/auth/middlewares/auth.middleware.js";
 import { sendError } from "../../../core/http/error-response.js";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
@@ -11,9 +12,14 @@ import { flattenValidationErrors as validationErrors } from "../../../core/commo
 export class LocalController {
   constructor(private localService: LocalService) {}
 
-  get = async (_req: Request, res: Response): Promise<void> => {
+  get = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
-      const config = await this.localService.getConfigWithPalette();
+      // Completo solo con local.manage (o admin de plataforma); el resto
+      // recibe la vista pública sin folios ni tope de caja (OWASP B7).
+      const canManage =
+        req.user?.isPlatformAdmin === true ||
+        (req.user?.permissions?.has("local.manage") ?? false);
+      const config = await this.localService.getConfigForActor(canManage);
       res.status(200).json(config);
     } catch (error) {
       sendError(res, error, 500);
