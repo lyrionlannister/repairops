@@ -25,11 +25,15 @@ Sistema POS multi-tenant para talleres de reparación. Monorepo con API REST (No
 - ESLint, `vitest`
 
 **Infraestructura** (`docker-compose.yaml`)
-- `postgres` (17-alpine)
-- `redis`
+- `postgres` (18-alpine), `redis` (7-alpine)
 - `automation` (n8n, automatizaciones, comparte Postgres con la API)
 - `nginx` (reverse proxy, enrutamiento por dominio)
 - `api` y `client` (builds propios vía Dockerfile)
+- Todas las imágenes están fijadas por versión + digest y los builds usan
+  `pnpm install --frozen-lockfile` con pnpm fijado (OWASP M9): subir una
+  versión es un cambio revisado. La API corre como usuario `node` y el
+  cliente con nginx sin privilegios escuchando en el puerto 8080 (el nginx
+  de borde debe hacer proxy a `client:8080`).
 
 ## Estructura
 

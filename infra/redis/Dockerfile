@@ -1,4 +1,6 @@
-FROM docker.io/library/redis:7-alpine
+# Fijado por versión + digest (OWASP M9). El entrypoint oficial baja
+# privilegios al usuario redis.
+FROM docker.io/library/redis:7.4.12-alpine3.22@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
 
 EXPOSE 6379
 

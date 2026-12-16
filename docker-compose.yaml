@@ -108,14 +108,18 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1/ || exit 1"]
+      # 8080: nginx sin privilegios en el cliente (OWASP M9).
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:8080/ || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
 
   nginx:
-    image: docker.io/library/nginx:alpine
+    # Fijado por versión + digest (OWASP M9). El master sigue root (abre
+    # 80/443 y lee los certs); los workers ya corren como usuario nginx.
+    # La conf de este nginx vive en el servidor (infra/nginx, fuera del repo).
+    image: docker.io/library/nginx:1.31.11-alpine3.24@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     container_name: repairops-nginx
     restart: unless-stopped
     ports:
@@ -140,7 +144,7 @@ services:
       start_period: 10s
 
   certbot:
-    image: docker.io/certbot/dns-cloudflare:latest
+    image: docker.io/certbot/dns-cloudflare:v5.12.0@sha256:6f4e0deeddedbff99d785a14a65fbe1e3e1a5d0486f8ad270a49a8d4113f2d0a
     container_name: repairops-certbot
     restart: unless-stopped
     volumes:
@@ -151,7 +155,7 @@ services:
     entrypoint: /bin/sh -c 'trap exit TERM; while :; do certbot renew --quiet; sleep 12h & wait $${!}; done'
 
   cloudflared:
-    image: docker.io/cloudflare/cloudflared:latest
+    image: docker.io/cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     container_name: repairops-cloudflared
     env_file:
       - ./infra/cloudflared/.env
