@@ -113,5 +113,5 @@ pnpm test         # vitest
 
 `.github/workflows/ci.yml`, dos jobs sobre Node 26 + pnpm:
 
-- **api**: type-check, build, `test:arch`, `schema:check`, `test:unit`, contra un Postgres de servicio.
-- **client**: lint, test, build.
+- **api**: `pnpm audit --audit-level=high`, type-check, build, `test:arch`, `schema:check`, `test:unit`, contra un Postgres de servicio.
+- **client**: `pnpm audit --audit-level=high`, lint, test, build.
