@@ -156,8 +156,9 @@ function makeTenantInvitationDao(): TenantInvitationDao {
 
 function makeEmailVerificationTokenDao(): EmailVerificationTokenDao {
   return {
-    findByTokenHash: vi.fn().mockResolvedValue(null),
+    findPendingForUser: vi.fn().mockResolvedValue(null),
     consume: vi.fn().mockResolvedValue(true),
+    registerFailedAttempt: vi.fn().mockResolvedValue(1),
     create: vi
       .fn()
       .mockImplementation((data: unknown) => Promise.resolve({ id: "1", ...(data as object) })),
@@ -675,68 +676,154 @@ describe("AuthService.register modes", () => {
 });
 
 describe("AuthService.verifyEmail", () => {
-  const makeRow = (overrides: object = {}) =>
-    ({
+  // OWASP M4: correo + código atado al usuario, 1 h de validez, quema tras
+  // 5 fallos, no reutilizable.
+  const CODE = "123456";
+  const makeRow = async (overrides: object = {}) => {
+    const { createHash } = await import("node:crypto");
+    return {
       id: "20",
       userId: "1",
       tenantId: "11111111-1111-1111-1111-111111111111",
-      tokenHash: "abc",
+      tokenHash: createHash("sha256").update(CODE).digest("hex"),
       consumedAt: null,
+      attempts: 0,
       expiresAt: new Date(Date.now() + 3_600_000),
       ...overrides,
-    }) as unknown as import("../../../../src/identity/auth/entities/email-verification-token.entity.js").EmailVerificationToken;
-
-  it("marks the user verified and consumes the token", async () => {
-    const emailVerificationTokenDao = makeEmailVerificationTokenDao();
-    vi.mocked(emailVerificationTokenDao.findByTokenHash).mockResolvedValue(makeRow());
+    } as unknown as import("../../../../src/identity/auth/entities/email-verification-token.entity.js").EmailVerificationToken;
+  };
+  const makeVerifyService = (
+    emailVerificationTokenDao: EmailVerificationTokenDao,
+    user: User | null = makeUser({ emailVerifiedAt: null }),
+  ) => {
     const update = vi.fn().mockResolvedValue(makeUser({ emailVerifiedAt: new Date() }));
-    const userDao = { update } as unknown as UserDao;
-    const service = makeAuthService({ userDao, emailVerificationTokenDao });
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(user),
+      update,
+    } as unknown as UserDao;
+    return { service: makeAuthService({ userDao, emailVerificationTokenDao }), update };
+  };
 
-    const result = await service.verifyEmail("plain-token");
+  it("marks the user verified and consumes the code", async () => {
+    const emailVerificationTokenDao = makeEmailVerificationTokenDao();
+    vi.mocked(emailVerificationTokenDao.findPendingForUser).mockResolvedValue(await makeRow());
+    const { service, update } = makeVerifyService(emailVerificationTokenDao);
+
+    const result = await service.verifyEmail("admin@example.com", CODE);
 
     expect(update).toHaveBeenCalledWith("1", { emailVerifiedAt: expect.any(Date) });
-    expect(emailVerificationTokenDao.consume).toHaveBeenCalledOnce();
+    expect(emailVerificationTokenDao.consume).toHaveBeenCalledWith("20");
     expect(result.emailVerifiedAt).toEqual(expect.any(Date));
   });
 
-  it("rejects a token that doesn't exist", async () => {
+  it("el código de otro usuario no verifica este correo y cuenta como fallo", async () => {
     const emailVerificationTokenDao = makeEmailVerificationTokenDao();
-    vi.mocked(emailVerificationTokenDao.findByTokenHash).mockResolvedValue(null);
-    const service = makeAuthService({
-      userDao: {} as unknown as UserDao,
+    // El código pendiente de ESTE usuario es 123456; se presenta el de otro.
+    vi.mocked(emailVerificationTokenDao.findPendingForUser).mockResolvedValue(await makeRow());
+    const { service, update } = makeVerifyService(emailVerificationTokenDao);
+
+    await expect(service.verifyEmail("admin@example.com", "654321")).rejects.toThrow(
+      "El código de verificación es inválido o expiró",
+    );
+    expect(update).not.toHaveBeenCalled();
+    expect(emailVerificationTokenDao.registerFailedAttempt).toHaveBeenCalledWith("20", 5);
+  });
+
+  it("correo inexistente o ya verificado: mismo mensaje genérico", async () => {
+    const emailVerificationTokenDao = makeEmailVerificationTokenDao();
+    const { service } = makeVerifyService(emailVerificationTokenDao, null);
+    await expect(service.verifyEmail("nadie@example.com", CODE)).rejects.toThrow(
+      "El código de verificación es inválido o expiró",
+    );
+    const verified = makeVerifyService(
       emailVerificationTokenDao,
-    });
-    await expect(service.verifyEmail("nope")).rejects.toThrow(
+      makeUser({ emailVerifiedAt: new Date() }),
+    ).service;
+    await expect(verified.verifyEmail("admin@example.com", CODE)).rejects.toThrow(
       "El código de verificación es inválido o expiró",
     );
   });
 
-  it("rejects an expired token", async () => {
+  it("tras 5 fallos el código se quema y ni el código correcto sirve", async () => {
     const emailVerificationTokenDao = makeEmailVerificationTokenDao();
-    vi.mocked(emailVerificationTokenDao.findByTokenHash).mockResolvedValue(
-      makeRow({ expiresAt: new Date(Date.now() - 1000) }),
+    const row = await makeRow();
+    vi.mocked(emailVerificationTokenDao.findPendingForUser).mockImplementation(async () =>
+      row.consumedAt ? null : row,
     );
-    const service = makeAuthService({
-      userDao: {} as unknown as UserDao,
-      emailVerificationTokenDao,
-    });
-    await expect(service.verifyEmail("old-token")).rejects.toThrow(
-      "El código de verificación es inválido o expiró",
+    // El DAO real quema al llegar al máximo; el mock replica ese efecto.
+    vi.mocked(emailVerificationTokenDao.registerFailedAttempt).mockImplementation(
+      async (_id: string, max: number) => {
+        row.attempts += 1;
+        if (row.attempts >= max) row.consumedAt = new Date();
+        return row.attempts;
+      },
     );
+    const { service, update } = makeVerifyService(emailVerificationTokenDao);
+
+    for (let i = 0; i < 5; i++) {
+      await expect(service.verifyEmail("admin@example.com", "000000")).rejects.toThrow(
+        "inválido o expiró",
+      );
+    }
+    expect(row.consumedAt).not.toBeNull();
+    await expect(service.verifyEmail("admin@example.com", CODE)).rejects.toThrow(
+      "inválido o expiró",
+    );
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it("rejects an already-used token", async () => {
+  it("un código vencido (más de 1 h) no sirve", async () => {
     const emailVerificationTokenDao = makeEmailVerificationTokenDao();
-    vi.mocked(emailVerificationTokenDao.findByTokenHash).mockResolvedValue(
-      makeRow({ consumedAt: new Date() }),
+    vi.mocked(emailVerificationTokenDao.findPendingForUser).mockResolvedValue(
+      await makeRow({ expiresAt: new Date(Date.now() - 1000) }),
     );
-    const service = makeAuthService({
-      userDao: {} as unknown as UserDao,
-      emailVerificationTokenDao,
+    const { service, update } = makeVerifyService(emailVerificationTokenDao);
+    await expect(service.verifyEmail("admin@example.com", CODE)).rejects.toThrow(
+      "inválido o expiró",
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("el código no es reutilizable: el segundo uso se rechaza", async () => {
+    const emailVerificationTokenDao = makeEmailVerificationTokenDao();
+    vi.mocked(emailVerificationTokenDao.findPendingForUser).mockResolvedValue(await makeRow());
+    vi.mocked(emailVerificationTokenDao.consume)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const { service } = makeVerifyService(emailVerificationTokenDao);
+    await service.verifyEmail("admin@example.com", CODE);
+    await expect(service.verifyEmail("admin@example.com", CODE)).rejects.toThrow("ya fue usado");
+  });
+
+  it("el código emitido vence en 1 hora y el enlace lleva correo + código", async () => {
+    const create = vi
+      .fn()
+      .mockImplementation((data: unknown) => Promise.resolve(makeUser(data as object)));
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+      create,
+    } as unknown as UserDao;
+    const emailVerificationTokenDao = makeEmailVerificationTokenDao();
+    resendClientMock.sendVerificationEmail.mockClear();
+    const service = makeAuthService({ userDao, emailVerificationTokenDao });
+    const before = Date.now();
+    await service.register({
+      firstName: "New",
+      lastName: "User",
+      email: "nuevo@example.com",
+      password: "plain-text-password",
     });
-    await expect(service.verifyEmail("used-token")).rejects.toThrow(
-      "El código de verificación es inválido o expiró",
+    const created = vi.mocked(emailVerificationTokenDao.create).mock.calls[0][0] as {
+      expiresAt: Date;
+      attempts: number;
+    };
+    expect(created.attempts).toBe(0);
+    expect(created.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 3_600_000 - 1000);
+    expect(created.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 3_600_000);
+    expect(resendClientMock.sendVerificationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        verifyUrl: expect.stringContaining("email=nuevo%40example.com&code="),
+      }),
     );
   });
 });

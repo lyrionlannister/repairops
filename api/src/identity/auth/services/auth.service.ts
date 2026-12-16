@@ -1,5 +1,5 @@
 import { singleton, inject } from "tsyringe";
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { hash, compare } from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { Repository } from "typeorm";
@@ -55,6 +55,7 @@ import {
   REFRESH_TOKEN_MAX_AGE_MS,
   SESSION_ABSOLUTE_MAX_AGE_MS,
   EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS,
+  EMAIL_VERIFICATION_MAX_ATTEMPTS,
   MFA_CHALLENGE_PURPOSE,
   MFA_CHALLENGE_MAX_AGE,
 } from "../constants/auth.constants.js";
@@ -738,18 +739,44 @@ export class AuthService {
     }
   }
 
-  // Consume el código de verificación (sin sesión necesaria: el usuario
-  // puede tipearlo o pegar el link con ?code= desde otro dispositivo/
-  // navegador). Igual forma que refreshSession: se resuelve el tenant desde
-  // la fila del token, no del JWT.
-  async verifyEmail(code: string): Promise<SessionUser> {
-    const row = await this.emailVerificationTokenDao.findByTokenHash(hashToken(code));
-    if (!row || row.consumedAt !== null || row.expiresAt.getTime() <= Date.now()) {
-      throw new BusinessError("El código de verificación es inválido o expiró.");
+  // Consume el código de verificación atado al usuario (OWASP M4): pide
+  // correo + código, sin sesión necesaria (el usuario puede tipearlo o
+  // abrir el link con ?email=&code= desde otro dispositivo). El código de
+  // otro usuario no verifica este correo, vence a la hora y se quema tras
+  // EMAIL_VERIFICATION_MAX_ATTEMPTS fallos. Mensaje genérico único: no se
+  // distingue correo inexistente, código equivocado o código vencido.
+  async verifyEmail(email: string, code: string): Promise<SessionUser> {
+    const invalid = () => new BusinessError("El código de verificación es inválido o expiró.");
+    const user = await allowSystemScope(() =>
+      this.userDao.findByEmailAcrossTenants(normalizeEmail(email)),
+    );
+    if (!user || user.emailVerifiedAt) throw invalid();
+
+    const row = await this.emailVerificationTokenDao.findPendingForUser(user.id, user.tenantId);
+    if (
+      !row ||
+      row.expiresAt.getTime() <= Date.now() ||
+      row.attempts >= EMAIL_VERIFICATION_MAX_ATTEMPTS
+    ) {
+      throw invalid();
+    }
+
+    const presentedHash = Buffer.from(hashToken(code));
+    const storedHash = Buffer.from(row.tokenHash);
+    const matches =
+      presentedHash.length === storedHash.length && timingSafeEqual(presentedHash, storedHash);
+    if (!matches) {
+      // El fallo cuenta contra ESTE código y al llegar al máximo se quema:
+      // adivinar deja de ser viable aunque se rote de IP.
+      await this.emailVerificationTokenDao.registerFailedAttempt(
+        row.id,
+        EMAIL_VERIFICATION_MAX_ATTEMPTS,
+      );
+      throw invalid();
     }
 
     return runWithTenant(row.tenantId, async () => {
-      const consumed = await this.emailVerificationTokenDao.consume(hashToken(code));
+      const consumed = await this.emailVerificationTokenDao.consume(row.id);
       if (!consumed) {
         throw new BusinessError("El código de verificación ya fue usado.");
       }
@@ -795,37 +822,22 @@ export class AuthService {
   // (ver resend.client.ts) -- solo una falla de DB al guardar el token
   // propaga, y la decisión de qué hacer con eso es de quien llama.
   private async issueEmailVerification(user: User): Promise<void> {
-    // Código numérico (no un link de 256 bits): el owner puede confirmar
-    // desde el botón del correo (precarga el código) o tipeándolo a mano
-    // si abre el correo en otro dispositivo/navegador sin la sesión del
-    // registro. Por la baja entropía (1 en un millón), verifyEmail() va
-    // detrás de un rate limit por IP (ver routes/auth.routes.ts).
-    //
-    // token_hash es único en toda la tabla (no por usuario): con suficientes
-    // códigos pendientes a la vez, dos personas distintas pueden sortear el
-    // mismo número. Mismo patrón que RepairNoteService.create con public_ref:
-    // ante el choque se reintenta con otro código en vez de propagar el error.
-    let code: string;
-    for (let attempt = 1; ; attempt++) {
-      code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-      try {
-        await this.emailVerificationTokenDao.create({
-          tenantId: user.tenantId,
-          userId: user.id,
-          tokenHash: hashToken(code),
-          expiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS),
-          consumedAt: null,
-        });
-        break;
-      } catch (error) {
-        const isCodeCollision =
-          (error as { code?: string; constraint?: string }).code === "23505" &&
-          (error as { constraint?: string }).constraint ===
-            "UQ_email_verification_tokens_token_hash";
-        if (!isCodeCollision || attempt >= 5) throw error;
-      }
-    }
-    const verifyUrl = `${optionalEnv("CLIENT_URL", "http://localhost:5173")}/identity/verify-email?code=${code}`;
+    // Código numérico atado al usuario (OWASP M4): el owner confirma desde
+    // el botón del correo (precarga correo + código) o tipeándolos si abre
+    // el correo en otro dispositivo. token_hash ya no es único global, así
+    // que no hay choque posible entre usuarios ni reintentos que hacer.
+    const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+    await this.emailVerificationTokenDao.create({
+      tenantId: user.tenantId,
+      userId: user.id,
+      tokenHash: hashToken(code),
+      expiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS),
+      consumedAt: null,
+      attempts: 0,
+    });
+    const verifyUrl =
+      `${optionalEnv("CLIENT_URL", "http://localhost:5173")}/identity/verify-email` +
+      `?email=${encodeURIComponent(user.email)}&code=${code}`;
     await sendVerificationEmail({ to: user.email, firstName: user.firstName, code, verifyUrl });
   }
 

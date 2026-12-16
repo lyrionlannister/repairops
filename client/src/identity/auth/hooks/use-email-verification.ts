@@ -11,10 +11,25 @@ export const useEmailVerification = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { apiClient } = useApiClient();
-  // Precarga el código si vino del botón del correo, pero nunca confirma
-  // sola al cargar: necesita el clic (ver resend.client.ts -- evita que un
-  // escaneo automático de seguridad del correo queme el código).
+  // Precarga correo + código si vinieron del botón del correo (el código
+  // está atado al usuario, OWASP M4), pero nunca confirma sola al cargar:
+  // necesita el clic (ver resend.client.ts -- evita que un escaneo
+  // automático de seguridad del correo queme el código). Sin correo en el
+  // enlace, se precarga el de la sesión del registro si existe; si no, lo
+  // escribe el usuario en pantalla.
   const [code, setCode] = useState(searchParams.get("code") ?? "");
+  const [email, setEmail] = useState(() => {
+    const fromLink = searchParams.get("email");
+    if (fromLink) return fromLink;
+    try {
+      const stored = JSON.parse(sessionStorage.getItem("user") ?? "null") as {
+        email?: string;
+      } | null;
+      return stored?.email ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
@@ -37,7 +52,7 @@ export const useEmailVerification = () => {
       const response = await apiClient("/auth/verify-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ email: email.trim(), code }),
       });
       if (!response.ok) {
         const errorData = await safeReadJson<{ error?: string }>(response);
@@ -84,5 +99,5 @@ export const useEmailVerification = () => {
     }
   };
 
-  return { code, setCode, status, error, confirm, resend, resending, resent };
+  return { code, setCode, email, setEmail, status, error, confirm, resend, resending, resent };
 };

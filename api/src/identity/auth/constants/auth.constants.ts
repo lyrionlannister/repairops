@@ -39,8 +39,14 @@ export const REFRESH_TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // volver a iniciar sesión con contraseña (y MFA si aplica).
 export const SESSION_ABSOLUTE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
-// Enlace de verificación de correo: 24 horas, de un solo uso.
-export const EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// Código de verificación de correo: 1 hora, de un solo uso y atado al
+// usuario (OWASP M4: se verifica con correo + código, no solo el código).
+export const EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS = 60 * 60 * 1000;
+
+// Intentos fallidos por código antes de quemarlo (OWASP M4): con 6 dígitos,
+// 5 intentos por código emitido hacen inviable adivinarlo; el rate limit por
+// IP queda como segunda barrera.
+export const EMAIL_VERIFICATION_MAX_ATTEMPTS = 5;
 
 // Enlace para restablecer contraseña: 1 hora, de un solo uso.
 export const PASSWORD_RESET_TOKEN_MAX_AGE_MS = 60 * 60 * 1000;
