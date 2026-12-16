@@ -1,5 +1,5 @@
 import { singleton } from "tsyringe";
-import { compare } from "bcryptjs";
+import { verifyPassword } from "../helpers/password.js";
 import { UserDao } from "../daos/user.dao.js";
 import { UserRoleDao } from "../daos/user-role.dao.js";
 import { UserMfaDao } from "../daos/user-mfa.dao.js";
@@ -335,7 +335,7 @@ export class MfaService {
   }
 
   private async assertPassword(user: User, password: string): Promise<void> {
-    if (!(await compare(password, user.password))) {
+    if (!(await verifyPassword(password, user.password))) {
       throw new BusinessError("La contraseña no es correcta.");
     }
   }

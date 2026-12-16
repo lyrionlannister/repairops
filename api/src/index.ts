@@ -15,6 +15,11 @@ import { PlatformAdminBootstrapService } from "./identity/auth/services/platform
 import { ChatRealtimeService } from "./messaging/chats/services/chat-realtime.service.js";
 import { MonitoringRealtimeService } from "./app_platform/monitoring/services/monitoring-realtime.service.js";
 import { HealthController } from "./app_platform/monitoring/controllers/health.controller.js";
+import { requireJwtSecret } from "./identity/auth/jwt-secret.js";
+
+// Fortaleza de JWT_SECRET validada al arrancar (OWASP B3): si falta, es
+// corta o es un placeholder en producción, el proceso no levanta.
+requireJwtSecret();
 
 const app = express();
 const port = optionalEnvNumber("PORT", 3000);

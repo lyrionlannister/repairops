@@ -1,5 +1,4 @@
-import jwt from "jsonwebtoken";
-import { requireJwtSecret } from "../../src/identity/auth/jwt-secret.js";
+import { signJwt } from "../../src/identity/auth/jwt-secret.js";
 import type { UserRole } from "../../src/identity/auth/entities/user.entity.js";
 import {
   ROLE_PERMISSIONS,
@@ -89,9 +88,9 @@ export async function setupStaff(
     }
     userIds[role] = id;
     userPublicIds[role] = publicId;
-    tokens[role] = jwt.sign(
+    tokens[role] = signJwt(
       { id: publicId, email: `${role}@x.com`, tenantId: tenantPublicId },
-      requireJwtSecret(),
+      "15m",
     );
   }
   return {

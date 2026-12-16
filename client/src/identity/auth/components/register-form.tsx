@@ -107,7 +107,7 @@ export const RegisterForm: React.FC = () => {
                 <div className="relative">
                   <Input
                     type={showPassword ? "text" : "password"}
-                    placeholder="Mínimo 8 caracteres"
+                    placeholder="Mínimo 12 caracteres"
                     name="password"
                     value={formData.password}
                     onChange={handleChange}

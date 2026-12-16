@@ -1,11 +1,8 @@
 import { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
-import { requireJwtSecret } from "../jwt-secret.js";
+import { verifyJwt } from "../jwt-secret.js";
 import type { UserRole } from "../entities/user.entity.js";
 import type { Permission } from "../../authz/permissions.js";
 import { ACCESS_TOKEN_COOKIE } from "../constants/auth.constants.js";
-
-const { verify } = jwt;
 
 // El JWT solo prueba identidad (public_id del usuario y del tenant, email): ningun id
 // interno viaja en el token. id, tenantId, roles, permisos y el flag de plataforma los completa
@@ -52,7 +49,7 @@ export const authMiddleware = (
   }
 
   try {
-    const decoded = verify(token, requireJwtSecret());
+    const decoded = verifyJwt(token);
     const { id, email, tenantId, purpose } = decoded as {
       id: string;
       email: string;

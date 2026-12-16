@@ -1,4 +1,5 @@
 import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsNotCommonPassword, MaxPasswordBytes, PASSWORD_MIN_LENGTH } from "../helpers/password.js";
 
 export class RegisterUserDto {
   @IsNotEmpty({ message: "Nombre requerido" })
@@ -15,7 +16,11 @@ export class RegisterUserDto {
 
   @IsNotEmpty({ message: "Contraseña requerida" })
   @IsString({ message: "Contraseña debe ser texto" })
-  @MinLength(8, { message: "Contraseña debe tener al menos 8 caracteres" })
+  @MinLength(PASSWORD_MIN_LENGTH, {
+    message: `Contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres`,
+  })
+  @MaxPasswordBytes()
+  @IsNotCommonPassword()
   password!: string;
 
   // Solo en modo `invite`: token de invitación de un solo uso.

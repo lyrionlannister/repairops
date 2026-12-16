@@ -360,7 +360,18 @@ describe("AuthService.login", () => {
     });
     const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
 
-    expect(Object.keys(payload).sort()).toEqual(["email", "exp", "iat", "id", "tenantId"]);
+    // iss/aud fijados (OWASP B3); sigue sin roles ni flag de plataforma.
+    expect(Object.keys(payload).sort()).toEqual([
+      "aud",
+      "email",
+      "exp",
+      "iat",
+      "id",
+      "iss",
+      "tenantId",
+    ]);
+    expect(payload.iss).toBe("repairops-api");
+    expect(payload.aud).toBe("repairops-client");
     expect(payload.id).toBe("01a205b6-ac88-71bd-9308-81a096468dfb");
     expect(payload.tenantId).toBe("01a205b6-0000-7000-8000-00000000aaaa");
   });
@@ -461,7 +472,7 @@ describe("AuthService.register", () => {
         email: "admin@example.com",
         password: "whatever123",
       }),
-    ).rejects.toThrow("Correo electrónico ya registrado");
+    ).rejects.toThrow("No pudimos completar el registro con ese correo");
     expect(tenantRepository.save).not.toHaveBeenCalled();
   });
 });
@@ -723,7 +734,7 @@ describe("AuthService.register modes", () => {
       tenantInvitationDao: { consume } as unknown as TenantInvitationDao,
     });
     await expect(service.register({ ...basePayload, invitationToken: "tok123" })).rejects.toThrow(
-      "Correo electrónico ya registrado",
+      "No pudimos completar el registro con ese correo",
     );
     expect(consume).not.toHaveBeenCalled();
   });

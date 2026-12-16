@@ -1,12 +1,9 @@
 import type { IncomingMessage } from "node:http";
-import jwt from "jsonwebtoken";
-import { requireJwtSecret } from "../../identity/auth/jwt-secret.js";
+import { verifyJwt } from "../../identity/auth/jwt-secret.js";
 import { ACCESS_TOKEN_COOKIE } from "../../identity/auth/constants/auth.constants.js";
 import { isMfaEnrollmentBlocked, loadAccess } from "../tenancy/tenant.middleware.js";
 import { effectivePermissionsFromSets, toPermissions } from "../../identity/authz/permissions.js";
 import type { Permission } from "../../identity/authz/permissions.js";
-
-const { verify } = jwt;
 
 export interface SocketActor {
   tenantId: string;
@@ -82,7 +79,7 @@ export async function authenticateSocket(req: IncomingMessage): Promise<SocketAc
     req.headers.authorization?.split(" ")[1] ?? readCookie(req.headers.cookie, ACCESS_TOKEN_COOKIE);
   if (!token) return null;
   try {
-    const decoded = verify(token, requireJwtSecret()) as {
+    const decoded = verifyJwt(token) as {
       id: string;
       tenantId: string;
       purpose?: string;

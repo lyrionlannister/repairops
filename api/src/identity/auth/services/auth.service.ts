@@ -1,7 +1,5 @@
 import { singleton, inject } from "tsyringe";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { hash, compare } from "bcryptjs";
-import jwt from "jsonwebtoken";
 import { Repository } from "typeorm";
 import { UserDao } from "../daos/user.dao.js";
 import { UserRoleDao } from "../daos/user-role.dao.js";
@@ -24,7 +22,12 @@ import { UpdateEmployeeDto } from "../dtos/update-employee.dto.js";
 import { User } from "../entities/user.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { repositoryToken } from "../../../core/di/repository-token.js";
-import { requireJwtSecret } from "../jwt-secret.js";
+import { signJwt, verifyJwt } from "../jwt-secret.js";
+import {
+  hashPassword,
+  verifyPassword,
+  verifyPasswordOrDummy,
+} from "../helpers/password.js";
 import {
   allowSystemScope,
   getRequestActor,
@@ -63,11 +66,15 @@ import {
 import { MfaService } from "./mfa.service.js";
 import { UserMfaDao } from "../daos/user-mfa.dao.js";
 
-const { sign, verify } = jwt;
-
 // Solo se guarda el hash SHA-256 de un token opaco (refresh o invitación):
 // si la base se filtra, los tokens no sirven sin el valor en claro.
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
+
+// Registro público con correo duplicado (OWASP B3): el flujo devuelve
+// sesión inmediata, así que no se puede fingir un éxito genérico sin
+// romper la UX; lo que sí se puede es no confirmar que el correo existe.
+const REGISTER_DUPLICATE_EMAIL_MESSAGE =
+  "No pudimos completar el registro con ese correo. Si ya tienes una cuenta, inicia sesión o recupera tu contraseña.";
 
 export class UserRoleRuleError extends Error {}
 
@@ -158,7 +165,9 @@ export class AuthService {
         this.userDao.findByEmailAcrossTenants(normalizeEmail(data.email)),
       );
       if (existingUser) {
-        throw new BusinessError("Correo electrónico ya registrado");
+        // Genérico (OWASP B3): no se confirma si el correo ya existe; el
+        // mensaje igual orienta a quien sí tiene cuenta.
+        throw new BusinessError(REGISTER_DUPLICATE_EMAIL_MESSAGE);
       }
       // Consumo atómico ANTES de crear el tenant (OWASP M5): el UPDATE
       // condicional es el candado -- de dos registros paralelos con la
@@ -171,7 +180,7 @@ export class AuthService {
         throw new BusinessError("Invitación inválida o expirada.", 403);
       }
     }
-    const { owner, tenant } = await this.createTenantWithOwner(data, false, false);
+    const { owner, tenant } = await this.createTenantWithOwner(data, false, false, true);
     const session = await this.issueSession(owner, tenant);
     try {
       await this.issueEmailVerification(owner);
@@ -242,6 +251,9 @@ export class AuthService {
     data: RegisterUserDto,
     isPlatformAdmin: boolean,
     autoVerifyEmail: boolean,
+    // Solo el registro público: ahí el duplicado no se confirma (OWASP B3).
+    // El alta por platform-admin sí lo dice, es un contexto administrativo.
+    genericDuplicateEmail = false,
   ): Promise<{ owner: User; tenant: Tenant }> {
     // "Foo@x.com" y "foo@x.com" son el mismo login: se normaliza una sola vez
     // acá y toda la función de acá en adelante usa data.email ya normalizado.
@@ -255,7 +267,11 @@ export class AuthService {
       this.userDao.findByEmailAcrossTenants(data.email),
     );
     if (existingUser) {
-      throw new BusinessError("Correo electrónico ya registrado");
+      throw new BusinessError(
+        genericDuplicateEmail
+          ? REGISTER_DUPLICATE_EMAIL_MESSAGE
+          : "Correo electrónico ya registrado",
+      );
     }
 
     const tenant = await allowSystemScope(() =>
@@ -282,7 +298,7 @@ export class AuthService {
         await this.billingService.startSubscriptionWithoutPlan(stripeCustomerId);
       }
 
-      const hashedPassword = await hash(data.password, 10);
+      const hashedPassword = await hashPassword(data.password);
 
       const owner = await this.userDao.create({
         firstName: data.firstName,
@@ -346,7 +362,7 @@ export class AuthService {
       data.primaryBranchId,
     );
 
-    const hashedPassword = await hash(data.password, 10);
+    const hashedPassword = await hashPassword(data.password);
 
     const user = await this.planLimitService.withCapacity("users", async () => {
       const created = await this.userDao.create({
@@ -420,7 +436,7 @@ export class AuthService {
       payCycle: data.payCycle ?? null,
     };
     if (data.password) {
-      updatePayload.password = await hash(data.password, 10);
+      updatePayload.password = await hashPassword(data.password);
     }
 
     const user = await runInTransaction(async () => {
@@ -555,6 +571,10 @@ export class AuthService {
     const email = normalizeEmail(data.email);
     const user = await allowSystemScope(() => this.userDao.findByEmailAcrossTenants(email));
     if (!user) {
+      // Compare contra hash señuelo (OWASP B3): sin esto, el correo
+      // inexistente respondía al instante y el existente tardaba lo que
+      // tarda bcrypt -- el tiempo delataba qué correos están registrados.
+      await verifyPasswordOrDummy(data.password, null);
       await this.auditLogService.record({
         tenantId: null,
         actorEmail: data.email,
@@ -566,7 +586,7 @@ export class AuthService {
     }
 
     return runWithTenant(user.tenantId, async () => {
-      const isPasswordValid = await compare(data.password, user.password);
+      const isPasswordValid = await verifyPassword(data.password, user.password);
       if (!isPasswordValid) {
         await this.auditLogService.record({
           tenantId: user.tenantId,
@@ -603,15 +623,14 @@ export class AuthService {
         });
         return {
           mfaRequired: true as const,
-          challengeToken: sign(
+          challengeToken: signJwt(
             {
               id: user.publicId,
               email: user.email,
               tenantId: tenantForChallenge.publicId,
               purpose: MFA_CHALLENGE_PURPOSE,
             },
-            requireJwtSecret(),
-            { expiresIn: MFA_CHALLENGE_MAX_AGE },
+            MFA_CHALLENGE_MAX_AGE,
           ),
         };
       }
@@ -647,7 +666,7 @@ export class AuthService {
   ): Promise<{ user: SessionUser; token: string; refreshToken: string }> {
     let claims: { id?: string; tenantId?: string; purpose?: string };
     try {
-      claims = verify(challengeToken, requireJwtSecret()) as typeof claims;
+      claims = verifyJwt(challengeToken) as typeof claims;
     } catch {
       throw new BusinessError("La sesión de verificación expiró. Inicia sesión de nuevo.");
     }
@@ -886,11 +905,7 @@ export class AuthService {
   }
 
   private signToken(user: User, tenant: Tenant): string {
-    return sign(
-      { id: user.publicId, email: user.email, tenantId: tenant.publicId },
-      requireJwtSecret(),
-      { expiresIn: "15m" },
-    );
+    return signJwt({ id: user.publicId, email: user.email, tenantId: tenant.publicId }, "15m");
   }
 
   private async toSessionUser(user: User): Promise<SessionUser> {
