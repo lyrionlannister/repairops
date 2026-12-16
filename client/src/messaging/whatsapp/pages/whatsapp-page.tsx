@@ -1,10 +1,8 @@
-import { RefreshCw } from "lucide-react";
-
-import { Button } from "@ui/button/button";
 import { PageShell } from "@common/components/page-shell/page-shell";
 
 import { useWhatsappPage } from "../hooks/use-whatsapp-page";
-import { TemplateCatalogSection } from "../components/template-catalog-section";
+import { WhatsappTemplatesSection } from "../components/whatsapp-templates-section";
+import { TemplateUsageSection } from "../components/template-usage-section";
 import { ConnectAccountModal } from "../components/connect-account-modal";
 import { AccountStatusCard } from "../components/account-status-card";
 import { WhatsappPackagesSection } from "../../../app_platform/billing/components/whatsapp-packages-section";
@@ -15,13 +13,7 @@ export const WhatsappPage = () => {
   return (
     <PageShell
       title="WhatsApp"
-      description="Tu cuenta oficial de WhatsApp Business y las plantillas aprobadas por Meta."
-      action={
-        <Button variant="outline" onClick={page.sync} disabled={page.templatesLoading}>
-          <RefreshCw className={`mr-1.5 size-4 ${page.templatesLoading ? "animate-spin" : ""}`} />
-          {page.templatesLoading ? "Sincronizando..." : "Sincronizar con Meta"}
-        </Button>
-      }
+      description="Tu cuenta de WhatsApp Business, sus plantillas y los envíos automáticos."
     >
       <AccountStatusCard
         account={page.account}
@@ -52,29 +44,24 @@ export const WhatsappPage = () => {
         onSubmit={page.submitConnect}
       />
 
-      {/* key: remontar al conectar cuenta propia recarga las plantillas que el backend copió. */}
-      <TemplateCatalogSection
-        key={page.catalogReadOnly ? "read-only" : "manageable"}
+      {/* key: al conectar la cuenta propia cambia el origen de las plantillas y hay que recargarlas. */}
+      <WhatsappTemplatesSection
+        key={page.ownAccount ? "own" : "platform"}
         scope="tenant"
-        title="Plantillas de la empresa"
+        title="Plantillas"
         description={
-          page.catalogReadOnly
-            ? page.canConnect
-              ? "Plantillas del sistema que usa la cuenta piloto compartida. Conecta tu propia cuenta para administrarlas."
-              : "Plantillas del sistema que usa la cuenta piloto compartida de la plataforma."
-            : "Plantillas de tu taller. Se sincronizan con tu cuenta de WhatsApp Business."
+          page.ownAccount
+            ? "Plantillas de tu cuenta de WhatsApp Business. Meta revisa cada cambio antes de aprobarla."
+            : "Plantillas de la cuenta de la plataforma que puedes usar en tus envíos."
         }
-        readOnly={page.catalogReadOnly}
-        statusByEntryId={page.statusByEntryId}
+        readOnlyNotice={
+          page.canConnect
+            ? "Para crear o editar plantillas propias conecta tu cuenta de WhatsApp Business."
+            : undefined
+        }
       />
 
-      {page.canManageSystemTemplates && (
-        <TemplateCatalogSection
-          scope="system"
-          title="Plantillas de sistema"
-          description="Plantillas generales del sistema, compartidas por todos los talleres. Aún sin sincronizar con Meta."
-        />
-      )}
+      <TemplateUsageSection key={page.ownAccount ? "own-usage" : "platform-usage"} ownAccount={page.ownAccount} />
     </PageShell>
   );
 };
