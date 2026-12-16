@@ -86,3 +86,48 @@ export function n8nLegacyGlobalTokenEnabled(): boolean {
   if (raw === "true" || raw === "1") return true;
   throw new Error(`N8N_LEGACY_GLOBAL_TOKEN inválido: ${raw} (true|false)`);
 }
+
+// Orígenes CORS (OWASP B2): CORS_ALLOWED_ORIGINS es una lista separada por
+// comas de orígenes exactos (https://app.ejemplo.com, sin ruta). Sin la
+// variable: fuera de producción quedan los orígenes de desarrollo de
+// siempre (Vite en :4300 y el host local); en producción la lista queda
+// vacía, o sea solo mismo origen (el cliente de producción llama a /api/v1
+// relativo, no necesita CORS) hasta que el operador declare los dominios
+// reales de cada país. La misma lista autoriza el Origin de los sockets.
+const DEV_CORS_ORIGINS = ["http://localhost:4300", "https://app.kaltra.local"];
+
+export function parseCorsAllowedOrigins(
+  raw: string | undefined,
+  production: boolean,
+): string[] {
+  const configured = (raw ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (configured.length === 0) return production ? [] : [...DEV_CORS_ORIGINS];
+  return configured.map((origin) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error(`CORS_ALLOWED_ORIGINS inválido: ${origin} no es un origen válido`);
+    }
+    if (
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+      parsed.pathname !== "/" ||
+      parsed.search ||
+      parsed.hash ||
+      parsed.username ||
+      parsed.password
+    ) {
+      throw new Error(
+        `CORS_ALLOWED_ORIGINS inválido: ${origin} debe ser un origen http(s) sin ruta ni credenciales`,
+      );
+    }
+    return parsed.origin;
+  });
+}
+
+export function corsAllowedOrigins(): string[] {
+  return parseCorsAllowedOrigins(env("CORS_ALLOWED_ORIGINS"), isProduction());
+}

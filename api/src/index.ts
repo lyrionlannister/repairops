@@ -3,7 +3,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import AppDataSource from "./core/config/data-source.js";
-import { optionalEnvNumber } from "./core/config/env.js";
+import { corsAllowedOrigins, optionalEnvNumber } from "./core/config/env.js";
 import { registerRepositories } from "./core/di/register-repositories.js";
 import { registerRoutes } from "./core/http/register-routes.js";
 import { globalRateLimit } from "./core/http/rate-limit.js";
@@ -18,7 +18,9 @@ import { HealthController } from "./app_platform/monitoring/controllers/health.c
 
 const app = express();
 const port = optionalEnvNumber("PORT", 3000);
-const allowedOrigins = ["http://localhost:4300", "https://app.kaltra.local"];
+// CORS por entorno (OWASP B2): CORS_ALLOWED_ORIGINS manda; sin ella, en
+// producción solo mismo origen y en desarrollo los orígenes locales.
+const allowedOrigins = corsAllowedOrigins();
 
 // Un solo nginx delante de la API en despliegue (ver docker-compose.yaml):
 // req.ip es la IP real del cliente y el rate limiting la usa como clave.
