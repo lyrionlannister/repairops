@@ -65,6 +65,7 @@ import { PasswordResetToken } from "../../identity/auth/entities/password-reset-
 import { UserMfa } from "../../identity/auth/entities/user-mfa.entity.js";
 import { UserMfaRecoveryCode } from "../../identity/auth/entities/user-mfa-recovery-code.entity.js";
 import { EmailVerificationToken } from "../../identity/auth/entities/email-verification-token.entity.js";
+import { TenantN8nToken } from "../../messaging/n8n/entities/tenant-n8n-token.entity.js";
 import { optionalEnv, optionalEnvNumber, requiredEnv } from "./env.js";
 
 // Opciones compartidas por el DataSource de la app/tests (sin `migrations`, para que
@@ -149,6 +150,7 @@ export const appDataSourceOptions: DataSourceOptions = {
     PasswordResetToken,
     UserMfa,
     UserMfaRecoveryCode,
+    TenantN8nToken,
   ],
 };
 

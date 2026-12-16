@@ -30,6 +30,7 @@ export const AUDIT_ACTIONS = {
   SALES_CREATED: "sales.created",
   SALES_PRICE_SET: "sales.price_set",
   MONITORING_JOB_RETRIED: "monitoring.job_retried",
+  N8N_TOKEN_ROTATED: "n8n.token_rotated",
   SALES_UPDATED: "sales.updated",
 } as const;
 

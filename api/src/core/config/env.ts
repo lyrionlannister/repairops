@@ -50,3 +50,16 @@ export function mfaRequiredForPrivileged(): boolean {
   if (raw === "false" || raw === "0") return false;
   throw new Error(`MFA_REQUIRED_FOR_PRIVILEGED inválido: ${raw} (true|false)`);
 }
+
+// Token interno de n8n (OWASP M1): cada taller tiene el suyo (tabla
+// tenant_n8n_tokens) y el tenant se deriva del token, no del header. El
+// secreto global N8N_INTERNAL_TOKEN de los workflows viejos solo sigue
+// válido si N8N_LEGACY_GLOBAL_TOKEN=true explícito (ventana de migración:
+// generar el token por tenant, actualizar los workflows y apagarlo).
+// Apagado por defecto en todo entorno, producción incluida.
+export function n8nLegacyGlobalTokenEnabled(): boolean {
+  const raw = env("N8N_LEGACY_GLOBAL_TOKEN")?.toLowerCase();
+  if (raw === undefined || raw === "" || raw === "false" || raw === "0") return false;
+  if (raw === "true" || raw === "1") return true;
+  throw new Error(`N8N_LEGACY_GLOBAL_TOKEN inválido: ${raw} (true|false)`);
+}

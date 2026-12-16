@@ -4,6 +4,7 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { ImportStagingService } from "../services/import-staging.service.js";
 import { triggerImportStagingWorkflow } from "../trigger-workflow.js";
+import { N8nTenantTokenService } from "../../../messaging/n8n/services/n8n-tenant-token.service.js";
 import { UpdateStagingRowsDto } from "../dtos/update-staging-rows.dto.js";
 import { ImportStagingCallbackDto } from "../dtos/import-staging-callback.dto.js";
 import { ImportStagingProgressDto } from "../dtos/import-staging-progress.dto.js";
@@ -20,7 +21,10 @@ const SSE_TIMEOUT_MS = 10 * 60 * 1000;
 
 @singleton()
 export class ImportStagingController {
-  constructor(private service: ImportStagingService) {}
+  constructor(
+    private service: ImportStagingService,
+    private n8nTenantTokenService: N8nTenantTokenService,
+  ) {}
 
   upload = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -59,12 +63,16 @@ export class ImportStagingController {
       }
 
       try {
+        // Token efímero del tenant para el callback (OWASP M1): ya no viaja
+        // el secreto global en el formulario.
+        const internalToken = await this.n8nTenantTokenService.issueImportToken(tenantId);
         await triggerImportStagingWorkflow({
           tenantId,
           tenantPublicId,
           importId,
           fileName,
           fileBuffer: req.body,
+          internalToken,
         });
       } catch (error) {
         console.error("[import-staging] Error disparando workflow n8n:", error);
@@ -203,9 +211,9 @@ export class ImportStagingController {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
       }
-      // El tenant es el del header X-Tenant-Public-Id (ya validado por
-      // requireTenantFromHeader); el tenantId del body solo se acepta si
-      // coincide con ese tenant, nunca se confía en el body solo.
+      // El tenant es el dueño del token interno (OWASP M1); el tenantId del
+      // body solo se acepta si coincide con ese tenant, nunca se confía en
+      // el body solo.
       const tenantId = getCurrentTenantId();
       if (dto.tenantId !== tenantId) {
         res
@@ -232,9 +240,9 @@ export class ImportStagingController {
         res.status(400).json({ error: "Se requiere rows o error" });
         return;
       }
-      // El tenant es el del header X-Tenant-Public-Id (ya validado por
-      // requireTenantFromHeader); el tenantId del body solo se acepta si
-      // coincide con ese tenant, nunca se confía en el body solo.
+      // El tenant es el dueño del token interno (OWASP M1); el tenantId del
+      // body solo se acepta si coincide con ese tenant, nunca se confía en
+      // el body solo.
       const tenantId = getCurrentTenantId();
       if (dto.tenantId !== tenantId) {
         res

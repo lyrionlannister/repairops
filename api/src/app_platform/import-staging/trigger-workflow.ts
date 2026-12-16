@@ -20,6 +20,9 @@ export async function triggerImportStagingWorkflow(params: {
   importId: string;
   fileName: string;
   fileBuffer: Buffer;
+  // Token interno efímero del tenant (OWASP M1): lo emite el controller por
+  // importación; el workflow lo devuelve en X-Internal-Token al callback.
+  internalToken: string;
 }): Promise<void> {
   const form = new FormData();
   form.set("tenantId", params.tenantId);
@@ -27,7 +30,7 @@ export async function triggerImportStagingWorkflow(params: {
   form.set("importId", params.importId);
   form.set("callbackUrl", `${API_INTERNAL_URL}/api/v1/import-staging/callback`);
   form.set("progressUrl", `${API_INTERNAL_URL}/api/v1/import-staging/progress`);
-  form.set("internalToken", optionalEnv("N8N_INTERNAL_TOKEN", ""));
+  form.set("internalToken", params.internalToken);
   form.set("file", new Blob([new Uint8Array(params.fileBuffer)]), params.fileName);
 
   const response = await fetch(WEBHOOK_URL, { method: "POST", body: form });
