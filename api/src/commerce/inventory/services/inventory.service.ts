@@ -108,7 +108,10 @@ export class InventoryService {
     return { ...page, items: await this.withAvailability(page.items) };
   }
 
-  async lookup(filters: InventoryFilters, limit: number): Promise<Array<InventoryItem & { available: number }>> {
+  async lookup(
+    filters: InventoryFilters,
+    limit: number,
+  ): Promise<Array<InventoryItem & { available: number }>> {
     return this.withAvailability(await this.itemDao.lookup(filters, limit));
   }
 
@@ -116,14 +119,24 @@ export class InventoryService {
     return this.itemDao.stats(filters);
   }
 
-  async getMovementsPage(inventoryItemId: string, request: PageRequest): Promise<Page<InventoryMovement>> {
+  async getMovementsPage(
+    inventoryItemId: string,
+    request: PageRequest,
+  ): Promise<Page<InventoryMovement>> {
     return this.movementDao.findPageByItem(inventoryItemId, request);
   }
 
-  private async withAvailability(items: InventoryItem[]): Promise<Array<InventoryItem & { available: number }>> {
-    const reserved = await this.reservationDao.sumActiveQuantityByItem(items.map((item) => String(item.id)));
+  private async withAvailability(
+    items: InventoryItem[],
+  ): Promise<Array<InventoryItem & { available: number }>> {
+    const reserved = await this.reservationDao.sumActiveQuantityByItem(
+      items.map((item) => String(item.id)),
+    );
     return items.map((item) =>
-      hideCostsUnlessAllowed({ ...item, available: item.quantityOnHand - (reserved.get(String(item.id)) ?? 0) }),
+      hideCostsUnlessAllowed({
+        ...item,
+        available: item.quantityOnHand - (reserved.get(String(item.id)) ?? 0),
+      }),
     );
   }
 
@@ -151,23 +164,34 @@ export class InventoryService {
     return this.itemDao.findLowStock();
   }
 
+  // Payload campo a campo: nada del input llega al Dao sin pasar por aquí
+  // (quantityOnHand/id/tenantId del body se quedan fuera, OWASP A1).
   async create(data: CreateItemPayload): Promise<InventoryItem> {
     if (data.supplierId) await this.assertSupplierBelongsToTenant(data.supplierId);
     return this.itemDao.create({
-      ...data,
+      localId: data.localId,
+      name: data.name,
+      ...(data.sku !== undefined && { sku: data.sku }),
+      kind: data.kind,
       costPrice: toMoney(data.costPrice),
       salePrice: toMoney(data.salePrice),
+      ...(data.minStock !== undefined && { minStock: data.minStock }),
+      ...(data.supplierId !== undefined && { supplierId: data.supplierId }),
       quantityOnHand: 0,
     });
   }
 
   async update(id: string, data: UpdateItemPayload): Promise<InventoryItem | null> {
     if (data.supplierId) await this.assertSupplierBelongsToTenant(data.supplierId);
-    const { costPrice, salePrice, ...rest } = data;
     return this.itemDao.update(id, {
-      ...rest,
-      ...(costPrice !== undefined && { costPrice: toMoney(costPrice) }),
-      ...(salePrice !== undefined && { salePrice: toMoney(salePrice) }),
+      ...(data.localId !== undefined && { localId: data.localId }),
+      ...(data.name !== undefined && { name: data.name }),
+      ...(data.sku !== undefined && { sku: data.sku }),
+      ...(data.kind !== undefined && { kind: data.kind }),
+      ...(data.costPrice !== undefined && { costPrice: toMoney(data.costPrice) }),
+      ...(data.salePrice !== undefined && { salePrice: toMoney(data.salePrice) }),
+      ...(data.minStock !== undefined && { minStock: data.minStock }),
+      ...(data.supplierId !== undefined && { supplierId: data.supplierId }),
     });
   }
 

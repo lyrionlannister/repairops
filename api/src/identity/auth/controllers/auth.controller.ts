@@ -51,7 +51,7 @@ export class AuthController {
   register = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(RegisterUserDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
 
       if (errors.length > 0) {
         const messages = getValidationMessages(errors);
@@ -89,7 +89,7 @@ export class AuthController {
   createEmployee = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(CreateEmployeeDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
 
       if (errors.length > 0) {
         const messages = getValidationMessages(errors);
@@ -108,7 +108,7 @@ export class AuthController {
     try {
       const id = req.params["id"] as string;
       const dto = plainToInstance(UpdateEmployeeDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
 
       if (errors.length > 0) {
         const messages = getValidationMessages(errors);
@@ -176,7 +176,7 @@ export class AuthController {
   login = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(LoginUserDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
 
       if (errors.length > 0) {
         const messages = getValidationMessages(errors);
@@ -223,7 +223,7 @@ export class AuthController {
   verifyEmail = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(VerifyEmailDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: getValidationMessages(errors) });
         return;

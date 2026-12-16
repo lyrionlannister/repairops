@@ -65,17 +65,26 @@ export abstract class TenantScopedDao<T extends ObjectLiteral & TenantOwned> ext
     return !branch || branch.readIds.includes(idText((entity as { localId?: unknown }).localId));
   }
 
+  // tenantId sale siempre del contexto (JWT), nunca del input: un tenantId
+  // en el body no mueve la fila a otro taller (mass-assignment, OWASP A1).
+  // id/publicId los descarta BaseDao.
+  private withoutTenant(data: Partial<T>): Partial<T> {
+    const { tenantId: _tenantId, ...rest } = data;
+    return rest as Partial<T>;
+  }
+
   override async create(data: Partial<T>): Promise<T> {
     const tenantId = getCurrentTenantId();
     const branch = this.hasBranch ? getBranchScope() : null;
+    const fields = this.withoutTenant(data);
     if (branch) {
       const localId = idText((data as { localId?: unknown }).localId ?? branch.primaryId);
       if (!branch.writeIds.includes(localId)) {
         throw new BranchAccessError("No tienes acceso a esa sucursal");
       }
-      return super.create({ ...data, localId, tenantId });
+      return super.create({ ...fields, localId, tenantId });
     }
-    return super.create({ ...data, tenantId });
+    return super.create({ ...fields, tenantId });
   }
 
   override async findById(id: string | number): Promise<T | null> {
@@ -112,7 +121,7 @@ export abstract class TenantScopedDao<T extends ObjectLiteral & TenantOwned> ext
     if (branch && newLocal !== undefined && !branch.writeIds.includes(idText(newLocal))) {
       throw new BranchAccessError("No tienes acceso a esa sucursal");
     }
-    return super.update(id, data);
+    return super.update(id, this.withoutTenant(data));
   }
 
   override async delete(id: string | number): Promise<boolean> {

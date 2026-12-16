@@ -1,6 +1,11 @@
 import { singleton } from "tsyringe";
 import { Request, Response } from "express";
+import { plainToInstance } from "class-transformer";
+import { validate } from "class-validator";
 import { bodyOf } from "../../../core/http/request-body.js";
+import { CreateSupplierDto } from "../dtos/create-supplier.dto.js";
+import { UpdateSupplierDto } from "../dtos/update-supplier.dto.js";
+import { flattenValidationErrors as validationErrors } from "../../../core/common/utils/validation-errors.js";
 import { SupplierService } from "../services/supplier.service.js";
 import { sendError } from "../../../core/http/error-response.js";
 
@@ -33,7 +38,13 @@ export class SupplierController {
 
   create = async (req: Request, res: Response): Promise<void> => {
     try {
-      const supplier = await this.service.create(req.body);
+      const dto = plainToInstance(CreateSupplierDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: validationErrors(errors) });
+        return;
+      }
+      const supplier = await this.service.create(dto);
       res.status(201).json(supplier);
     } catch (error) {
       sendError(res, error, 400);
@@ -43,7 +54,13 @@ export class SupplierController {
   update = async (req: Request, res: Response): Promise<void> => {
     try {
       const id = req.params["id"] as string;
-      const supplier = await this.service.update(id, req.body);
+      const dto = plainToInstance(UpdateSupplierDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: validationErrors(errors) });
+        return;
+      }
+      const supplier = await this.service.update(id, dto);
       if (!supplier) {
         res.status(404).json({ error: "Proveedor no encontrado" });
         return;

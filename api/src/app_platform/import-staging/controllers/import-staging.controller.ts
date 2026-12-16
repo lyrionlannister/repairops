@@ -161,7 +161,7 @@ export class ImportStagingController {
   updateRows = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(UpdateStagingRowsDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
@@ -198,7 +198,7 @@ export class ImportStagingController {
   progress = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(ImportStagingProgressDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
@@ -223,7 +223,7 @@ export class ImportStagingController {
   callback = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(ImportStagingCallbackDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;

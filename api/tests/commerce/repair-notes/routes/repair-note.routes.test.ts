@@ -252,6 +252,50 @@ describe("repair-note routes: permisos por rol (modulo Taller)", () => {
     expect(deleteRes.status).toBe(403);
   });
 
+  // Regresión OWASP A1 (mass-assignment): tenantId/id/controlNumber/
+  // publicRef en el body no mueven la nota a otro taller ni le cambian la
+  // identidad; el DTO con whitelist los descarta y el PATCH legítimo pasa.
+  it("un PATCH con tenantId ajeno no mueve la nota de taller", async () => {
+    const ownerToken = tokenFor("owner");
+
+    const createRes = await request(app)
+      .post("/repair-notes")
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ ...newNotePayload(), tenantId: "999999999", controlNumber: 999999 });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.controlNumber).not.toBe(999999);
+    const noteId = createRes.body.id;
+    const controlNumber = createRes.body.controlNumber;
+    const publicRef = createRes.body.publicRef;
+
+    const updateRes = await request(app)
+      .patch(`/repair-notes/${noteId}`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({
+        technicianNotes: "Diagnóstico",
+        tenantId: "999999999",
+        id: "999999999",
+        publicId: "00000000-0000-4000-8000-000000000099",
+        controlNumber: 999999,
+        publicRef: "HACKEADO",
+      });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.technicianNotes).toBe("Diagnóstico");
+    expect(updateRes.body.controlNumber).toBe(controlNumber);
+    expect(updateRes.body.publicRef).toBe(publicRef);
+
+    const readRes = await request(app)
+      .get(`/repair-notes/${noteId}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(readRes.status).toBe(200);
+
+    const rows = await AppDataSource.query(
+      `SELECT tenant_id::text AS "tenantId" FROM repair_notes WHERE numero_control = $1 AND tenant_id = $2`,
+      [controlNumber, tenantId],
+    );
+    expect(rows).toHaveLength(1);
+  });
+
   it("rejects requests without a valid token", async () => {
     const res = await request(app).post("/repair-notes").send(newNotePayload());
     expect(res.status).toBe(401);

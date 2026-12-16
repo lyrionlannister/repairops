@@ -7,6 +7,8 @@ import { CustomerDebtService } from "../services/customer-debt.service.js";
 import { CustomerCreditService } from "../services/customer-credit.service.js";
 import { CustomerPaymentService } from "../services/customer-payment.service.js";
 import { RegisterCustomerPaymentDto } from "../dtos/register-customer-payment.dto.js";
+import { CreateCustomerDto } from "../dtos/create-customer.dto.js";
+import { UpdateCustomerDto } from "../dtos/update-customer.dto.js";
 import { BranchAccessService } from "../../../identity/branches/services/branch-access.service.js";
 import { flattenValidationErrors as validationErrors } from "../../../core/common/utils/validation-errors.js";
 import { sendError, queryString } from "../../../core/http/error-response.js";
@@ -112,7 +114,7 @@ export class CustomerController {
   registerPayment = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(RegisterCustomerPaymentDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;
@@ -132,7 +134,13 @@ export class CustomerController {
 
   create = async (req: Request, res: Response): Promise<void> => {
     try {
-      const customer = await this.service.create(req.body);
+      const dto = plainToInstance(CreateCustomerDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: validationErrors(errors) });
+        return;
+      }
+      const customer = await this.service.create(dto);
       res.status(201).json(customer);
     } catch (error) {
       sendError(res, error, 400);
@@ -142,7 +150,13 @@ export class CustomerController {
   update = async (req: Request, res: Response): Promise<void> => {
     try {
       const id = req.params["id"] as string;
-      const customer = await this.service.update(id, req.body);
+      const dto = plainToInstance(UpdateCustomerDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: validationErrors(errors) });
+        return;
+      }
+      const customer = await this.service.update(id, dto);
       if (!customer) {
         res.status(404).json({ error: "Cliente no encontrado" });
         return;

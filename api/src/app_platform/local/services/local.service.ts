@@ -44,14 +44,31 @@ export class LocalService {
     if (data.name !== undefined && !String(data.name).trim()) {
       throw new LocalValidationError("El nombre del local es obligatorio");
     }
-    const { cashRoundingUnit, maxUnauthorizedCashVariance, taxRatePercent, ...rest } = data;
+    // Payload campo a campo desde el DTO con whitelist: nada más del body
+    // llega al Dao (tenantId/id/publicId quedan fuera, OWASP A1).
     const payload: Partial<Local> = {
-      ...rest,
-      ...(cashRoundingUnit !== undefined && { cashRoundingUnit: toMoney(cashRoundingUnit) }),
-      ...(maxUnauthorizedCashVariance !== undefined && {
-        maxUnauthorizedCashVariance: toMoney(maxUnauthorizedCashVariance),
+      ...(data.name !== undefined && { name: data.name }),
+      ...(data.address !== undefined && { address: data.address }),
+      ...(data.phone !== undefined && { phone: data.phone }),
+      ...(data.logo !== undefined && { logo: data.logo }),
+      ...(data.currency !== undefined && { currency: data.currency }),
+      ...(data.defaultTicketSize !== undefined && { defaultTicketSize: data.defaultTicketSize }),
+      ...(data.warrantyClause !== undefined && { warrantyClause: data.warrantyClause }),
+      ...(data.brandColor !== undefined && { brandColor: data.brandColor }),
+      ...(data.timeZone !== undefined && { timeZone: data.timeZone }),
+      ...(data.cashRoundingUnit !== undefined && {
+        cashRoundingUnit: toMoney(data.cashRoundingUnit),
       }),
-      ...(taxRatePercent !== undefined && { taxRatePercent: toMoney(taxRatePercent) }),
+      ...(data.maxUnauthorizedCashVariance !== undefined && {
+        maxUnauthorizedCashVariance: toMoney(data.maxUnauthorizedCashVariance),
+      }),
+      ...(data.taxRatePercent !== undefined && { taxRatePercent: toMoney(data.taxRatePercent) }),
+      ...(data.nextControlNumber !== undefined && { nextControlNumber: data.nextControlNumber }),
+      ...(data.nextSaleNumber !== undefined && { nextSaleNumber: data.nextSaleNumber }),
+      ...(data.nextReturnNumber !== undefined && { nextReturnNumber: data.nextReturnNumber }),
+      ...(data.nextQuoteNumber !== undefined && { nextQuoteNumber: data.nextQuoteNumber }),
+      ...(data.nextCutNumber !== undefined && { nextCutNumber: data.nextCutNumber }),
+      ...(data.nextCountNumber !== undefined && { nextCountNumber: data.nextCountNumber }),
     };
     if (payload.brandColor !== undefined)
       payload.brandColor = this.normalizeBrandColor(payload.brandColor);

@@ -62,7 +62,7 @@ export class CashController {
   openSession = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(OpenCashSessionDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;
@@ -78,7 +78,7 @@ export class CashController {
   closeSession = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(CloseCashSessionDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;
@@ -111,7 +111,7 @@ export class CashController {
   registerMovement = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(RegisterCashMovementDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;

@@ -5,6 +5,7 @@ import { validate } from "class-validator";
 import { InventoryService } from "../services/inventory.service.js";
 import { LayawayService } from "../../customers/services/layaway.service.js";
 import { CreateInventoryItemDto } from "../dtos/create-inventory-item.dto.js";
+import { UpdateInventoryItemDto } from "../dtos/update-inventory-item.dto.js";
 import { RegisterMovementDto } from "../dtos/register-movement.dto.js";
 import { parseInventoryImportFile } from "../utils/inventory-import-parser.js";
 import { flattenValidationErrors } from "../../../core/common/utils/validation-errors.js";
@@ -101,7 +102,7 @@ export class InventoryController {
   create = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(CreateInventoryItemDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
@@ -115,7 +116,13 @@ export class InventoryController {
 
   update = async (req: Request, res: Response): Promise<void> => {
     try {
-      const item = await this.service.update(req.params["id"] as string, req.body);
+      const dto = plainToInstance(UpdateInventoryItemDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: flattenValidationErrors(errors) });
+        return;
+      }
+      const item = await this.service.update(req.params["id"] as string, dto);
       if (!item) {
         res.status(404).json({ error: "Producto no encontrado" });
         return;
@@ -143,7 +150,13 @@ export class InventoryController {
     try {
       const id = req.params["id"] as string;
       const page = await readPageQuery(req.query);
-      res.status(200).json(page ? await this.service.getMovementsPage(id, page) : await this.service.getMovements(id));
+      res
+        .status(200)
+        .json(
+          page
+            ? await this.service.getMovementsPage(id, page)
+            : await this.service.getMovements(id),
+        );
     } catch (error) {
       sendError(res, error, 500);
     }
@@ -180,7 +193,7 @@ export class InventoryController {
   registerMovement = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(RegisterMovementDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;

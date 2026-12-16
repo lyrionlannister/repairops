@@ -46,33 +46,65 @@ import { resolveOrCreateCustomer } from "../../customers/utils/resolve-customer.
 import { resolveCreditDueDate } from "../../customers/utils/credit-due-date.js";
 import { toMoney } from "../../../core/common/utils/money.js";
 
-// tenantId/controlNumber los agrega create() desde el contexto/consecutivo
-// (nunca el caller); totalValue/status/requiresAdvance/hasWarranty/
-// hasExtendedWarranty tienen default en la BD, por eso son opcionales aqui
-// aunque la entidad los declare requeridos.
-type DefaultedOnCreate =
-  "totalValue" | "status" | "requiresAdvance" | "hasWarranty" | "hasExtendedWarranty";
-type NoteCreateFields = Omit<
-  RepairNote,
-  | "id"
-  | "publicId"
-  | "tenantId"
-  | "controlNumber"
-  | "publicRef"
-  | "receivedTime"
-  | "createdAt"
-  | "updatedAt"
-  | DefaultedOnCreate
-> &
-  Partial<Pick<RepairNote, DefaultedOnCreate>>;
-type NoteUpdateFields = Partial<
-  Omit<
-    RepairNote,
-    "id" | "publicId" | "tenantId" | "controlNumber" | "publicRef" | "createdAt" | "updatedAt"
-  >
->;
+// Solo los campos que el cliente puede fijar (los del DTO): tenantId,
+// controlNumber, publicRef y receivedTime los pone el servidor, nunca el
+// caller (mass-assignment, OWASP A1). totalValue/status/requiresAdvance/
+// hasWarranty/hasExtendedWarranty tienen default en la BD, por eso son
+// opcionales al crear aunque la entidad los declare requeridos.
+interface NoteFields {
+  localId: string;
+  customerId?: string | null;
+  customerName: string;
+  contactNumber?: string;
+  totalValue?: Decimal.Value;
+  status?: string;
+  requiresAdvance?: boolean;
+  advanceValue?: Decimal.Value;
+  receivedAt: string;
+  deliveryDate?: string;
+  technicianNotes?: string;
+  additionalFindings?: string;
+  assignedEmployeeId?: string | null;
+  hasWarranty?: boolean;
+  hasExtendedWarranty?: boolean;
+  extendedWarrantyDays?: number;
+}
+type NoteCreateFields = Pick<NoteFields, "localId" | "customerName" | "receivedAt"> &
+  Partial<Omit<NoteFields, "localId" | "customerName" | "receivedAt">>;
+type NoteUpdateFields = Partial<NoteFields>;
 type CreatePayload = NoteCreateFields & { devices: RepairNoteDeviceInput[] };
 type UpdatePayload = NoteUpdateFields & { devices?: RepairNoteDeviceInput[] };
+
+// Payload campo a campo: lo que no está aquí no llega a la fila, aunque el
+// caller lo mande igual (p. ej. un tenantId en el body del PATCH).
+function noteFieldsOf(data: NoteUpdateFields): NoteUpdateFields {
+  return {
+    ...(data.localId !== undefined && { localId: data.localId }),
+    ...(data.customerId !== undefined && { customerId: data.customerId }),
+    ...(data.customerName !== undefined && { customerName: data.customerName }),
+    ...(data.contactNumber !== undefined && { contactNumber: data.contactNumber }),
+    ...(data.totalValue !== undefined && { totalValue: toMoney(data.totalValue) }),
+    ...(data.status !== undefined && { status: data.status }),
+    ...(data.requiresAdvance !== undefined && { requiresAdvance: data.requiresAdvance }),
+    ...(data.advanceValue !== undefined && { advanceValue: toMoney(data.advanceValue) }),
+    ...(data.receivedAt !== undefined && { receivedAt: data.receivedAt }),
+    ...(data.deliveryDate !== undefined && { deliveryDate: data.deliveryDate }),
+    ...(data.technicianNotes !== undefined && { technicianNotes: data.technicianNotes }),
+    ...(data.additionalFindings !== undefined && {
+      additionalFindings: data.additionalFindings,
+    }),
+    ...(data.assignedEmployeeId !== undefined && {
+      assignedEmployeeId: data.assignedEmployeeId,
+    }),
+    ...(data.hasWarranty !== undefined && { hasWarranty: data.hasWarranty }),
+    ...(data.hasExtendedWarranty !== undefined && {
+      hasExtendedWarranty: data.hasExtendedWarranty,
+    }),
+    ...(data.extendedWarrantyDays !== undefined && {
+      extendedWarrantyDays: data.extendedWarrantyDays,
+    }),
+  };
+}
 
 export type RepairNoteWithDevices = RepairNote & { devices: RepairNoteDeviceView[] };
 
@@ -150,7 +182,9 @@ export class RepairNoteService {
         );
         if (listItem && price.equals(new Decimal(listItem.price))) continue;
       }
-      throw new BusinessError("El precio no coincide con el precio de venta del producto. Recarga la página e intenta de nuevo.");
+      throw new BusinessError(
+        "El precio no coincide con el precio de venta del producto. Recarga la página e intenta de nuevo.",
+      );
     }
   }
 
@@ -158,7 +192,10 @@ export class RepairNoteService {
     return this.withDevices(await this.repairNoteDao.findAllOrdered(branchId));
   }
 
-  async getPage(filters: RepairNoteFilters, request: PageRequest): Promise<Page<RepairNoteWithDevices>> {
+  async getPage(
+    filters: RepairNoteFilters,
+    request: PageRequest,
+  ): Promise<Page<RepairNoteWithDevices>> {
     const page = await this.repairNoteDao.findPage(filters, request);
     return { ...page, items: await this.withDevices(page.items) };
   }
@@ -236,7 +273,9 @@ export class RepairNoteService {
 
   // Las sub-lecturas pasan por findById: una nota que el usuario no ve (otro taller,
   // otra sucursal o, para el técnico, ajena) no deja ver sus items, tipos ni pagos.
-  async getItems(repairNoteId: string): Promise<Array<RepairNoteItem & { itemName: string | null }>> {
+  async getItems(
+    repairNoteId: string,
+  ): Promise<Array<RepairNoteItem & { itemName: string | null }>> {
     if (!(await this.repairNoteDao.findById(repairNoteId))) return [];
     const items = await this.repairNoteItemDao.findByRepairNoteId(repairNoteId);
     const labels = await this.itemDao.findLabels(items.map((item) => item.inventoryItemId));
@@ -270,9 +309,13 @@ export class RepairNoteService {
     const devices = normalizeDevices(rawDevices);
     await this.validateItemPrices(items);
     // repair-notes.create.own: la nota queda asignada a quien la crea, mande lo que mande.
-    const fields: NoteCreateFields = lacks("repair-notes.create")
-      ? { ...noteData, assignedEmployeeId: currentUserId() }
-      : noteData;
+    const fields: NoteCreateFields = {
+      ...noteFieldsOf(noteData),
+      localId: data.localId,
+      customerName: data.customerName,
+      receivedAt: data.receivedAt,
+      ...(lacks("repair-notes.create") && { assignedEmployeeId: currentUserId() }),
+    };
     const tenantId = getCurrentTenantId();
     await this.assertAssignableTechnician(fields.assignedEmployeeId, tenantId);
     await this.assertCanCollectAdvance(fields, advancePayment, tenantId);
@@ -318,7 +361,10 @@ export class RepairNoteService {
       const controlNumber = await this.localService.consumeControlNumber(manager);
       const customerId = await resolveOrCreateCustomer(manager, tenantId, data);
       const note = manager.create(RepairNote, {
-        ...data,
+        ...noteFieldsOf(data),
+        localId: data.localId,
+        customerName: data.customerName,
+        receivedAt: data.receivedAt,
         customerId,
         controlNumber,
         tenantId,
@@ -583,10 +629,11 @@ export class RepairNoteService {
     data: UpdatePayload,
     items?: RepairNoteItemInput[],
   ): Promise<RepairNoteWithDevices | null> {
-    if ("localId" in data && !data.localId) throw new BusinessError("La sucursal es obligatoria");
+    if (data.localId !== undefined && !data.localId)
+      throw new BusinessError("La sucursal es obligatoria");
     const { devices: rawDevices, ...noteFields } = data;
     const devices = rawDevices === undefined ? undefined : normalizeDevices(rawDevices);
-    data = noteFields;
+    data = noteFieldsOf(noteFields);
     const tenantId = getCurrentTenantId();
     // Las escrituras de abajo van directo al manager: este findById es el que aplica
     // sucursal y, para el técnico, que la nota sea suya.
@@ -595,7 +642,11 @@ export class RepairNoteService {
     if (existing.status === "cancelled") {
       throw new BusinessError("La nota está cancelada: ya no se puede editar");
     }
-    if (existing.status === "delivered" && data.status !== undefined && data.status !== "delivered") {
+    if (
+      existing.status === "delivered" &&
+      data.status !== undefined &&
+      data.status !== "delivered"
+    ) {
       throw new BusinessError("La nota ya fue entregada: no se puede cambiar su estado");
     }
     if (items !== undefined) await this.validateItemPrices(items);
@@ -796,7 +847,9 @@ export class RepairNoteService {
     return AppDataSource.transaction(async (manager) => {
       const note = await manager.findOneBy(RepairNote, { id, tenantId });
       if (!note) return false;
-      const payments = await manager.count(RepairNotePayment, { where: { repairNoteId: id, tenantId } });
+      const payments = await manager.count(RepairNotePayment, {
+        where: { repairNoteId: id, tenantId },
+      });
       if (payments > 0 || isCommitted(note.status)) {
         throw new BusinessError(
           "La nota tiene pagos o refacciones ya usadas: cancélala en lugar de eliminarla",

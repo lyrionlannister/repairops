@@ -1,6 +1,11 @@
 import { singleton } from "tsyringe";
 import { Request, Response } from "express";
+import { plainToInstance } from "class-transformer";
+import { validate } from "class-validator";
 import { PriceListService } from "../services/price-list.service.js";
+import { CreatePriceListItemDto } from "../dtos/create-price-list-item.dto.js";
+import { UpdatePriceListItemDto } from "../dtos/update-price-list-item.dto.js";
+import { flattenValidationErrors as validationErrors } from "../../../core/common/utils/validation-errors.js";
 import { sendError, queryString } from "../../../core/http/error-response.js";
 import { readPageQuery } from "../../../core/common/utils/page-query.js";
 
@@ -21,9 +26,7 @@ export class PriceListController {
         return;
       }
       const q = queryString(req.query.q);
-      const items = q
-        ? await this.service.search(q)
-        : await this.service.getAll();
+      const items = q ? await this.service.search(q) : await this.service.getAll();
       res.status(200).json(items);
     } catch (error) {
       sendError(res, error, 500);
@@ -40,7 +43,13 @@ export class PriceListController {
 
   create = async (req: Request, res: Response): Promise<void> => {
     try {
-      const item = await this.service.create(req.body);
+      const dto = plainToInstance(CreatePriceListItemDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: validationErrors(errors) });
+        return;
+      }
+      const item = await this.service.create(dto);
       res.status(201).json(item);
     } catch (error) {
       sendError(res, error, 400);
@@ -63,7 +72,13 @@ export class PriceListController {
   update = async (req: Request, res: Response): Promise<void> => {
     try {
       const id = req.params["id"] as string;
-      const item = await this.service.update(id, req.body);
+      const dto = plainToInstance(UpdatePriceListItemDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: validationErrors(errors) });
+        return;
+      }
+      const item = await this.service.update(id, dto);
       if (!item) {
         res.status(404).json({ error: "Producto no encontrado" });
         return;
