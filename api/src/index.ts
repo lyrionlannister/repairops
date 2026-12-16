@@ -6,7 +6,7 @@ import AppDataSource from "./core/config/data-source.js";
 import { corsAllowedOrigins, optionalEnvNumber } from "./core/config/env.js";
 import { registerRepositories } from "./core/di/register-repositories.js";
 import { registerRoutes } from "./core/http/register-routes.js";
-import { globalRateLimit } from "./core/http/rate-limit.js";
+import { globalRateLimit, webhookRateLimit } from "./core/http/rate-limit.js";
 import { requestContextMiddleware } from "./core/http/request-context.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
@@ -35,6 +35,8 @@ app.use(helmet());
 // IP/user-agent en contexto para la bitácora (OWASP B4).
 app.use(requestContextMiddleware);
 app.use(globalRateLimit);
+// Límite generoso propio para webhooks (OWASP B6), antes de parsear el cuerpo.
+app.use(["/api/v1/billing/webhook", "/api/v1/whatsapp-official/webhook"], webhookRateLimit);
 app.use(
   cors({
     origin: allowedOrigins,
@@ -92,11 +94,9 @@ AppDataSource.initialize()
     process.once("SIGTERM", () => void shutdown("SIGTERM"));
     process.once("SIGINT", () => void shutdown("SIGINT"));
 
+    // Respuesta mínima (OWASP B6): sin identificar servicio ni versión.
     app.get("/", (_req, res) => {
-      res.status(200).json({
-        service: "repairops-api",
-        status: "ok",
-      });
+      res.status(200).json({ status: "ok" });
     });
 
     // Health real: verifica Postgres y Redis; 503 si alguna dependencia no
