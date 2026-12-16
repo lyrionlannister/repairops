@@ -4,7 +4,10 @@ import { LocalDao, type FolioKind } from "../daos/local.dao.js";
 import type { UpdateLocalDto } from "../dtos/update-local.dto.js";
 import { toMoney } from "../../../core/common/utils/money.js";
 import { Local } from "../entities/local.entity.js";
-import { rasterizeLogoIfSvg } from "../../../core/common/utils/rasterize-logo.js";
+import {
+  LogoValidationError,
+  normalizeLogoDataUri,
+} from "../../../core/common/utils/rasterize-logo.js";
 import {
   buildBrandPalette,
   BRAND_COLOR_PATTERN,
@@ -73,7 +76,14 @@ export class LocalService {
     if (payload.brandColor !== undefined)
       payload.brandColor = this.normalizeBrandColor(payload.brandColor);
     if (payload.timeZone !== undefined) payload.timeZone = this.validateTimeZone(payload.timeZone);
-    if (payload.logo) payload.logo = await rasterizeLogoIfSvg(payload.logo);
+    if (payload.logo) {
+      try {
+        payload.logo = await normalizeLogoDataUri(payload.logo);
+      } catch (error) {
+        if (error instanceof LogoValidationError) throw new LocalValidationError(error.message);
+        throw error;
+      }
+    }
     await this.assertFoliosAhead(data);
 
     const local = await this.localDao.findOrCreate();
