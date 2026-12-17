@@ -1,6 +1,6 @@
 # Certbot para los dominios de RepairOps (DNS-01, detrás del túnel de Cloudflare)
 
-Una sola instancia sirve ambos países. Los dominios raíz (`repairops.com.co` y `repairops.com.mx`) sirven las landings estáticas; `www` redirige al dominio raíz; `app.repairops.com.co` y `app.repairops.com.mx` sirven el cliente. `app.kaltrafix.mx` se mantiene temporalmente como ruta de regreso hasta verificar el origen de RepairOps; no modificar el dominio raíz de Kaltrafix.
+Una sola instancia sirve ambos países. Los dominios raíz (`repairops.com.co` y `repairops.com.mx`) sirven las landings estáticas; `www` redirige al dominio raíz; `app.repairops.com.co` y `app.repairops.com.mx` sirven el cliente.
 
 Los hostnames entran por el tunel cloudflared, no por el puerto 80 del host, así que el challenge HTTP-01 clásico no sirve. Se usa DNS-01 con el plugin de Cloudflare: certbot crea un registro TXT temporal en la zona vía API, sin exponer ningún puerto nuevo.
 
@@ -35,7 +35,7 @@ Los hostnames entran por el tunel cloudflared, no por el puerto 80 del host, as�
 
 ## Cloudflare: ingress del tunel
 
-En Zero Trust → Networks → Tunnels → repairops → Public Hostname, los siete hostnames (`repairops.com.co`, `www.repairops.com.co`, `repairops.com.mx`, `www.repairops.com.mx`, `app.repairops.com.co`, `app.repairops.com.mx` y `app.kaltrafix.mx`) tienen que apuntar a `https://nginx:443` (no `http://nginx:80`), con "No TLS Verify" apagado — los certificados de Let's Encrypt son de una CA pública, cloudflared los valida solo. Al añadir cada Public Hostname, Cloudflare crea el DNS para el túnel. Mantener `app.kaltrafix.mx` hasta que los dominios RepairOps pasen la verificación end-to-end.
+En Zero Trust → Networks → Tunnels → repairops → Public Hostname, los seis hostnames (`repairops.com.co`, `www.repairops.com.co`, `repairops.com.mx`, `www.repairops.com.mx`, `app.repairops.com.co` y `app.repairops.com.mx`) tienen que apuntar a `https://nginx:443` (no `http://nginx:80`), con "No TLS Verify" apagado — los certificados de Let's Encrypt son de una CA pública, cloudflared los valida solo. Al añadir cada Public Hostname, Cloudflare crea el DNS para el túnel.
 
 ## Renovación
 
