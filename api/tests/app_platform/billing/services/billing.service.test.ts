@@ -151,7 +151,7 @@ describe("BillingService.listWhatsappPackages", () => {
 
 describe("BillingService: URLs de retorno por dominio de país", () => {
   beforeEach(() => {
-    vi.stubEnv("CLIENT_URL", "https://app.kaltrafix.mx");
+    vi.stubEnv("CLIENT_URL", "https://app.repairops.com.mx");
     vi.stubEnv("CLIENT_URL_CO", "https://app.repairops.com.co");
     vi.stubEnv("CLIENT_URL_MX", "https://app.repairops.com.mx");
   });
@@ -209,10 +209,10 @@ describe("BillingService: URLs de retorno por dominio de país", () => {
   it("con un Host que no es de país usa CLIENT_URL", async () => {
     const service = makeService(makeSubscription());
 
-    await service.createCustomerPortalSession("app.kaltrafix.mx");
+    await service.createCustomerPortalSession("app.repairops.com.mx");
 
     expect(createBillingPortalSession).toHaveBeenCalledWith(
-      expect.objectContaining({ returnUrl: "https://app.kaltrafix.mx/home" }),
+      expect.objectContaining({ returnUrl: "https://app.repairops.com.mx/home" }),
     );
   });
 });

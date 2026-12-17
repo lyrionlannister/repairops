@@ -62,7 +62,7 @@ const COMMON_PASSWORDS = new Set([
   "welcome12345",
   "bienvenido12",
   "repairops123",
-  "kaltrafix123",
+  "repair123456",
   "taller123456",
   "mexico123456",
   "colombia1234",

@@ -14,7 +14,7 @@ describe("resolveClientUrl", () => {
 
   describe("con las variables por país configuradas", () => {
     beforeEach(() => {
-      vi.stubEnv("CLIENT_URL", "https://app.kaltrafix.mx");
+      vi.stubEnv("CLIENT_URL", "https://app.repairops.com.mx");
       vi.stubEnv("CLIENT_URL_CO", "https://app.repairops.com.co");
       vi.stubEnv("CLIENT_URL_MX", "https://app.repairops.com.mx");
     });
@@ -33,40 +33,40 @@ describe("resolveClientUrl", () => {
     });
 
     it("devuelve CLIENT_URL para un Host desconocido", () => {
-      expect(resolveClientUrl("app.kaltrafix.mx")).toBe("https://app.kaltrafix.mx");
-      expect(resolveClientUrl("api.kaltra.local")).toBe("https://app.kaltrafix.mx");
+      expect(resolveClientUrl("old.example.com")).toBe("https://app.repairops.com.mx");
+      expect(resolveClientUrl("api.repairops.com.mx")).toBe("https://app.repairops.com.mx");
     });
 
     it("devuelve CLIENT_URL sin Host o con Host vacío", () => {
-      expect(resolveClientUrl(undefined)).toBe("https://app.kaltrafix.mx");
-      expect(resolveClientUrl("")).toBe("https://app.kaltrafix.mx");
-      expect(resolveClientUrl("   ")).toBe("https://app.kaltrafix.mx");
+      expect(resolveClientUrl(undefined)).toBe("https://app.repairops.com.mx");
+      expect(resolveClientUrl("")).toBe("https://app.repairops.com.mx");
+      expect(resolveClientUrl("   ")).toBe("https://app.repairops.com.mx");
     });
 
     it("compara el hostname exacto: subdominios y sufijos no cuentan", () => {
-      expect(resolveClientUrl("evil.app.repairops.com.co")).toBe("https://app.kaltrafix.mx");
-      expect(resolveClientUrl("app.repairops.com.co.evil.com")).toBe("https://app.kaltrafix.mx");
-      expect(resolveClientUrl("repairops.com.mx")).toBe("https://app.kaltrafix.mx");
+      expect(resolveClientUrl("evil.app.repairops.com.co")).toBe("https://app.repairops.com.mx");
+      expect(resolveClientUrl("app.repairops.com.co.evil.com")).toBe("https://app.repairops.com.mx");
+      expect(resolveClientUrl("repairops.com.mx")).toBe("https://app.repairops.com.mx");
     });
 
     it("usa el valor configurado, no el dominio por defecto", () => {
       vi.stubEnv("CLIENT_URL_CO", "https://co.ejemplo.test");
       expect(resolveClientUrl("co.ejemplo.test")).toBe("https://co.ejemplo.test");
-      expect(resolveClientUrl("app.repairops.com.co")).toBe("https://app.kaltrafix.mx");
+      expect(resolveClientUrl("app.repairops.com.co")).toBe("https://app.repairops.com.mx");
     });
 
     it("no lanza con una URL de país mal formada: cae a CLIENT_URL", () => {
       vi.stubEnv("CLIENT_URL_CO", "no-es-una-url");
-      expect(resolveClientUrl("app.repairops.com.co")).toBe("https://app.kaltrafix.mx");
+      expect(resolveClientUrl("app.repairops.com.co")).toBe("https://app.repairops.com.mx");
     });
   });
 
   describe("sin variables por país (comportamiento previo)", () => {
     it("con solo CLIENT_URL, todo Host previo sigue recibiendo CLIENT_URL", () => {
-      vi.stubEnv("CLIENT_URL", "https://app.kaltrafix.mx");
-      expect(resolveClientUrl("app.kaltrafix.mx")).toBe("https://app.kaltrafix.mx");
-      expect(resolveClientUrl("localhost:3000")).toBe("https://app.kaltrafix.mx");
-      expect(resolveClientUrl(undefined)).toBe("https://app.kaltrafix.mx");
+      vi.stubEnv("CLIENT_URL", "https://app.repairops.com.mx");
+      expect(resolveClientUrl("old.example.com")).toBe("https://app.repairops.com.mx");
+      expect(resolveClientUrl("localhost:3000")).toBe("https://app.repairops.com.mx");
+      expect(resolveClientUrl(undefined)).toBe("https://app.repairops.com.mx");
     });
 
     it("sin ninguna variable, el default sigue siendo http://localhost:5173", () => {

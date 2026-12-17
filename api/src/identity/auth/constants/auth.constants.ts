@@ -7,8 +7,7 @@ export const AUTH_MESSAGES = {
 } as const;
 
 // httpOnly + secure + sameSite=strict: el token nunca es legible por JS (ni
-// con XSS), y al ser api.kaltra.local y app.kaltra.local mismo site (misma
-// eTLD+1), sameSite=strict igual viaja en el fetch cross-subdomain.
+// con XSS), y el cliente y la API se sirven bajo el mismo host de RepairOps.
 export const ACCESS_TOKEN_COOKIE = "accessToken";
 export const ACCESS_TOKEN_COOKIE_OPTIONS = {
   httpOnly: true,

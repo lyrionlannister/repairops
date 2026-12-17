@@ -1306,7 +1306,7 @@ describe("Turnstile y default de registro (OWASP M7)", () => {
 
 describe("AuthService: enlace de verificación por dominio de país", () => {
   beforeEach(() => {
-    vi.stubEnv("CLIENT_URL", "https://app.kaltrafix.mx");
+    vi.stubEnv("CLIENT_URL", "https://app.repairops.com.mx");
     vi.stubEnv("CLIENT_URL_CO", "https://app.repairops.com.co");
     vi.stubEnv("CLIENT_URL_MX", "https://app.repairops.com.mx");
     vi.stubEnv("REGISTRATION_MODE", "open");
@@ -1382,7 +1382,7 @@ describe("AuthService: enlace de verificación por dominio de país", () => {
 
     await service.resendVerificationEmail("1");
 
-    expect(sentVerifyUrl().startsWith("https://app.kaltrafix.mx/identity/verify-email?email=")).toBe(
+    expect(sentVerifyUrl().startsWith("https://app.repairops.com.mx/identity/verify-email?email=")).toBe(
       true,
     );
   });

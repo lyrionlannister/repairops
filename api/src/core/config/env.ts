@@ -94,7 +94,7 @@ export function n8nLegacyGlobalTokenEnabled(): boolean {
 // vacía, o sea solo mismo origen (el cliente de producción llama a /api/v1
 // relativo, no necesita CORS) hasta que el operador declare los dominios
 // reales de cada país. La misma lista autoriza el Origin de los sockets.
-const DEV_CORS_ORIGINS = ["http://localhost:4300", "https://app.kaltra.local"];
+const DEV_CORS_ORIGINS = ["http://localhost:4300"];
 
 export function parseCorsAllowedOrigins(
   raw: string | undefined,
