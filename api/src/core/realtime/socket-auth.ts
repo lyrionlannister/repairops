@@ -29,7 +29,7 @@ function readCookie(header: string | undefined, name: string): string | undefine
 // MISMO host (proxy_pass por path, no por origen) -- ahí el Origin del
 // handshake siempre coincide con el Host que nginx reenvía, y esa
 // comparación acepta cualquier dominio que lo sirva sin tener que mantener
-// la lista sincronizada con cada dominio nuevo (dev.kaltrafix.mx, etc).
+// la lista sincronizada con cada dominio nuevo (uno por país, etc).
 export function isAllowedSocketOrigin(
   origin: string | undefined,
   host: string | undefined,
