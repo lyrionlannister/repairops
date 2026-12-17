@@ -1192,7 +1192,12 @@ describe("Turnstile y default de registro (OWASP M7)", () => {
     );
 
   afterEach(() => {
-    process.env = { ...savedEnv };
+    // Restaurar sobre el mismo objeto: reemplazar process.env desconecta a
+    // vi.stubEnv del resto de la suite y los stubs se filtran entre archivos.
+    for (const key of Object.keys(process.env)) {
+      if (!(key in savedEnv)) delete process.env[key];
+    }
+    Object.assign(process.env, savedEnv);
     vi.unstubAllGlobals();
   });
 
@@ -1300,26 +1305,16 @@ describe("Turnstile y default de registro (OWASP M7)", () => {
 });
 
 describe("AuthService: enlace de verificación por dominio de país", () => {
-  // Restauración a mano y no con vi.unstubAllEnvs: el describe de Turnstile
-  // reemplaza el objeto process.env y con eso los stubs de vitest se
-  // filtraban al resto de la suite.
-  const stubbedKeys = ["CLIENT_URL", "CLIENT_URL_CO", "CLIENT_URL_MX", "REGISTRATION_MODE"] as const;
-  let previous: Record<string, string | undefined> = {};
-
   beforeEach(() => {
-    previous = Object.fromEntries(stubbedKeys.map((key) => [key, process.env[key]]));
-    process.env.CLIENT_URL = "https://app.kaltrafix.mx";
-    process.env.CLIENT_URL_CO = "https://app.repairops.com.co";
-    process.env.CLIENT_URL_MX = "https://app.repairops.com.mx";
-    process.env.REGISTRATION_MODE = "open";
+    vi.stubEnv("CLIENT_URL", "https://app.kaltrafix.mx");
+    vi.stubEnv("CLIENT_URL_CO", "https://app.repairops.com.co");
+    vi.stubEnv("CLIENT_URL_MX", "https://app.repairops.com.mx");
+    vi.stubEnv("REGISTRATION_MODE", "open");
     resendClientMock.sendVerificationEmail.mockClear();
   });
 
   afterEach(() => {
-    for (const key of stubbedKeys) {
-      if (previous[key] === undefined) delete process.env[key];
-      else process.env[key] = previous[key];
-    }
+    vi.unstubAllEnvs();
   });
 
   function sentVerifyUrl(): string {

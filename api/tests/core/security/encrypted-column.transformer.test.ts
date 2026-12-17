@@ -1,10 +1,18 @@
 import { createCipheriv, randomBytes } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { encryptedColumn } from "../../../src/core/security/encrypted-column.transformer.js";
 import { decrypt, encrypt, isCurrentFormat } from "../../../src/core/security/encryption.js";
 
 const KEY_HEX = "a".repeat(64);
 const plain = "EAAGm0PX4ZsAbSuperSecretAccessToken123";
+// La clave de la suite se restaura al terminar: si no, las filas que otros
+// archivos cifran después quedan con KEY_HEX y no se descifran con la suya.
+const suiteKey = process.env.ENCRYPTION_KEY;
+
+afterAll(() => {
+  if (suiteKey === undefined) delete process.env.ENCRYPTION_KEY;
+  else process.env.ENCRYPTION_KEY = suiteKey;
+});
 
 function legacyToken(value: string): string {
   const iv = randomBytes(12);
