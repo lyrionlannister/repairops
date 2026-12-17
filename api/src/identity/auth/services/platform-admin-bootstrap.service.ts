@@ -22,6 +22,12 @@ export class PlatformAdminBootstrapService {
     const password = env("PLATFORM_ADMIN_PASSWORD");
     if (!email || !password) return "skipped";
 
+    const existing = await allowSystemScope(() => this.userDao.findByEmailAcrossTenants(email));
+    if (existing?.isPlatformAdmin) return "exists";
+    // POST /register es público: promover un email ya registrado le daría
+    // acceso de plataforma a quien lo haya registrado primero.
+    if (existing) return "conflict";
+
     const dto = plainToInstance(RegisterUserDto, {
       firstName: "Admin",
       lastName: "Plataforma",
@@ -32,12 +38,6 @@ export class PlatformAdminBootstrapService {
     if (errors.length > 0) {
       throw new Error(`PLATFORM_ADMIN_* inválido: ${flattenValidationErrors(errors).join(", ")}`);
     }
-
-    const existing = await allowSystemScope(() => this.userDao.findByEmailAcrossTenants(email));
-    if (existing?.isPlatformAdmin) return "exists";
-    // POST /register es público: promover un email ya registrado le daría
-    // acceso de plataforma a quien lo haya registrado primero.
-    if (existing) return "conflict";
 
     await this.authService.registerPlatformAdmin(dto);
     return "created";
