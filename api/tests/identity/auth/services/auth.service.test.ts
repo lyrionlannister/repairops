@@ -838,3 +838,86 @@ describe("AuthService.refreshSession", () => {
     await expect(service.refreshSession("nope")).rejects.toThrow("Sesión expirada");
   });
 });
+
+describe("AuthService: enlace de verificación por dominio de país", () => {
+  beforeEach(() => {
+    vi.stubEnv("CLIENT_URL", "https://app.kaltrafix.mx");
+    vi.stubEnv("CLIENT_URL_CO", "https://app.repairops.com.co");
+    vi.stubEnv("CLIENT_URL_MX", "https://app.repairops.com.mx");
+    vi.stubEnv("REGISTRATION_MODE", "open");
+    resendClientMock.sendVerificationEmail.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function sentVerifyUrl(): string {
+    const [[input]] = resendClientMock.sendVerificationEmail.mock.calls as [
+      [{ verifyUrl: string; code: string }],
+    ];
+    expect(input.verifyUrl.endsWith(`/identity/verify-email?code=${input.code}`)).toBe(true);
+    return input.verifyUrl;
+  }
+
+  it.each([
+    ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["app.repairops.com.mx", "https://app.repairops.com.mx"],
+  ])("el reenvío con Host %s manda el enlace a %s", async (host, base) => {
+    const userDao = {
+      findById: vi.fn().mockResolvedValue(makeUser({ emailVerifiedAt: null })),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      emailVerificationTokenDao: makeEmailVerificationTokenDao(),
+    });
+
+    await service.resendVerificationEmail("1", host);
+
+    expect(sentVerifyUrl().startsWith(`${base}/identity/verify-email?code=`)).toBe(true);
+  });
+
+  it.each([
+    ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["app.repairops.com.mx", "https://app.repairops.com.mx"],
+  ])("el registro con Host %s manda el enlace a %s", async (host, base) => {
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockImplementation((data) => Promise.resolve(makeUser(data))),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      tenantRepository: makeTenantRepository(),
+      billingService: makeBillingService(),
+      emailVerificationTokenDao: makeEmailVerificationTokenDao(),
+    });
+
+    await service.register(
+      {
+        firstName: "New",
+        lastName: "User",
+        email: "new@example.com",
+        password: "plain-text-password",
+      },
+      host,
+    );
+
+    expect(sentVerifyUrl().startsWith(`${base}/identity/verify-email?code=`)).toBe(true);
+  });
+
+  it("sin Host usa CLIENT_URL", async () => {
+    const userDao = {
+      findById: vi.fn().mockResolvedValue(makeUser({ emailVerifiedAt: null })),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      emailVerificationTokenDao: makeEmailVerificationTokenDao(),
+    });
+
+    await service.resendVerificationEmail("1");
+
+    expect(sentVerifyUrl().startsWith("https://app.kaltrafix.mx/identity/verify-email?code=")).toBe(
+      true,
+    );
+  });
+});

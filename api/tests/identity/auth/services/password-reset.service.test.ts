@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { compare } from "bcryptjs";
 
 vi.mock("../../../../src/identity/auth/clients/resend.client.js", () => ({
@@ -83,5 +83,44 @@ describe("PasswordResetService", () => {
     const { password } = vi.mocked(userDao.update).mock.calls[0][1] as { password: string };
     expect(await compare("nueva-clave-1", password)).toBe(true);
     expect(refreshTokenDao.revokeAllForUser).toHaveBeenCalledWith("7", "70");
+  });
+});
+
+describe("PasswordResetService: enlace por dominio de país", () => {
+  let service: PasswordResetService;
+
+  beforeEach(() => {
+    vi.mocked(sendPasswordResetEmail).mockClear();
+    vi.stubEnv("CLIENT_URL", "https://app.kaltrafix.mx");
+    vi.stubEnv("CLIENT_URL_CO", "https://app.repairops.com.co");
+    vi.stubEnv("CLIENT_URL_MX", "https://app.repairops.com.mx");
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(user),
+    } as unknown as UserDao;
+    const tokenDao = {
+      create: vi.fn(),
+      invalidatePendingForUser: vi.fn(),
+    } as unknown as PasswordResetTokenDao;
+    service = new PasswordResetService(
+      userDao,
+      {} as unknown as RefreshTokenDao,
+      tokenDao,
+      makeAuditLogStub(),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["app.repairops.com.mx", "https://app.repairops.com.mx"],
+    ["app.kaltrafix.mx", "https://app.kaltrafix.mx"],
+    [undefined, "https://app.kaltrafix.mx"],
+  ])("con Host %s el enlace apunta a %s", async (host, base) => {
+    await service.requestReset(user.email, host);
+    const { resetUrl } = vi.mocked(sendPasswordResetEmail).mock.calls[0][0];
+    expect(resetUrl.startsWith(`${base}/identity/reset-password?token=`)).toBe(true);
   });
 });

@@ -20,7 +20,7 @@ export class PasswordResetController {
         res.status(400).json({ error: getValidationMessages(errors) });
         return;
       }
-      await this.passwordResetService.requestReset(dto.email);
+      await this.passwordResetService.requestReset(dto.email, req.get("host"));
       res.status(200).json({
         message: "Si el correo está registrado, te enviamos un enlace para cambiar tu contraseña.",
       });

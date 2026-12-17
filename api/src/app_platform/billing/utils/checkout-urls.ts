@@ -1,23 +1,25 @@
-import { optionalEnv } from "../../../core/config/env.js";
-
-function clientUrl(): string {
-  return optionalEnv("CLIENT_URL", "http://localhost:5173");
-}
+import { resolveClientUrl } from "../../../core/config/client-url.js";
 
 // El Checkout se dispara desde BillingService.selectPlan (onboarding ya
 // logueado), nunca desde el registro -- al volver, la app ya resuelve sola a
 // dónde ir según subscriptionStatus (ver use-auth-guard.ts). Un cancel vuelve
 // al picker de planes, no a una página muerta de "sign-up".
-export function signupCheckoutUrls(): { successUrl: string; cancelUrl: string } {
-  const base = clientUrl();
+export function signupCheckoutUrls(requestHost?: string): {
+  successUrl: string;
+  cancelUrl: string;
+} {
+  const base = resolveClientUrl(requestHost);
   return {
     successUrl: `${base}/home?trial=started`,
     cancelUrl: `${base}/identity/onboarding/plan`,
   };
 }
 
-export function whatsappPackageCheckoutUrls(): { successUrl: string; cancelUrl: string } {
-  const base = clientUrl();
+export function whatsappPackageCheckoutUrls(requestHost?: string): {
+  successUrl: string;
+  cancelUrl: string;
+} {
+  const base = resolveClientUrl(requestHost);
   return {
     successUrl: `${base}/messaging/whatsapp?paquete=comprado`,
     cancelUrl: `${base}/messaging/whatsapp?paquete=cancelado`,
@@ -27,6 +29,6 @@ export function whatsappPackageCheckoutUrls(): { successUrl: string; cancelUrl: 
 // Al salir del portal del cliente (cancelar plan, cambiar método de pago)
 // Stripe vuelve al inicio de la app, que ya resuelve sola a dónde ir según
 // subscriptionStatus (ver use-auth-guard.ts).
-export function portalReturnUrl(): string {
-  return `${clientUrl()}/home`;
+export function portalReturnUrl(requestHost?: string): string {
+  return `${resolveClientUrl(requestHost)}/home`;
 }

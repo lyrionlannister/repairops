@@ -130,6 +130,7 @@ export class BillingService {
   async selectPlan(
     planKey: Exclude<PlanKey, "platform">,
     billingInterval: "month" | "year",
+    requestHost?: string,
   ): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
@@ -143,7 +144,7 @@ export class BillingService {
       throw new Error(`Price de Stripe no configurado para ${planKey}/${billingInterval}`);
     }
 
-    const { successUrl, cancelUrl } = signupCheckoutUrls();
+    const { successUrl, cancelUrl } = signupCheckoutUrls(requestHost);
     // Un stripeSubscriptionId ya asignado significa que este taller ya tuvo un
     // Checkout completado antes (trial consumido), sin importar si después se
     // canceló o quedó con el pago rechazado -- un taller no recibe dos trials
@@ -202,7 +203,7 @@ export class BillingService {
 
   // Portal del cliente de Stripe: cancelar, cambiar de plan o de método de
   // pago. Sin Customer no hay nada que gestionar en Stripe.
-  async createCustomerPortalSession(): Promise<string> {
+  async createCustomerPortalSession(requestHost?: string): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
     if (!subscription.stripeCustomerId) {
@@ -211,7 +212,7 @@ export class BillingService {
 
     const session = await createBillingPortalSession({
       stripeCustomerId: subscription.stripeCustomerId,
-      returnUrl: portalReturnUrl(),
+      returnUrl: portalReturnUrl(requestHost),
     });
     return session.url;
   }
@@ -229,7 +230,10 @@ export class BillingService {
 
   // Compra de paquete extra de mensajes de WhatsApp -- one-time, no acumulable,
   // el webhook (checkout.session.completed, mode=payment) la acredita al completarse.
-  async createWhatsappPackageCheckout(size: WhatsappPackageSize): Promise<string> {
+  async createWhatsappPackageCheckout(
+    size: WhatsappPackageSize,
+    requestHost?: string,
+  ): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
     if (!subscription.stripeCustomerId) {
@@ -241,7 +245,7 @@ export class BillingService {
     if (!price)
       throw new Error(`Price de Stripe no configurado para el paquete de ${size} mensajes`);
 
-    const { successUrl, cancelUrl } = whatsappPackageCheckoutUrls();
+    const { successUrl, cancelUrl } = whatsappPackageCheckoutUrls(requestHost);
     const session = await createOneTimeCheckoutSession({
       stripeCustomerId: subscription.stripeCustomerId,
       stripePriceId: price.stripePriceId,

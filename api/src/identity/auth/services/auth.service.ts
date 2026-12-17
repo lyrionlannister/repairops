@@ -11,7 +11,8 @@ import { EmailVerificationTokenDao } from "../daos/email-verification-token.dao.
 import { sendVerificationEmail } from "../clients/resend.client.js";
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import { BusinessError } from "../../../core/http/business-error.js";
-import { registrationMode, optionalEnv } from "../../../core/config/env.js";
+import { registrationMode } from "../../../core/config/env.js";
+import { resolveClientUrl } from "../../../core/config/client-url.js";
 import { RegisterUserDto } from "../dtos/register-user.dto.js";
 import { LoginUserDto } from "../dtos/login-user.dto.js";
 import { CreateEmployeeDto } from "../dtos/create-employee.dto.js";
@@ -99,7 +100,10 @@ export class AuthService {
   //   platform-admin (createTenantByAdmin) o una invitación (invite).
   // - `invite`: exige un token de invitación de un solo uso en el body.
   // - `open`: registro público como antes (solo para desarrollo).
-  async register(data: RegisterUserDto & { invitationToken?: string }): Promise<{
+  async register(
+    data: RegisterUserDto & { invitationToken?: string },
+    requestHost?: string,
+  ): Promise<{
     owner: SessionUser;
     token: string;
     refreshToken: string;
@@ -139,7 +143,7 @@ export class AuthService {
     }
     const session = await this.issueSession(owner, tenant);
     try {
-      await this.issueEmailVerification(owner);
+      await this.issueEmailVerification(owner, requestHost);
     } catch (error) {
       // El registro ya terminó (tenant, owner y sesión existen); un fallo acá
       // (DB de tokens caída, etc.) no debe tirar abajo la respuesta -- el
@@ -624,7 +628,7 @@ export class AuthService {
   // A diferencia de issueEmailVerification en register() (best-effort), acá
   // un fallo sí debe llegar al usuario: pidió el reenvío a propósito, así que
   // si no se pudo mandar, el botón debe decir que falló, no fingir éxito.
-  async resendVerificationEmail(userId: string): Promise<void> {
+  async resendVerificationEmail(userId: string, requestHost?: string): Promise<void> {
     const user = await this.userDao.findById(userId);
     if (!user) {
       throw new BusinessError("Usuario no encontrado.");
@@ -633,7 +637,7 @@ export class AuthService {
       throw new BusinessError("Tu correo ya está verificado.");
     }
     await this.emailVerificationTokenDao.invalidatePendingForUser(user.id, user.tenantId);
-    await this.issueEmailVerification(user);
+    await this.issueEmailVerification(user, requestHost);
     await this.auditLogService.recordForCurrentActor({
       action: AUDIT_ACTIONS.AUTH_EMAIL_VERIFICATION_RESENT,
       entity: "user",
@@ -646,7 +650,7 @@ export class AuthService {
   // correo. sendVerificationEmail no lanza por un error del lado de Resend
   // (ver resend.client.ts) -- solo una falla de DB al guardar el token
   // propaga, y la decisión de qué hacer con eso es de quien llama.
-  private async issueEmailVerification(user: User): Promise<void> {
+  private async issueEmailVerification(user: User, requestHost?: string): Promise<void> {
     // Código numérico (no un link de 256 bits): el owner puede confirmar
     // desde el botón del correo (precarga el código) o tipeándolo a mano
     // si abre el correo en otro dispositivo/navegador sin la sesión del
@@ -677,7 +681,7 @@ export class AuthService {
         if (!isCodeCollision || attempt >= 5) throw error;
       }
     }
-    const verifyUrl = `${optionalEnv("CLIENT_URL", "http://localhost:5173")}/identity/verify-email?code=${code}`;
+    const verifyUrl = `${resolveClientUrl(requestHost)}/identity/verify-email?code=${code}`;
     await sendVerificationEmail({ to: user.email, firstName: user.firstName, code, verifyUrl });
   }
 
