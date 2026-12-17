@@ -20,19 +20,19 @@
   --text-theme-xs: 12px;
   --text-theme-xs--line-height: 18px;
 
-  /* Dorado de marca KaltraFix (tomado del isotipo, resources/logo-kaltra.jpg) */
-  --color-brand-25: #fffcf5;
-  --color-brand-50: #fffaeb;
-  --color-brand-100: #fef0c7;
-  --color-brand-200: #fedf89;
-  --color-brand-300: #fec84b;
-  --color-brand-400: #fdb022;
-  --color-brand-500: #f79009;
-  --color-brand-600: #dc6803;
-  --color-brand-700: #b54708;
-  --color-brand-800: #93370d;
-  --color-brand-900: #7a2e0e;
-  --color-brand-950: #4e1d09;
+  /* Azul de marca RepairOps, misma escala que la aplicación (client/src/index.css) */
+  --color-brand-25: #f2f7ff;
+  --color-brand-50: #ecf3ff;
+  --color-brand-100: #dde9ff;
+  --color-brand-200: #c2d6ff;
+  --color-brand-300: #9cb9ff;
+  --color-brand-400: #7592ff;
+  --color-brand-500: #465fff;
+  --color-brand-600: #3641f5;
+  --color-brand-700: #2a31d8;
+  --color-brand-800: #252dae;
+  --color-brand-900: #262e89;
+  --color-brand-950: #161950;
 
   --color-gray-25: #fcfcfd;
   --color-gray-50: #f9fafb;

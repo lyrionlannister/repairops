@@ -1,7 +1,7 @@
 ---
 import Icon from "./Icon.astro";
 import CtaLink from "./CtaLink.astro";
-import { SIGN_UP_URL } from "../lib/config";
+import { SIGN_UP_URL, CURRENCY, LOCALE } from "../lib/config";
 import type { PricingPlan } from "../lib/types";
 
 interface Props {
@@ -10,8 +10,8 @@ interface Props {
 
 const { plan } = Astro.props;
 
-const formatMxn = (amount: number) =>
-  amount.toLocaleString("es-MX", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const formatPrice = (amount: number) =>
+  amount.toLocaleString(LOCALE, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 ---
 
 <div
@@ -35,12 +35,12 @@ const formatMxn = (amount: number) =>
 
   <div class="mt-4">
     <div data-interval="month" class="flex items-baseline gap-1">
-      <span class="text-title-sm font-bold text-gray-900">${formatMxn(plan.monthlyPrice)}</span>
-      <span class="text-sm text-gray-500">MXN / mes</span>
+      <span class="text-title-sm font-bold text-gray-900">${formatPrice(plan.monthlyPrice)}</span>
+      <span class="text-sm text-gray-500">{CURRENCY} / mes</span>
     </div>
     <div data-interval="year" class="flex items-baseline gap-1">
-      <span class="text-title-sm font-bold text-gray-900">${formatMxn(plan.yearlyPrice)}</span>
-      <span class="text-sm text-gray-500">MXN / año</span>
+      <span class="text-title-sm font-bold text-gray-900">${formatPrice(plan.yearlyPrice)}</span>
+      <span class="text-sm text-gray-500">{CURRENCY} / año</span>
     </div>
   </div>
   <p class="mt-1 text-theme-xs text-gray-500">+ IVA</p>
