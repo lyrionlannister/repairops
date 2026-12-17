@@ -7,9 +7,10 @@ import { tenantMiddleware } from "../../../core/tenancy/tenant.middleware.js";
 export const createLocalRouter = (controller: LocalController): Router => {
   const router = Router();
   router.use(authMiddleware, tenantMiddleware);
-  // Sin permiso a propósito: moneda, impuesto y formato de ticket los necesita cualquier rol.
+  // Sin permiso a propósito, pero la respuesta se recorta según el rol
+  // (OWASP B7): sin local.manage no salen folios ni tope de caja.
   router.get("/", authenticatedOnly, controller.get);
-  // Cambiar la configuracion del local es solo del owner; leerla (folios, moneda, color) la necesita todo el personal.
+  // Cambiar la configuración del local exige local.manage.
   router.patch("/", requirePermission("local.manage"), controller.update);
   return router;
 };

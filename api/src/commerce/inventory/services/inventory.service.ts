@@ -18,6 +18,7 @@ import type { InventoryImportRow } from "../utils/inventory-import-parser.js";
 import type { Decimal } from "decimal.js";
 import { toMoney } from "../../../core/common/utils/money.js";
 import { BusinessError } from "../../../core/http/business-error.js";
+import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import type { InventoryFilters, InventoryStats } from "../types/inventory-page.types.js";
 
@@ -68,6 +69,8 @@ export class InventoryService {
     private movementDao: InventoryMovementDao,
     private reservationDao: InventoryReservationDao,
     private supplierDao: SupplierDao,
+    // Opcional: bitácora best-effort (OWASP B4).
+    private auditLog?: AuditLogService,
   ) {}
 
   // supplierId llega del cliente -- igual que cualquier ID ajeno, se resuelve
@@ -108,7 +111,10 @@ export class InventoryService {
     return { ...page, items: await this.withAvailability(page.items) };
   }
 
-  async lookup(filters: InventoryFilters, limit: number): Promise<Array<InventoryItem & { available: number }>> {
+  async lookup(
+    filters: InventoryFilters,
+    limit: number,
+  ): Promise<Array<InventoryItem & { available: number }>> {
     return this.withAvailability(await this.itemDao.lookup(filters, limit));
   }
 
@@ -116,14 +122,24 @@ export class InventoryService {
     return this.itemDao.stats(filters);
   }
 
-  async getMovementsPage(inventoryItemId: string, request: PageRequest): Promise<Page<InventoryMovement>> {
+  async getMovementsPage(
+    inventoryItemId: string,
+    request: PageRequest,
+  ): Promise<Page<InventoryMovement>> {
     return this.movementDao.findPageByItem(inventoryItemId, request);
   }
 
-  private async withAvailability(items: InventoryItem[]): Promise<Array<InventoryItem & { available: number }>> {
-    const reserved = await this.reservationDao.sumActiveQuantityByItem(items.map((item) => String(item.id)));
+  private async withAvailability(
+    items: InventoryItem[],
+  ): Promise<Array<InventoryItem & { available: number }>> {
+    const reserved = await this.reservationDao.sumActiveQuantityByItem(
+      items.map((item) => String(item.id)),
+    );
     return items.map((item) =>
-      hideCostsUnlessAllowed({ ...item, available: item.quantityOnHand - (reserved.get(String(item.id)) ?? 0) }),
+      hideCostsUnlessAllowed({
+        ...item,
+        available: item.quantityOnHand - (reserved.get(String(item.id)) ?? 0),
+      }),
     );
   }
 
@@ -151,28 +167,50 @@ export class InventoryService {
     return this.itemDao.findLowStock();
   }
 
+  // Payload campo a campo: nada del input llega al Dao sin pasar por aquí
+  // (quantityOnHand/id/tenantId del body se quedan fuera, OWASP A1).
   async create(data: CreateItemPayload): Promise<InventoryItem> {
     if (data.supplierId) await this.assertSupplierBelongsToTenant(data.supplierId);
     return this.itemDao.create({
-      ...data,
+      localId: data.localId,
+      name: data.name,
+      ...(data.sku !== undefined && { sku: data.sku }),
+      kind: data.kind,
       costPrice: toMoney(data.costPrice),
       salePrice: toMoney(data.salePrice),
+      ...(data.minStock !== undefined && { minStock: data.minStock }),
+      ...(data.supplierId !== undefined && { supplierId: data.supplierId }),
       quantityOnHand: 0,
     });
   }
 
   async update(id: string, data: UpdateItemPayload): Promise<InventoryItem | null> {
     if (data.supplierId) await this.assertSupplierBelongsToTenant(data.supplierId);
-    const { costPrice, salePrice, ...rest } = data;
     return this.itemDao.update(id, {
-      ...rest,
-      ...(costPrice !== undefined && { costPrice: toMoney(costPrice) }),
-      ...(salePrice !== undefined && { salePrice: toMoney(salePrice) }),
+      ...(data.localId !== undefined && { localId: data.localId }),
+      ...(data.name !== undefined && { name: data.name }),
+      ...(data.sku !== undefined && { sku: data.sku }),
+      ...(data.kind !== undefined && { kind: data.kind }),
+      ...(data.costPrice !== undefined && { costPrice: toMoney(data.costPrice) }),
+      ...(data.salePrice !== undefined && { salePrice: toMoney(data.salePrice) }),
+      ...(data.minStock !== undefined && { minStock: data.minStock }),
+      ...(data.supplierId !== undefined && { supplierId: data.supplierId }),
     });
   }
 
   async delete(id: string): Promise<boolean> {
-    return this.itemDao.delete(id);
+    const item = await this.itemDao.findById(id);
+    if (!item) return false;
+    const deleted = await this.itemDao.delete(id);
+    if (deleted) {
+      await this.auditLog?.recordForCurrentActor({
+        action: AUDIT_ACTIONS.INVENTORY_DELETED,
+        entity: "inventory_item",
+        entityId: item.publicId,
+        details: { name: item.name, sku: item.sku ?? null },
+      });
+    }
+    return deleted;
   }
 
   // Todo-o-nada, igual que Sale/RepairNote: una fila invalida no deja items

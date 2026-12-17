@@ -31,6 +31,11 @@ export const useAuthGuard = (redirectTo: string = "/identity/sign-in") => {
         if (me) {
           sessionStorage.setItem("user", JSON.stringify(me));
           setRefreshed((n) => n + 1);
+          // Privilegiado sin enrolar con MFA obligatorio: la API bloquea el
+          // resto, así que se lo lleva directo a enrolar.
+          if (me.mfaEnrollmentRequired) {
+            navigate("/identity/mfa-enroll", { replace: true });
+          }
         }
       })
       .catch(() => {

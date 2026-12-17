@@ -33,6 +33,8 @@ describe("CashService: cortes y arqueo ciego", () => {
     userId,
     roles,
     permissions: effectivePermissions(roles, false),
+    isOwner: roles.includes("owner"),
+    isPlatformAdmin: false,
   });
   const asOwnerA = <T>(fn: () => Promise<T>) =>
     runWithTenant(tenantA, fn, null, actor(ownerA, ["owner"]));

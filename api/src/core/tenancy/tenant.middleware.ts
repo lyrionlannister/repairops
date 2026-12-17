@@ -7,6 +7,7 @@ import {
 } from "../../identity/authz/permissions.js";
 import { runWithTenant, type BranchScope } from "./tenant-context.js";
 import { preparedQuery } from "../database/prepared-query.js";
+import { mfaRequiredForPrivileged } from "../config/env.js";
 import { container } from "tsyringe";
 import { PresenceService } from "../../identity/auth/services/presence.service.js";
 import { publicIdResponses } from "../http/public-id/public-id-response.js";
@@ -34,6 +35,7 @@ export interface Access {
   isPlatformAdmin: boolean;
   subscriptionStatus: string | null;
   emailVerified: boolean;
+  mfaEnrolled: boolean;
 }
 
 // El JWT solo trae public_ids (usuario y tenant): aqui se resuelven a los ids internos,
@@ -48,6 +50,7 @@ export async function loadAccess(
     `SELECT u.id::text AS "id", u.tenant_id::text AS "tenantId", u.es_platform_admin AS "isPlatformAdmin",
             s.status AS "subscriptionStatus",
             (u.email_verificado_en IS NOT NULL) AS "emailVerified",
+            EXISTS (SELECT 1 FROM user_mfa m WHERE m.user_id = u.id AND m.enrolled_at IS NOT NULL) AS "mfaEnrolled",
             COALESCE(array_agg(DISTINCT r.public_id::text) FILTER (WHERE r.public_id IS NOT NULL), '{}') AS "roles",
             COALESCE(array_agg(DISTINCT r.clave_sistema) FILTER (WHERE r.clave_sistema IS NOT NULL), '{}') AS "systemRoleKeys",
             COALESCE(bool_or(r.clave_sistema = 'owner'), false) AS "isOwner",
@@ -76,6 +79,29 @@ const SUBSCRIPTION_RECOVERY_BASE_URLS = new Set(["/api/v1/auth", "/api/v1/billin
 // recuperación: el plan se elige después de verificar correo, no antes
 // (ver AuthService.register / issueEmailVerification).
 const EMAIL_VERIFICATION_RECOVERY_BASE_URLS = new Set(["/api/v1/auth"]);
+
+// Gate de enrolamiento MFA (OWASP A4): con la obligatoriedad activa, un
+// owner/platform-admin sin enrolar solo puede llegar a su perfil, a las
+// rutas de MFA y a cerrar sesión -- nada del resto de la app, ni siquiera
+// con una sesión emitida antes de desplegar esto o recién registrado. La
+// allowlist es por ruta exacta dentro de /api/v1/auth (req.path ya viene
+// sin el prefijo de montaje): el resto de /auth (empleados, roles) también
+// queda bloqueado hasta enrolar.
+const MFA_ENROLLMENT_ALLOWED_PATHS = new Set(["/users/me", "/logout", "/resend-verification"]);
+
+export function isMfaEnrollmentBlocked(
+  access: Pick<Access, "isOwner" | "isPlatformAdmin" | "mfaEnrolled">,
+  baseUrl: string,
+  path: string,
+): boolean {
+  if (!mfaRequiredForPrivileged()) return false;
+  if (!access.isOwner && !access.isPlatformAdmin) return false;
+  if (access.mfaEnrolled) return false;
+  if (baseUrl === "/api/v1/auth" && (MFA_ENROLLMENT_ALLOWED_PATHS.has(path) || path.startsWith("/mfa/"))) {
+    return false;
+  }
+  return true;
+}
 
 export function isEmailVerificationBlocked(emailVerified: boolean, baseUrl: string): boolean {
   return !emailVerified && !EMAIL_VERIFICATION_RECOVERY_BASE_URLS.has(baseUrl);
@@ -143,6 +169,13 @@ export const tenantMiddleware = async (
       });
       return;
     }
+    if (isMfaEnrollmentBlocked(access, req.baseUrl, req.path)) {
+      res.status(403).json({
+        error: "Activa la verificación en dos pasos para continuar.",
+        code: "mfa_enrollment_required",
+      });
+      return;
+    }
     if (isSubscriptionBlocked(access.subscriptionStatus, req.baseUrl)) {
       res.status(402).json({
         error: subscriptionBlockedMessage(access.subscriptionStatus!),
@@ -180,7 +213,13 @@ export const tenantMiddleware = async (
         publicIdResponses(req, res, next);
       },
       branch,
-      { userId: user.id, roles: access.roles, permissions },
+      {
+        userId: user.id,
+        roles: access.roles,
+        permissions,
+        isOwner: access.isOwner,
+        isPlatformAdmin: access.isPlatformAdmin,
+      },
     );
   } catch (error) {
     next(error);

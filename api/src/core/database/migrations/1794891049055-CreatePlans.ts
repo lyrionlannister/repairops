@@ -23,9 +23,9 @@ export class CreatePlans1794891049055 implements MigrationInterface {
     // buscan estos keys), no datos de prueba.
     await queryRunner.query(`
           INSERT INTO "plans" ("key", "nombre", "max_users", "max_branches", "publico") VALUES
-            ('basico', 'Básico', 3, 1, true),
-            ('crecimiento', 'Crecimiento', 8, 3, true),
-            ('cadena', 'Cadena', 15, 5, true),
+            ('basico', 'Básico', 5, 1, true),
+            ('crecimiento', 'Crecimiento', 10, 3, true),
+            ('cadena', 'Cadena', 20, 5, true),
             ('platform', 'Plataforma', NULL, NULL, false)
         `);
   }

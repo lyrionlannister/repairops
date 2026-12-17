@@ -25,8 +25,8 @@ import { RepairNoteServiceTypeDao } from "../../../../src/commerce/repair-notes/
 import { ServiceType } from "../../../../src/commerce/service-types/entities/service-type.entity.js";
 import { ServiceTypeDao } from "../../../../src/commerce/service-types/daos/service-type.dao.js";
 import { RepairNoteService } from "../../../../src/commerce/repair-notes/services/repair-note.service.js";
-import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp-official/services/whatsapp-account.service.js";
-import type { WhatsappNotificationQueueService } from "../../../../src/messaging/whatsapp-official/services/whatsapp-notification-queue.service.js";
+import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
+import type { WhatsappNoteStatusNotifier } from "../../../../src/messaging/whatsapp/services/whatsapp-note-status-notifier.service.js";
 import { InventoryItem } from "../../../../src/commerce/inventory/entities/inventory-item.entity.js";
 import { InventoryMovement } from "../../../../src/commerce/inventory/entities/inventory-movement.entity.js";
 import { InventoryItemDao } from "../../../../src/commerce/inventory/daos/inventory-item.dao.js";
@@ -79,7 +79,7 @@ describe("QuoteService", () => {
       inventoryReservationService,
       new RepairNotePaymentDao(AppDataSource.getRepository(RepairNotePayment)),
       new RepairNoteDeviceDao(AppDataSource.getRepository(RepairNoteDevice)),
-      { notifyStatusChange: async () => {} } as unknown as WhatsappNotificationQueueService,
+      { notifyStatusChange: async () => {} } as unknown as WhatsappNoteStatusNotifier,
       itemDao,
       new PriceListDao(AppDataSource.getRepository(PriceListItem)),
     );

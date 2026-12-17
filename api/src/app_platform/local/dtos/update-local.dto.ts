@@ -24,6 +24,9 @@ export class UpdateLocalDto {
 
   @IsOptional()
   @IsString({ message: "El logo debe ser texto" })
+  // Data-URI de imagen (OWASP B5): el servicio valida tipo/tamaño y lo
+  // re-codifica a PNG; esto solo acota el tamaño del texto entrante.
+  @MaxLength(350_000, { message: "El logo es demasiado grande" })
   logo?: string;
 
   @IsOptional()

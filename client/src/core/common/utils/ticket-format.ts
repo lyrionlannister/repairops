@@ -21,6 +21,7 @@ export const TICKET_SIZES: Record<TicketWidth, TicketSizeSpec> = {
     qr: "37mm",
     barcode: 190,
     barcodeH: 40,
+    printWidthMm: 80,
   },
   58: {
     pad: "11px 10px 18px",
@@ -36,6 +37,8 @@ export const TICKET_SIZES: Record<TicketWidth, TicketSizeSpec> = {
     qr: "31mm",
     barcode: 150,
     barcodeH: 34,
+    // El rollo mide 58mm pero la cabeza solo imprime 48mm: dibujado a 58mm el driver lo encoge y el texto sale tenue.
+    printWidthMm: 48,
   },
 };
 

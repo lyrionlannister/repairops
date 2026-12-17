@@ -25,11 +25,15 @@ Sistema POS multi-tenant para talleres de reparación. Monorepo con API REST (No
 - ESLint, `vitest`
 
 **Infraestructura** (`docker-compose.yaml`)
-- `postgres` (17-alpine)
-- `redis`
+- `postgres` (18-alpine), `redis` (7-alpine)
 - `automation` (n8n, automatizaciones, comparte Postgres con la API)
 - `nginx` (reverse proxy, enrutamiento por dominio)
 - `api` y `client` (builds propios vía Dockerfile)
+- Todas las imágenes están fijadas por versión + digest y los builds usan
+  `pnpm install --frozen-lockfile` con pnpm fijado (OWASP M9): subir una
+  versión es un cambio revisado. La API corre como usuario `node` y el
+  cliente con nginx sin privilegios escuchando en el puerto 8080 (el nginx
+  de borde debe hacer proxy a `client:8080`).
 
 ## Estructura
 
@@ -41,7 +45,7 @@ api/src/
   core/           common, config, daos, database, di, http, security, tenancy, types
   identity/       auth, branches, settings
   messaging/      chats, message-templates, n8n, notifications,
-                  whatsapp-admin, whatsapp-official
+                  whatsapp
   reporting/      pdf, reports
 
 client/src/
@@ -68,10 +72,11 @@ pnpm schema:check         # falla si el esquema diverge de las entidades (gate d
 
 ## Variables de entorno
 
-- Raíz (`.env.example`): puertos publicados al host (`APP_PORT`, `N8N_PORT`, `POSTGRES_PORT`, `REDIS_PORT`); Compose no puede leerlos del `.env` de cada servicio para sustituir `${...}`).
-- `api/.env.example`: credenciales de Postgres/Redis, `JWT_SECRET`, `N8N_INTERNAL_TOKEN`, `ENCRYPTION_KEY` (AES-256-GCM, cifrado de credenciales de WhatsApp), variables de la cuenta piloto de WhatsApp, `WHATSAPP_APP_SECRET`/`WHATSAPP_WEBHOOK_VERIFY_TOKEN`, `STRIPE_PUBLIC_KEY`/`STRIPE_PRIVATE_KEY`.
+- Raíz (`.env.example`): puertos publicados al host (`APP_PORT`, `N8N_PORT`, `POSTGRES_PORT`, `REDIS_PORT`, `NGINX_HTTP_PORT`, `NGINX_HTTPS_PORT`); Compose no puede leerlos del `.env` de cada servicio para sustituir `${...}`). Solo nginx se expone a la red: Postgres, Redis, n8n y la API quedan atados a `127.0.0.1` (dev local o túnel SSH al servidor).
+- `api/.env.example`: credenciales de Postgres/Redis, `JWT_SECRET`, el token interno de n8n por tenant (tabla `tenant_n8n_tokens`; `N8N_INTERNAL_TOKEN`/`N8N_LEGACY_GLOBAL_TOKEN` solo para la ventana de migración de workflows viejos), `ENCRYPTION_KEY` (AES-256-GCM, cifrado de credenciales de WhatsApp), variables de la cuenta piloto de WhatsApp, `WHATSAPP_APP_SECRET`/`WHATSAPP_WEBHOOK_VERIFY_TOKEN`, `STRIPE_PUBLIC_KEY`/`STRIPE_PRIVATE_KEY`.
 - Cada servicio (`automation/`, `infra/database/`, `infra/redis/`, `infra/cloudflared/`) trae su propio `.env` inyectado vía `env_file`.
 - `client/.env.production.example`: `VITE_API_BASE_URL` que `vite build` hornea en la imagen; `client/.env` es solo para `pnpm dev`.
+- Registro y captcha (OWASP M7): `REGISTRATION_MODE` (`open`/`invite`/`closed`) y `TURNSTILE_SECRET_KEY` en la API, `VITE_TURNSTILE_SITE_KEY` en el cliente (pareja de la secret, horneada en el build). Con claves, registro y login exigen token Turnstile verificado server-side (fail-closed en producción si siteverify no responde). Sin `REGISTRATION_MODE` explícita: `open` en desarrollo, y en producción `open` solo con captcha — sin claves cae a `invite` para que el registro abierto no quede desprotegido.
 
 ## Desarrollo local
 
@@ -108,5 +113,5 @@ pnpm test         # vitest
 
 `.github/workflows/ci.yml`, dos jobs sobre Node 26 + pnpm:
 
-- **api**: type-check, build, `test:arch`, `schema:check`, `test:unit`, contra un Postgres de servicio.
-- **client**: lint, test, build.
+- **api**: `pnpm audit --audit-level=high`, type-check, build, `test:arch`, `schema:check`, `test:unit`, contra un Postgres de servicio.
+- **client**: `pnpm audit --audit-level=high`, lint, test, build.

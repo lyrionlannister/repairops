@@ -9,14 +9,14 @@ export const buildOrganizationJsonLd = (): Record<string, unknown> => ({
   logo: `${SITE_URL}/images/og-image.png`,
   brand: {
     "@type": "Brand",
-    name: "RepairOps by KaltraFix",
+    name: "RepairOps",
   },
 });
 
 export const buildSoftwareApplicationJsonLd = (plans: PricingPlan[]): Record<string, unknown> => ({
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  name: "RepairOps by KaltraFix",
+  name: "RepairOps",
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
   url: SITE_URL,

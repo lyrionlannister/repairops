@@ -4,7 +4,10 @@ import { LocalDao, type FolioKind } from "../daos/local.dao.js";
 import type { UpdateLocalDto } from "../dtos/update-local.dto.js";
 import { toMoney } from "../../../core/common/utils/money.js";
 import { Local } from "../entities/local.entity.js";
-import { rasterizeLogoIfSvg } from "../../../core/common/utils/rasterize-logo.js";
+import {
+  LogoValidationError,
+  normalizeLogoDataUri,
+} from "../../../core/common/utils/rasterize-logo.js";
 import {
   buildBrandPalette,
   BRAND_COLOR_PATTERN,
@@ -28,6 +31,29 @@ const FOLIO_FIELDS: ReadonlyArray<{
 
 export type LocalWithPalette = Local & { brandPalette: BrandPalette };
 
+// Vista para quien NO tiene local.manage (OWASP B7): identidad y operación
+// diaria que la UI necesita en cualquier rol (encabezado, moneda, zona
+// horaria, formato de ticket, impuesto y redondeo del POS, garantía del
+// recibo -- todo eso ya sale impreso para el cliente). Fuera quedan los
+// folios siguientes y el tope de diferencia de caja sin autorizar: conocer
+// el tope es saber cuánto se puede descuadrar sin que nadie autorice.
+export type PublicLocalConfig = Pick<
+  Local,
+  | "id"
+  | "publicId"
+  | "name"
+  | "address"
+  | "phone"
+  | "logo"
+  | "currency"
+  | "timeZone"
+  | "brandColor"
+  | "defaultTicketSize"
+  | "warrantyClause"
+  | "taxRatePercent"
+  | "cashRoundingUnit"
+> & { brandPalette: BrandPalette };
+
 @singleton()
 export class LocalService {
   constructor(private localDao: LocalDao) {}
@@ -40,23 +66,85 @@ export class LocalService {
     return this.withPalette(await this.getConfig());
   }
 
+  // GET /local según permiso (OWASP B7): completo solo con local.manage.
+  async getConfigForActor(canManage: boolean): Promise<LocalWithPalette | PublicLocalConfig> {
+    const local = await this.getConfigWithPalette();
+    if (canManage) return local;
+    const {
+      id,
+      publicId,
+      name,
+      address,
+      phone,
+      logo,
+      currency,
+      timeZone,
+      brandColor,
+      defaultTicketSize,
+      warrantyClause,
+      taxRatePercent,
+      cashRoundingUnit,
+      brandPalette,
+    } = local;
+    return {
+      id,
+      publicId,
+      name,
+      address,
+      phone,
+      logo,
+      currency,
+      timeZone,
+      brandColor,
+      defaultTicketSize,
+      warrantyClause,
+      taxRatePercent,
+      cashRoundingUnit,
+      brandPalette,
+    };
+  }
+
   async updateConfig(data: UpdateLocalDto): Promise<LocalWithPalette> {
     if (data.name !== undefined && !String(data.name).trim()) {
       throw new LocalValidationError("El nombre del local es obligatorio");
     }
-    const { cashRoundingUnit, maxUnauthorizedCashVariance, taxRatePercent, ...rest } = data;
+    // Payload campo a campo desde el DTO con whitelist: nada más del body
+    // llega al Dao (tenantId/id/publicId quedan fuera, OWASP A1).
     const payload: Partial<Local> = {
-      ...rest,
-      ...(cashRoundingUnit !== undefined && { cashRoundingUnit: toMoney(cashRoundingUnit) }),
-      ...(maxUnauthorizedCashVariance !== undefined && {
-        maxUnauthorizedCashVariance: toMoney(maxUnauthorizedCashVariance),
+      ...(data.name !== undefined && { name: data.name }),
+      ...(data.address !== undefined && { address: data.address }),
+      ...(data.phone !== undefined && { phone: data.phone }),
+      ...(data.logo !== undefined && { logo: data.logo }),
+      ...(data.currency !== undefined && { currency: data.currency }),
+      ...(data.defaultTicketSize !== undefined && { defaultTicketSize: data.defaultTicketSize }),
+      ...(data.warrantyClause !== undefined && { warrantyClause: data.warrantyClause }),
+      ...(data.brandColor !== undefined && { brandColor: data.brandColor }),
+      ...(data.timeZone !== undefined && { timeZone: data.timeZone }),
+      ...(data.cashRoundingUnit !== undefined && {
+        cashRoundingUnit: toMoney(data.cashRoundingUnit),
       }),
-      ...(taxRatePercent !== undefined && { taxRatePercent: toMoney(taxRatePercent) }),
+      ...(data.maxUnauthorizedCashVariance !== undefined && {
+        maxUnauthorizedCashVariance: toMoney(data.maxUnauthorizedCashVariance),
+      }),
+      ...(data.taxRatePercent !== undefined && { taxRatePercent: toMoney(data.taxRatePercent) }),
+      ...(data.nextControlNumber !== undefined && { nextControlNumber: data.nextControlNumber }),
+      ...(data.nextSaleNumber !== undefined && { nextSaleNumber: data.nextSaleNumber }),
+      ...(data.nextReturnNumber !== undefined && { nextReturnNumber: data.nextReturnNumber }),
+      ...(data.nextQuoteNumber !== undefined && { nextQuoteNumber: data.nextQuoteNumber }),
+      ...(data.nextCutNumber !== undefined && { nextCutNumber: data.nextCutNumber }),
+      ...(data.nextCountNumber !== undefined && { nextCountNumber: data.nextCountNumber }),
     };
     if (payload.brandColor !== undefined)
       payload.brandColor = this.normalizeBrandColor(payload.brandColor);
     if (payload.timeZone !== undefined) payload.timeZone = this.validateTimeZone(payload.timeZone);
-    if (payload.logo) payload.logo = await rasterizeLogoIfSvg(payload.logo);
+    if (payload.logo) {
+      try {
+        payload.logo = await normalizeLogoDataUri(payload.logo);
+      } catch (error) {
+        if (error instanceof LogoValidationError) throw new LocalValidationError(error.message);
+        throw error;
+      }
+    }
     await this.assertFoliosAhead(data);
 
     const local = await this.localDao.findOrCreate();

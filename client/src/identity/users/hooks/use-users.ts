@@ -151,6 +151,23 @@ export const useUsers = () => {
     [apiClient],
   );
 
+  // Reset de la verificación en dos pasos de un empleado (solo el owner;
+  // la API lo exige y audita). Tras resetear, el empleado puede enrolar de
+  // nuevo desde su perfil.
+  const resetUserMfa = useCallback(
+    async (id: string): Promise<void> => {
+      try {
+        const response = await apiClient(`/auth/users/${id}/mfa/reset`, { method: "POST" });
+        if (response.ok) {
+          setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, mfaEnrolled: false } : u)));
+        }
+      } catch {
+        // El toast de useApiClient ya mostró el motivo.
+      }
+    },
+    [apiClient],
+  );
+
   return {
     users,
     loading,
@@ -168,5 +185,6 @@ export const useUsers = () => {
     clearUpdateError: () => setUpdateError(null),
     toggleUserStatus,
     togglingId,
+    resetUserMfa,
   };
 };

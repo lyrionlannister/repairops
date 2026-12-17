@@ -1,99 +1,35 @@
-import { Router, type NextFunction, type Request, type Response } from "express";
+import { Router, type RequestHandler } from "express";
 import { MessageTemplateDao } from "../message-templates/daos/message-template.dao.js";
 import { PriceListDao } from "../../commerce/price-list/daos/price-list.dao.js";
 import { RepairNoteDao } from "../../commerce/repair-notes/daos/repair-note.dao.js";
 import { RepairNoteDeviceDao } from "../../commerce/repair-notes/daos/repair-note-device.dao.js";
 import { toDeviceView } from "../../commerce/repair-notes/utils/devices.js";
-import { runWithTenant } from "../../core/tenancy/tenant-context.js";
-import { env } from "../../core/config/env.js";
-import AppDataSource from "../../core/config/data-source.js";
-import { UUID } from "../../core/http/public-id/public-id-metadata.js";
 
 /**
  * Endpoints de consumo interno desde n8n, por tenant.
  *
- * No llevan JWT (n8n no tiene sesion de usuario) pero si exigen un secreto
- * compartido (X-Internal-Token) para no quedar abiertos a cualquiera que
- * adivine la ruta -- el comentario anterior ("solo accesibles dentro de la
- * red Docker") no estaba garantizado por nada a nivel de nginx/compose.
+ * No llevan JWT (n8n no tiene sesión de usuario): la credencial es el token
+ * interno POR TENANT en el header X-Internal-Token (OWASP M1, ver
+ * n8n-auth.middleware.ts y N8nTenantTokenService). El tenant se deriva del
+ * token; el header X-Tenant-Public-Id ya no elige taller, solo se acepta
+ * como chequeo cruzado si coincide con el dueño del token.
  *
- * El tenant NUNCA viaja en la URL: el `tenantId` interno (bigint
- * secuencial, enumerable) que antes iba en el path se reemplazo por el
- * public_id del tenant en el header `X-Tenant-Public-Id`, validado contra
- * la base de datos. Sin tenant valido, 401.
- *
- * CAMBIO PARA LOS WORKFLOWS DE n8n (viven fuera de este repo, en la
- * instancia de n8n): en cada llamada a /api/v1/n8n/*, quitar el
- * `/:tenantId` del path y mandar el header `X-Tenant-Public-Id` con el
- * public_id (uuid) del taller. El secreto `X-Internal-Token` se sigue
- * mandando igual. Rutas nuevas:
- * - GET /api/v1/n8n/message-templates/:key
- * - GET /api/v1/n8n/products/search?model=...
- * - GET /api/v1/n8n/repair-notes/:controlNumber
+ * CAMBIO PARA LOS WORKFLOWS DE n8n (viven fuera de este repo): cada taller
+ * usa su propio token (se genera/rotable por el owner en
+ * POST /api/v1/integrations/n8n/tenant-token/rotate, o por el platform-admin
+ * en POST /api/v1/platform/tenants/:tenantPublicId/n8n-token/rotate) y lo
+ * manda en X-Internal-Token. El secreto global viejo solo sigue válido con
+ * N8N_LEGACY_GLOBAL_TOKEN=true explícito durante la migración.
  */
-export const TENANT_PUBLIC_ID_HEADER = "x-tenant-public-id";
-
-export function requireInternalToken(req: Request, res: Response, next: NextFunction): void {
-  const expected = env("N8N_INTERNAL_TOKEN");
-  if (!expected) {
-    res.status(500).json({ error: "N8N_INTERNAL_TOKEN no configurado" });
-    return;
-  }
-  if (req.headers["x-internal-token"] !== expected) {
-    res.status(401).json({ error: "Token interno invalido" });
-    return;
-  }
-  next();
-}
-
-// Resuelve el public_id del header al id interno del tenant, o null si el
-// formato no es uuid o el tenant no existe. El secreto compartido es global
-// y no identifica tenant, así que esta es la única validación que ata la
-// llamada a un taller concreto.
-export async function resolveTenantInternalId(publicId: string): Promise<string | null> {
-  if (!UUID.test(publicId)) return null;
-  const rows: Array<{ id: string }> = await AppDataSource.query(
-    `SELECT id::text AS "id" FROM tenants WHERE public_id = $1`,
-    [publicId],
-  );
-  return rows[0]?.id ?? null;
-}
-
-// Despues de requireInternalToken: exige el header con el public_id del
-// tenant, lo valida contra la base y deja el tenant en contexto para toda
-// la cadena (los Dao ya filtran por el). Sin tenant valido, 401.
-export async function requireTenantFromHeader(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const header = req.headers[TENANT_PUBLIC_ID_HEADER];
-    const publicId = Array.isArray(header) ? header[0] : header;
-    const tenantId = publicId ? await resolveTenantInternalId(publicId) : null;
-    if (!tenantId) {
-      res.status(401).json({ error: "Tenant inválido o no especificado" });
-      return;
-    }
-    // next() se invoca dentro del contexto: los handlers que dispara corren
-    // con este tenant aunque sean async (mismo criterio que tenantMiddleware).
-    runWithTenant(tenantId, () => {
-      next();
-    });
-  } catch (error) {
-    next(error);
-  }
-}
-
 export const createN8nPublicRouter = (
   messageTemplateDao: MessageTemplateDao,
   priceListDao: PriceListDao,
   repairNoteDao: RepairNoteDao,
   repairNoteDeviceDao: RepairNoteDeviceDao,
+  requireN8nTenantToken: RequestHandler,
 ): Router => {
   const router = Router();
-  router.use(requireInternalToken);
-  router.use(requireTenantFromHeader);
+  router.use(requireN8nTenantToken);
 
   router.get("/message-templates/:key", async (req, res) => {
     try {

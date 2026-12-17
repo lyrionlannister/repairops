@@ -15,4 +15,6 @@ export interface Me {
   payCycle: "weekly" | "biweekly" | "monthly" | null;
   subscriptionStatus: "incomplete" | "trialing" | "active" | "past_due" | "canceled";
   emailVerifiedAt: string | null;
+  mfaEnrolled: boolean;
+  mfaEnrollmentRequired: boolean;
 }

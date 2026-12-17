@@ -1,6 +1,10 @@
 import { hash } from "bcryptjs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthService } from "../../../../src/identity/auth/services/auth.service.js";
+import { TenantRegistrationService } from "../../../../src/identity/auth/services/tenant-registration.service.js";
+import { EmployeeService } from "../../../../src/identity/auth/services/employee.service.js";
+import { SessionService } from "../../../../src/identity/auth/services/session.service.js";
+import { EmailVerificationService } from "../../../../src/identity/auth/services/email-verification.service.js";
 import type { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
 import type { User } from "../../../../src/identity/auth/entities/user.entity.js";
 import type { Repository } from "typeorm";
@@ -11,13 +15,14 @@ import type { UserBranchService } from "../../../../src/identity/branches/servic
 import type { BillingService } from "../../../../src/app_platform/billing/services/billing.service.js";
 import type { PlanLimitService } from "../../../../src/app_platform/billing/services/plan-limit.service.js";
 import type { UserRoleDao } from "../../../../src/identity/auth/daos/user-role.dao.js";
-import type { StripePriceDao } from "../../../../src/app_platform/billing/daos/stripe-price.dao.js";
 import type { SubscriptionDao } from "../../../../src/app_platform/billing/daos/subscription.dao.js";
 import type { RefreshTokenDao } from "../../../../src/identity/auth/daos/refresh-token.dao.js";
 import type { TenantInvitationDao } from "../../../../src/identity/auth/daos/tenant-invitation.dao.js";
 import type { EmailVerificationTokenDao } from "../../../../src/identity/auth/daos/email-verification-token.dao.js";
 import type { AuditLogService } from "../../../../src/core/audit/services/audit-log.service.js";
 import type { RoleService } from "../../../../src/identity/authz/services/role.service.js";
+import type { MfaService } from "../../../../src/identity/auth/services/mfa.service.js";
+import type { UserMfaDao } from "../../../../src/identity/auth/daos/user-mfa.dao.js";
 import { BusinessError } from "../../../../src/core/http/business-error.js";
 import { ROLE_PERMISSIONS } from "../../../../src/identity/authz/permissions.js";
 
@@ -38,6 +43,13 @@ vi.mock(
 );
 import { resendClientMock } from "../../../support/resend-client.mock.js";
 
+// updateEmployee/toggleUserStatus corren en transacción: en unitario se
+// ejecuta directo sin AppDataSource (mismo criterio que billing.service.test).
+vi.mock("../../../../src/core/database/transaction-context.js", () => ({
+  runInTransaction: async (fn: () => Promise<unknown>) => fn(),
+  getTransactionManager: () => undefined,
+}));
+
 function makeUserRoleDao(rolesByUser: Record<string, string[]> = {}): UserRoleDao {
   return {
     findRolesOf: vi.fn((id: string) =>
@@ -55,6 +67,7 @@ function makeUserRoleDao(rolesByUser: Record<string, string[]> = {}): UserRoleDa
     findAllOfTenant: vi.fn().mockResolvedValue(new Map(Object.entries(rolesByUser))),
     findSystemRoleKeysOfTenant: vi.fn().mockResolvedValue(new Map(Object.entries(rolesByUser))),
     replaceForUser: vi.fn().mockResolvedValue(undefined),
+    findRolePublicIdsOf: vi.fn((id: string) => Promise.resolve(rolesByUser[id] ?? ["owner"])),
     countActiveOwners: vi.fn().mockResolvedValue(1),
   } as unknown as UserRoleDao;
 }
@@ -94,12 +107,6 @@ function makePlanLimitService(): PlanLimitService {
   return {
     withCapacity: vi.fn((_resource: string, fn: () => Promise<unknown>) => fn()),
   } as unknown as PlanLimitService;
-}
-
-function makeStripePriceDao(
-  price: Partial<{ stripePriceId: string }> | null = null,
-): StripePriceDao {
-  return { findByKey: vi.fn().mockResolvedValue(price) } as unknown as StripePriceDao;
 }
 
 // findCurrent() -> null: ningún test de login ejercita el gate de 'incomplete'
@@ -146,13 +153,30 @@ function makeTenantInvitationDao(): TenantInvitationDao {
 
 function makeEmailVerificationTokenDao(): EmailVerificationTokenDao {
   return {
-    findByTokenHash: vi.fn().mockResolvedValue(null),
+    findPendingForUser: vi.fn().mockResolvedValue(null),
     consume: vi.fn().mockResolvedValue(true),
+    registerFailedAttempt: vi.fn().mockResolvedValue(1),
     create: vi
       .fn()
       .mockImplementation((data: unknown) => Promise.resolve({ id: "1", ...(data as object) })),
     invalidatePendingForUser: vi.fn().mockResolvedValue(undefined),
   } as unknown as EmailVerificationTokenDao;
+}
+
+// MFA sin enrolar por defecto: el login sigue el camino de siempre (la
+// bandera obligatoria además va apagada en tests/setup.ts).
+function makeMfaService(): MfaService {
+  return {
+    isEnrolled: vi.fn().mockResolvedValue(false),
+    verifyLoginCode: vi.fn().mockResolvedValue(null),
+  } as unknown as MfaService;
+}
+
+function makeUserMfaDao(): UserMfaDao {
+  return {
+    findByUserId: vi.fn().mockResolvedValue(null),
+    findEnrolledUserIds: vi.fn().mockResolvedValue(new Set()),
+  } as unknown as UserMfaDao;
 }
 
 function makeAuditLogService(): AuditLogService {
@@ -162,36 +186,68 @@ function makeAuditLogService(): AuditLogService {
   } as unknown as AuditLogService;
 }
 
-// Constructor completo: los 4 últimos son los DAOs/servicios nuevos
-// (refresh, invitaciones, verificación de correo, bitácora). Los tests pasan
-// solo lo que varían.
+// Composición completa de la fachada: los tests pasan solo lo que varían y
+// el resto sale de las factorías de arriba. Las dependencias compartidas
+// (userDao, bitácora, refresh, roles) son la misma instancia en los 4
+// servicios, igual que las resuelve tsyringe en producción.
 function makeAuthService(deps: {
   userDao: UserDao;
   tenantRepository?: Repository<Tenant>;
   billingService?: BillingService;
-  stripePriceDao?: StripePriceDao;
   userRoleDao?: UserRoleDao;
   refreshTokenDao?: RefreshTokenDao;
   tenantInvitationDao?: TenantInvitationDao;
   emailVerificationTokenDao?: EmailVerificationTokenDao;
   auditLogService?: AuditLogService;
+  mfaService?: MfaService;
+  userMfaDao?: UserMfaDao;
 }): AuthService {
-  return new AuthService(
+  const tenantRepository = deps.tenantRepository ?? makeTenantRepository();
+  const userRoleDao = deps.userRoleDao ?? makeUserRoleDao();
+  const refreshTokenDao = deps.refreshTokenDao ?? makeRefreshTokenDao();
+  const auditLogService = deps.auditLogService ?? makeAuditLogService();
+  const roleService = makeRoleService();
+  const sessionService = new SessionService(
     deps.userDao,
-    deps.tenantRepository ?? makeTenantRepository(),
-    makeServiceTypeService(),
-    makeBranchService(),
-    makeUserBranchService(),
-    deps.billingService ?? makeBillingService(),
-    makePlanLimitService(),
-    deps.stripePriceDao ?? makeStripePriceDao(),
+    tenantRepository,
     makeSubscriptionDao(),
-    deps.userRoleDao ?? makeUserRoleDao(),
-    makeRoleService(),
-    deps.refreshTokenDao ?? makeRefreshTokenDao(),
-    deps.tenantInvitationDao ?? makeTenantInvitationDao(),
+    userRoleDao,
+    refreshTokenDao,
+    auditLogService,
+    deps.mfaService ?? makeMfaService(),
+  );
+  const emailVerificationService = new EmailVerificationService(
+    deps.userDao,
     deps.emailVerificationTokenDao ?? makeEmailVerificationTokenDao(),
-    deps.auditLogService ?? makeAuditLogService(),
+    auditLogService,
+    sessionService,
+  );
+  return new AuthService(
+    new TenantRegistrationService(
+      deps.userDao,
+      tenantRepository,
+      makeServiceTypeService(),
+      makeBranchService(),
+      deps.billingService ?? makeBillingService(),
+      userRoleDao,
+      roleService,
+      deps.tenantInvitationDao ?? makeTenantInvitationDao(),
+      auditLogService,
+      sessionService,
+      emailVerificationService,
+    ),
+    new EmployeeService(
+      deps.userDao,
+      makeUserBranchService(),
+      makePlanLimitService(),
+      userRoleDao,
+      roleService,
+      refreshTokenDao,
+      auditLogService,
+      deps.userMfaDao ?? makeUserMfaDao(),
+    ),
+    sessionService,
+    emailVerificationService,
   );
 }
 
@@ -282,6 +338,7 @@ describe("AuthService.login", () => {
       password: "correct-password",
     });
 
+    if ("mfaRequired" in result) throw new Error("login no debió pedir MFA");
     expect(result.token).toEqual(expect.any(String));
     expect(result.user).not.toHaveProperty("password");
     expect(result.user.email).toBe("admin@example.com");
@@ -306,6 +363,7 @@ describe("AuthService.login", () => {
       password: "correct-password",
     });
 
+    if ("mfaRequired" in result) throw new Error("login no debió pedir MFA");
     expect(result.user.roles).toEqual(["cashier"]);
     expect(result.user.isOwner).toBe(false);
   });
@@ -327,7 +385,18 @@ describe("AuthService.login", () => {
     });
     const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
 
-    expect(Object.keys(payload).sort()).toEqual(["email", "exp", "iat", "id", "tenantId"]);
+    // iss/aud fijados (OWASP B3); sigue sin roles ni flag de plataforma.
+    expect(Object.keys(payload).sort()).toEqual([
+      "aud",
+      "email",
+      "exp",
+      "iat",
+      "id",
+      "iss",
+      "tenantId",
+    ]);
+    expect(payload.iss).toBe("repairops-api");
+    expect(payload.aud).toBe("repairops-client");
     expect(payload.id).toBe("01a205b6-ac88-71bd-9308-81a096468dfb");
     expect(payload.tenantId).toBe("01a205b6-0000-7000-8000-00000000aaaa");
   });
@@ -428,7 +497,7 @@ describe("AuthService.register", () => {
         email: "admin@example.com",
         password: "whatever123",
       }),
-    ).rejects.toThrow("Correo electrónico ya registrado");
+    ).rejects.toThrow("No pudimos completar el registro con ese correo");
     expect(tenantRepository.save).not.toHaveBeenCalled();
   });
 });
@@ -582,7 +651,6 @@ describe("AuthService.register modes", () => {
     const service = makeAuthService({
       userDao,
       billingService: makeBillingService(),
-      stripePriceDao: makeStripePriceDao({ stripePriceId: "price_test123" }),
     });
     const result = await service.register(basePayload);
     expect(result.refreshToken).toEqual(expect.any(String));
@@ -599,30 +667,29 @@ describe("AuthService.register modes", () => {
     );
   });
 
-  it("rejects an invalid invitation token in invite mode", async () => {
+  it("rejects an invalid invitation token in invite mode without creating a tenant", async () => {
     process.env.REGISTRATION_MODE = "invite";
+    const tenantRepository = makeTenantRepository();
     const service = makeAuthService({
-      userDao: { findByEmailAcrossTenants: vi.fn() } as unknown as UserDao,
+      userDao: {
+        findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+        create: vi.fn(),
+      } as unknown as UserDao,
+      tenantRepository,
       tenantInvitationDao: {
-        findByTokenHash: vi.fn().mockResolvedValue(null),
-        consume: vi.fn(),
+        consume: vi.fn().mockResolvedValue(false),
       } as unknown as TenantInvitationDao,
     });
     await expect(service.register({ ...basePayload, invitationToken: "nope" })).rejects.toThrow(
       "Invitación inválida o expirada",
     );
+    expect(tenantRepository.save).not.toHaveBeenCalled();
   });
 
   it("accepts a valid invitation and consumes it exactly once", async () => {
     process.env.REGISTRATION_MODE = "invite";
     const consume = vi.fn().mockResolvedValue(true);
-    const tenantInvitationDao = {
-      findByTokenHash: vi.fn().mockResolvedValue({
-        usedAt: null,
-        expiresAt: new Date(Date.now() + 3_600_000),
-      }),
-      consume,
-    } as unknown as TenantInvitationDao;
+    const tenantInvitationDao = { consume } as unknown as TenantInvitationDao;
     const create = vi
       .fn()
       .mockImplementation((data: unknown) => Promise.resolve(makeUser(data as object)));
@@ -634,77 +701,217 @@ describe("AuthService.register modes", () => {
       userDao,
       tenantInvitationDao,
       billingService: makeBillingService(),
-      stripePriceDao: makeStripePriceDao({ stripePriceId: "price_test123" }),
     });
     const result = await service.register({ ...basePayload, invitationToken: "tok123" });
     expect(result.refreshToken).toEqual(expect.any(String));
     expect(consume).toHaveBeenCalledOnce();
   });
+
+  it("dos registros paralelos con la misma invitación: solo uno crea taller (OWASP M5)", async () => {
+    process.env.REGISTRATION_MODE = "invite";
+    // consume atómico como el UPDATE condicional real: el primero gana.
+    let consumed = false;
+    const consume = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      if (consumed) return false;
+      consumed = true;
+      return true;
+    });
+    const create = vi
+      .fn()
+      .mockImplementation((data: unknown) => Promise.resolve(makeUser(data as object)));
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+      create,
+    } as unknown as UserDao;
+    const tenantRepository = makeTenantRepository();
+    const service = makeAuthService({
+      userDao,
+      tenantRepository,
+      tenantInvitationDao: { consume } as unknown as TenantInvitationDao,
+      billingService: makeBillingService(),
+    });
+
+    const results = await Promise.allSettled([
+      service.register({ ...basePayload, email: "uno@example.com", invitationToken: "tok" }),
+      service.register({ ...basePayload, email: "dos@example.com", invitationToken: "tok" }),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason.message).toContain("Invitación inválida o expirada");
+    expect(tenantRepository.save).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it("correo ya registrado no quema la invitación", async () => {
+    process.env.REGISTRATION_MODE = "invite";
+    const consume = vi.fn().mockResolvedValue(true);
+    const service = makeAuthService({
+      userDao: {
+        findByEmailAcrossTenants: vi.fn().mockResolvedValue(makeUser()),
+        create: vi.fn(),
+      } as unknown as UserDao,
+      tenantInvitationDao: { consume } as unknown as TenantInvitationDao,
+    });
+    await expect(service.register({ ...basePayload, invitationToken: "tok123" })).rejects.toThrow(
+      "No pudimos completar el registro con ese correo",
+    );
+    expect(consume).not.toHaveBeenCalled();
+  });
 });
 
 describe("AuthService.verifyEmail", () => {
-  const makeRow = (overrides: object = {}) =>
-    ({
+  // OWASP M4: correo + código atado al usuario, 1 h de validez, quema tras
+  // 5 fallos, no reutilizable.
+  const CODE = "123456";
+  const makeRow = async (overrides: object = {}) => {
+    const { createHash } = await import("node:crypto");
+    return {
       id: "20",
       userId: "1",
       tenantId: "11111111-1111-1111-1111-111111111111",
-      tokenHash: "abc",
+      tokenHash: createHash("sha256").update(CODE).digest("hex"),
       consumedAt: null,
+      attempts: 0,
       expiresAt: new Date(Date.now() + 3_600_000),
       ...overrides,
-    }) as unknown as import("../../../../src/identity/auth/entities/email-verification-token.entity.js").EmailVerificationToken;
-
-  it("marks the user verified and consumes the token", async () => {
-    const emailVerificationTokenDao = makeEmailVerificationTokenDao();
-    vi.mocked(emailVerificationTokenDao.findByTokenHash).mockResolvedValue(makeRow());
+    } as unknown as import("../../../../src/identity/auth/entities/email-verification-token.entity.js").EmailVerificationToken;
+  };
+  const makeVerifyService = (
+    emailVerificationTokenDao: EmailVerificationTokenDao,
+    user: User | null = makeUser({ emailVerifiedAt: null }),
+  ) => {
     const update = vi.fn().mockResolvedValue(makeUser({ emailVerifiedAt: new Date() }));
-    const userDao = { update } as unknown as UserDao;
-    const service = makeAuthService({ userDao, emailVerificationTokenDao });
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(user),
+      update,
+    } as unknown as UserDao;
+    return { service: makeAuthService({ userDao, emailVerificationTokenDao }), update };
+  };
 
-    const result = await service.verifyEmail("plain-token");
+  it("marks the user verified and consumes the code", async () => {
+    const emailVerificationTokenDao = makeEmailVerificationTokenDao();
+    vi.mocked(emailVerificationTokenDao.findPendingForUser).mockResolvedValue(await makeRow());
+    const { service, update } = makeVerifyService(emailVerificationTokenDao);
+
+    const result = await service.verifyEmail("admin@example.com", CODE);
 
     expect(update).toHaveBeenCalledWith("1", { emailVerifiedAt: expect.any(Date) });
-    expect(emailVerificationTokenDao.consume).toHaveBeenCalledOnce();
+    expect(emailVerificationTokenDao.consume).toHaveBeenCalledWith("20");
     expect(result.emailVerifiedAt).toEqual(expect.any(Date));
   });
 
-  it("rejects a token that doesn't exist", async () => {
+  it("el código de otro usuario no verifica este correo y cuenta como fallo", async () => {
     const emailVerificationTokenDao = makeEmailVerificationTokenDao();
-    vi.mocked(emailVerificationTokenDao.findByTokenHash).mockResolvedValue(null);
-    const service = makeAuthService({
-      userDao: {} as unknown as UserDao,
+    // El código pendiente de ESTE usuario es 123456; se presenta el de otro.
+    vi.mocked(emailVerificationTokenDao.findPendingForUser).mockResolvedValue(await makeRow());
+    const { service, update } = makeVerifyService(emailVerificationTokenDao);
+
+    await expect(service.verifyEmail("admin@example.com", "654321")).rejects.toThrow(
+      "El código de verificación es inválido o expiró",
+    );
+    expect(update).not.toHaveBeenCalled();
+    expect(emailVerificationTokenDao.registerFailedAttempt).toHaveBeenCalledWith("20", 5);
+  });
+
+  it("correo inexistente o ya verificado: mismo mensaje genérico", async () => {
+    const emailVerificationTokenDao = makeEmailVerificationTokenDao();
+    const { service } = makeVerifyService(emailVerificationTokenDao, null);
+    await expect(service.verifyEmail("nadie@example.com", CODE)).rejects.toThrow(
+      "El código de verificación es inválido o expiró",
+    );
+    const verified = makeVerifyService(
       emailVerificationTokenDao,
-    });
-    await expect(service.verifyEmail("nope")).rejects.toThrow(
+      makeUser({ emailVerifiedAt: new Date() }),
+    ).service;
+    await expect(verified.verifyEmail("admin@example.com", CODE)).rejects.toThrow(
       "El código de verificación es inválido o expiró",
     );
   });
 
-  it("rejects an expired token", async () => {
+  it("tras 5 fallos el código se quema y ni el código correcto sirve", async () => {
     const emailVerificationTokenDao = makeEmailVerificationTokenDao();
-    vi.mocked(emailVerificationTokenDao.findByTokenHash).mockResolvedValue(
-      makeRow({ expiresAt: new Date(Date.now() - 1000) }),
+    const row = await makeRow();
+    vi.mocked(emailVerificationTokenDao.findPendingForUser).mockImplementation(async () =>
+      row.consumedAt ? null : row,
     );
-    const service = makeAuthService({
-      userDao: {} as unknown as UserDao,
-      emailVerificationTokenDao,
-    });
-    await expect(service.verifyEmail("old-token")).rejects.toThrow(
-      "El código de verificación es inválido o expiró",
+    // El DAO real quema al llegar al máximo; el mock replica ese efecto.
+    vi.mocked(emailVerificationTokenDao.registerFailedAttempt).mockImplementation(
+      async (_id: string, max: number) => {
+        row.attempts += 1;
+        if (row.attempts >= max) row.consumedAt = new Date();
+        return row.attempts;
+      },
     );
+    const { service, update } = makeVerifyService(emailVerificationTokenDao);
+
+    for (let i = 0; i < 5; i++) {
+      await expect(service.verifyEmail("admin@example.com", "000000")).rejects.toThrow(
+        "inválido o expiró",
+      );
+    }
+    expect(row.consumedAt).not.toBeNull();
+    await expect(service.verifyEmail("admin@example.com", CODE)).rejects.toThrow(
+      "inválido o expiró",
+    );
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it("rejects an already-used token", async () => {
+  it("un código vencido (más de 1 h) no sirve", async () => {
     const emailVerificationTokenDao = makeEmailVerificationTokenDao();
-    vi.mocked(emailVerificationTokenDao.findByTokenHash).mockResolvedValue(
-      makeRow({ consumedAt: new Date() }),
+    vi.mocked(emailVerificationTokenDao.findPendingForUser).mockResolvedValue(
+      await makeRow({ expiresAt: new Date(Date.now() - 1000) }),
     );
-    const service = makeAuthService({
-      userDao: {} as unknown as UserDao,
-      emailVerificationTokenDao,
+    const { service, update } = makeVerifyService(emailVerificationTokenDao);
+    await expect(service.verifyEmail("admin@example.com", CODE)).rejects.toThrow(
+      "inválido o expiró",
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("el código no es reutilizable: el segundo uso se rechaza", async () => {
+    const emailVerificationTokenDao = makeEmailVerificationTokenDao();
+    vi.mocked(emailVerificationTokenDao.findPendingForUser).mockResolvedValue(await makeRow());
+    vi.mocked(emailVerificationTokenDao.consume)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const { service } = makeVerifyService(emailVerificationTokenDao);
+    await service.verifyEmail("admin@example.com", CODE);
+    await expect(service.verifyEmail("admin@example.com", CODE)).rejects.toThrow("ya fue usado");
+  });
+
+  it("el código emitido vence en 1 hora y el enlace lleva correo + código", async () => {
+    const create = vi
+      .fn()
+      .mockImplementation((data: unknown) => Promise.resolve(makeUser(data as object)));
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+      create,
+    } as unknown as UserDao;
+    const emailVerificationTokenDao = makeEmailVerificationTokenDao();
+    resendClientMock.sendVerificationEmail.mockClear();
+    const service = makeAuthService({ userDao, emailVerificationTokenDao });
+    const before = Date.now();
+    await service.register({
+      firstName: "New",
+      lastName: "User",
+      email: "nuevo@example.com",
+      password: "plain-text-password",
     });
-    await expect(service.verifyEmail("used-token")).rejects.toThrow(
-      "El código de verificación es inválido o expiró",
+    const created = vi.mocked(emailVerificationTokenDao.create).mock.calls[0][0] as {
+      expiresAt: Date;
+      attempts: number;
+    };
+    expect(created.attempts).toBe(0);
+    expect(created.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 3_600_000 - 1000);
+    expect(created.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 3_600_000);
+    expect(resendClientMock.sendVerificationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        verifyUrl: expect.stringContaining("email=nuevo%40example.com&code="),
+      }),
     );
   });
 });
@@ -785,6 +992,7 @@ describe("AuthService.refreshSession", () => {
       tokenHash: "abc",
       replacedByTokenHash: null,
       revokedAt: null,
+      sessionStartedAt: new Date(),
       expiresAt: new Date(Date.now() + 3_600_000),
       ...overrides,
     }) as unknown as import("../../../../src/identity/auth/entities/refresh-token.entity.js").RefreshToken;
@@ -836,5 +1044,346 @@ describe("AuthService.refreshSession", () => {
     await expect(service.refreshSession("old-token")).rejects.toThrow("Sesión expirada");
     vi.mocked(refreshTokenDao.findByTokenHash).mockResolvedValue(null);
     await expect(service.refreshSession("nope")).rejects.toThrow("Sesión expirada");
+  });
+});
+
+describe("AuthService sesión absoluta y revocación (OWASP M2)", () => {
+  // updateEmployee/toggleUserStatus abren transacción real: en la suite
+  // completa el mock de transaction-context puede no aplicar (módulo ya
+  // ligado por otro archivo), así que se asegura la conexión. Los DAOs
+  // siguen mockeados; la transacción va vacía.
+  let initializedHere = false;
+  beforeAll(async () => {
+    if (!process.env.DB_NAME) return;
+    const { default: AppDataSource } = await import("../../../../src/core/config/data-source.js");
+    if (!AppDataSource.isInitialized) {
+      await AppDataSource.initialize();
+      initializedHere = true;
+    }
+  });
+  afterAll(async () => {
+    if (!initializedHere) return;
+    const { default: AppDataSource } = await import("../../../../src/core/config/data-source.js");
+    if (AppDataSource.isInitialized) await AppDataSource.destroy();
+  });
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const makeRefreshRow = (overrides: object = {}) =>
+    ({
+      id: "10",
+      userId: "1",
+      tenantId: "11111111-1111-1111-1111-111111111111",
+      tokenHash: "abc",
+      replacedByTokenHash: null,
+      revokedAt: null,
+      sessionStartedAt: new Date(),
+      expiresAt: new Date(Date.now() + 3_600_000),
+      ...overrides,
+    }) as unknown as import("../../../../src/identity/auth/entities/refresh-token.entity.js").RefreshToken;
+
+  it("pasados 30 días del login original el refresh se rechaza y se revoca la familia", async () => {
+    const refreshTokenDao = makeRefreshTokenDao();
+    vi.mocked(refreshTokenDao.findByTokenHash).mockResolvedValue(
+      makeRefreshRow({ sessionStartedAt: new Date(Date.now() - 31 * DAY_MS) }),
+    );
+    const service = makeAuthService({
+      userDao: { findById: vi.fn().mockResolvedValue(makeUser()) } as unknown as UserDao,
+      refreshTokenDao,
+    });
+    await expect(service.refreshSession("old-token")).rejects.toThrow("Sesión expirada");
+    expect(refreshTokenDao.revokeAllForUser).toHaveBeenCalledWith(
+      "1",
+      "11111111-1111-1111-1111-111111111111",
+    );
+    expect(refreshTokenDao.create).not.toHaveBeenCalled();
+  });
+
+  it("la rotación conserva el login original y acota la expiración a los 30 días", async () => {
+    const sessionStartedAt = new Date(Date.now() - 29 * DAY_MS);
+    const refreshTokenDao = makeRefreshTokenDao();
+    vi.mocked(refreshTokenDao.findByTokenHash).mockResolvedValue(
+      makeRefreshRow({ sessionStartedAt }),
+    );
+    const service = makeAuthService({
+      userDao: { findById: vi.fn().mockResolvedValue(makeUser()) } as unknown as UserDao,
+      refreshTokenDao,
+    });
+    await service.refreshSession("old-token");
+    const created = vi.mocked(refreshTokenDao.create).mock.calls[0][0] as {
+      sessionStartedAt: Date;
+      expiresAt: Date;
+    };
+    expect(created.sessionStartedAt).toEqual(sessionStartedAt);
+    // No 7 días desde hoy: vence al cumplir 30 días del login original.
+    expect(created.expiresAt.getTime()).toBe(sessionStartedAt.getTime() + 30 * DAY_MS);
+  });
+
+  const employeeTarget = () =>
+    makeUser({ id: "5", email: "empleado@example.com", tenantId: "tenant-1" });
+  const makeUpdateService = (refreshTokenDao: RefreshTokenDao) => {
+    const target = employeeTarget();
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+      findById: vi.fn().mockResolvedValue(target),
+      update: vi.fn(async (_id: string, data: object) => ({ ...target, ...data })),
+    } as unknown as UserDao;
+    return makeAuthService({ userDao, refreshTokenDao });
+  };
+  const baseUpdate = {
+    firstName: "Empleado",
+    lastName: "Uno",
+    email: "empleado@example.com",
+    roles: ["cashier"],
+  };
+
+  it("cambiar la contraseña por admin revoca las sesiones del empleado", async () => {
+    const refreshTokenDao = makeRefreshTokenDao();
+    const service = makeUpdateService(refreshTokenDao);
+    await service.updateEmployee("5", { ...baseUpdate, password: "nueva-clave-123" });
+    expect(refreshTokenDao.revokeAllForUser).toHaveBeenCalledWith("5", "tenant-1");
+  });
+
+  it("cambiar el correo revoca las sesiones; editar solo el nombre no", async () => {
+    const refreshTokenDao = makeRefreshTokenDao();
+    const service = makeUpdateService(refreshTokenDao);
+    await service.updateEmployee("5", { ...baseUpdate, firstName: "Otro" });
+    expect(refreshTokenDao.revokeAllForUser).not.toHaveBeenCalled();
+    await service.updateEmployee("5", { ...baseUpdate, email: "nuevo@example.com" });
+    expect(refreshTokenDao.revokeAllForUser).toHaveBeenCalledWith("5", "tenant-1");
+  });
+
+  it("desactivar revoca las sesiones; reactivar no", async () => {
+    const refreshTokenDao = makeRefreshTokenDao();
+    const active = makeUser({ id: "5", tenantId: "tenant-1", isActive: true });
+    const userDao = {
+      findById: vi.fn().mockResolvedValue(active),
+      toggleStatus: vi.fn().mockResolvedValue({ ...active, isActive: false }),
+    } as unknown as UserDao;
+    const service = makeAuthService({ userDao, refreshTokenDao });
+    await service.toggleUserStatus("5");
+    expect(refreshTokenDao.revokeAllForUser).toHaveBeenCalledWith("5", "tenant-1");
+
+    const inactive = { ...active, isActive: false };
+    vi.mocked(userDao.findById).mockResolvedValue(inactive);
+    vi.mocked(userDao.toggleStatus).mockResolvedValue({ ...active, isActive: true });
+    vi.mocked(refreshTokenDao.revokeAllForUser).mockClear();
+    await service.toggleUserStatus("5");
+    expect(refreshTokenDao.revokeAllForUser).not.toHaveBeenCalled();
+  });
+});
+
+// OWASP M7: captcha Turnstile en registro y login cuando hay
+// TURNSTILE_SECRET_KEY, y default `invite` en producción sin claves.
+describe("Turnstile y default de registro (OWASP M7)", () => {
+  const savedEnv = { ...process.env };
+  const basePayload = {
+    firstName: "New",
+    lastName: "User",
+    email: "new@example.com",
+    password: "secret-password",
+  };
+
+  const stubSiteverify = (success: boolean) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ success }),
+      }),
+    );
+
+  afterEach(() => {
+    // Restaurar sobre el mismo objeto: reemplazar process.env desconecta a
+    // vi.stubEnv del resto de la suite y los stubs se filtran entre archivos.
+    for (const key of Object.keys(process.env)) {
+      if (!(key in savedEnv)) delete process.env[key];
+    }
+    Object.assign(process.env, savedEnv);
+    vi.unstubAllGlobals();
+  });
+
+  it("con secret key, el registro sin token se rechaza antes de crear nada", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    const findByEmail = vi.fn();
+    const service = makeAuthService({
+      userDao: { findByEmailAcrossTenants: findByEmail } as unknown as UserDao,
+    });
+    await expect(service.register(basePayload)).rejects.toThrow(
+      "Completa la verificación de seguridad",
+    );
+    expect(findByEmail).not.toHaveBeenCalled();
+  });
+
+  it("con secret key, un token inválido se rechaza en registro y en login", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    stubSiteverify(false);
+    const service = makeAuthService({
+      userDao: { findByEmailAcrossTenants: vi.fn() } as unknown as UserDao,
+    });
+    await expect(
+      service.register({ ...basePayload, turnstileToken: "token-malo" }),
+    ).rejects.toThrow("La verificación de seguridad no es válida");
+    await expect(
+      service.login({ email: "a@example.com", password: "x", turnstileToken: "token-malo" }),
+    ).rejects.toThrow("La verificación de seguridad no es válida");
+  });
+
+  it("con secret key, el login sin token se rechaza sin mirar credenciales", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    const findByEmail = vi.fn();
+    const service = makeAuthService({
+      userDao: { findByEmailAcrossTenants: findByEmail } as unknown as UserDao,
+    });
+    await expect(service.login({ email: "a@example.com", password: "x" })).rejects.toThrow(
+      "Completa la verificación de seguridad",
+    );
+    expect(findByEmail).not.toHaveBeenCalled();
+  });
+
+  it("con token válido el registro sigue su curso normal", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    stubSiteverify(true);
+    const create = vi
+      .fn()
+      .mockImplementation((data: unknown) => Promise.resolve(makeUser(data as object)));
+    const service = makeAuthService({
+      userDao: {
+        findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+        create,
+      } as unknown as UserDao,
+      billingService: makeBillingService(),
+    });
+    const result = await service.register({ ...basePayload, turnstileToken: "token-bueno" });
+    expect(result.refreshToken).toEqual(expect.any(String));
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it("si siteverify no responde en producción, fail-closed (503)", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    process.env.NODE_ENV = "production";
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("red caída")));
+    const service = makeAuthService({
+      userDao: { findByEmailAcrossTenants: vi.fn() } as unknown as UserDao,
+    });
+    await expect(
+      service.login({ email: "a@example.com", password: "x", turnstileToken: "token" }),
+    ).rejects.toThrow("No pudimos completar la verificación de seguridad");
+  });
+
+  it("en producción sin claves ni REGISTRATION_MODE, el registro se comporta invite", async () => {
+    process.env.NODE_ENV = "production";
+    delete process.env.TURNSTILE_SECRET_KEY;
+    delete process.env.REGISTRATION_MODE;
+    const service = makeAuthService({
+      userDao: { findByEmailAcrossTenants: vi.fn() } as unknown as UserDao,
+    });
+    await expect(service.register(basePayload)).rejects.toThrow(
+      "Se requiere un token de invitación",
+    );
+  });
+
+  it("registrationMode: defaults por entorno y variable explícita manda", async () => {
+    const { registrationMode } = await import("../../../../src/core/config/env.js");
+    delete process.env.REGISTRATION_MODE;
+    delete process.env.TURNSTILE_SECRET_KEY;
+
+    process.env.NODE_ENV = "development";
+    expect(registrationMode()).toBe("open");
+
+    process.env.NODE_ENV = "production";
+    expect(registrationMode()).toBe("invite");
+
+    process.env.TURNSTILE_SECRET_KEY = "test-secret";
+    expect(registrationMode()).toBe("open");
+
+    delete process.env.TURNSTILE_SECRET_KEY;
+    process.env.REGISTRATION_MODE = "open";
+    expect(registrationMode()).toBe("open");
+
+    process.env.REGISTRATION_MODE = "closed";
+    expect(registrationMode()).toBe("closed");
+  });
+});
+
+describe("AuthService: enlace de verificación por dominio de país", () => {
+  beforeEach(() => {
+    vi.stubEnv("CLIENT_URL", "https://app.kaltrafix.mx");
+    vi.stubEnv("CLIENT_URL_CO", "https://app.repairops.com.co");
+    vi.stubEnv("CLIENT_URL_MX", "https://app.repairops.com.mx");
+    vi.stubEnv("REGISTRATION_MODE", "open");
+    resendClientMock.sendVerificationEmail.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function sentVerifyUrl(): string {
+    const [[input]] = resendClientMock.sendVerificationEmail.mock.calls as [
+      [{ verifyUrl: string; code: string }],
+    ];
+    expect(input.verifyUrl.endsWith(`&code=${input.code}`)).toBe(true);
+    return input.verifyUrl;
+  }
+
+  it.each([
+    ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["app.repairops.com.mx", "https://app.repairops.com.mx"],
+  ])("el reenvío con Host %s manda el enlace a %s", async (host, base) => {
+    const userDao = {
+      findById: vi.fn().mockResolvedValue(makeUser({ emailVerifiedAt: null })),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      emailVerificationTokenDao: makeEmailVerificationTokenDao(),
+    });
+
+    await service.resendVerificationEmail("1", host);
+
+    expect(sentVerifyUrl().startsWith(`${base}/identity/verify-email?email=`)).toBe(true);
+  });
+
+  it.each([
+    ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["app.repairops.com.mx", "https://app.repairops.com.mx"],
+  ])("el registro con Host %s manda el enlace a %s", async (host, base) => {
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockImplementation((data) => Promise.resolve(makeUser(data))),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      tenantRepository: makeTenantRepository(),
+      billingService: makeBillingService(),
+      emailVerificationTokenDao: makeEmailVerificationTokenDao(),
+    });
+
+    await service.register(
+      {
+        firstName: "New",
+        lastName: "User",
+        email: "new@example.com",
+        password: "plain-text-password",
+      },
+      undefined,
+      host,
+    );
+
+    expect(sentVerifyUrl().startsWith(`${base}/identity/verify-email?email=`)).toBe(true);
+  });
+
+  it("sin Host usa CLIENT_URL", async () => {
+    const userDao = {
+      findById: vi.fn().mockResolvedValue(makeUser({ emailVerifiedAt: null })),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      emailVerificationTokenDao: makeEmailVerificationTokenDao(),
+    });
+
+    await service.resendVerificationEmail("1");
+
+    expect(sentVerifyUrl().startsWith("https://app.kaltrafix.mx/identity/verify-email?email=")).toBe(
+      true,
+    );
   });
 });

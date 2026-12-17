@@ -40,7 +40,13 @@ const transactionSpy = vi.spyOn(AppDataSource, "transaction");
 transactionSpy.mockImplementation(async (fn) => fn(fakeManager));
 
 const TENANT_ID = "123";
-const ACTOR = { userId: "user-1", roles: ["owner"], permissions: new Set<string>() };
+const ACTOR = {
+  userId: "user-1",
+  roles: ["owner"],
+  permissions: new Set<string>(),
+  isOwner: true,
+  isPlatformAdmin: false,
+};
 
 function makeService(overrides: {
   serviceType?: Record<string, unknown> | null;

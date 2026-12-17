@@ -1,6 +1,6 @@
 ---
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
 interface Props {
   name: string;
@@ -10,9 +10,9 @@ interface Props {
 
 const { name, class: className = "size-5", id } = Astro.props;
 
-const svgPath = fileURLToPath(
-  new URL(`../../node_modules/lucide-static/icons/${name}.svg`, import.meta.url),
-);
+// Desde la raíz del proyecto: en build, import.meta.url apunta al chunk
+// prerenderizado dentro de dist/ y la ruta relativa deja de existir.
+const svgPath = join(process.cwd(), "node_modules", "lucide-static", "icons", `${name}.svg`);
 const raw = readFileSync(svgPath, "utf-8");
 let svg = raw.replace(/class="lucide[^"]*"/, `class="${className}"`);
 if (id) svg = svg.replace("<svg", `<svg id="${id}"`);

@@ -7,8 +7,10 @@ services:
     restart: unless-stopped
     env_file:
       - ./infra/database/.env
+    # Solo loopback: Postgres no se expone a la red (OWASP A2); los
+    # servicios se hablan por la red interna de Compose.
     ports:
-      - "${POSTGRES_PORT:?POSTGRES_PORT is required}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:?POSTGRES_PORT is required}:5432"
     volumes:
       - postgres_prod_data:/var/lib/postgresql
       - ./infra/database/init:/docker-entrypoint-initdb.d:ro
@@ -27,7 +29,7 @@ services:
     env_file:
       - ./infra/redis/.env
     ports:
-      - "${REDIS_PORT:?REDIS_PORT is required}:6379"
+      - "127.0.0.1:${REDIS_PORT:?REDIS_PORT is required}:6379"
     volumes:
       - redis_data:/data
     depends_on:
@@ -49,8 +51,10 @@ services:
     restart: unless-stopped
     env_file:
       - ./automation/.env
+    # El editor de n8n solo por loopback (tunel SSH en el servidor);
+    # los webhooks entran por nginx, no por este puerto.
     ports:
-      - "${N8N_PORT:?N8N_PORT is required}:${N8N_PORT:?N8N_PORT is required}"
+      - "127.0.0.1:${N8N_PORT:?N8N_PORT is required}:${N8N_PORT:?N8N_PORT is required}"
     volumes:
       - automation_data:/home/node/.n8n
     depends_on:
@@ -75,8 +79,10 @@ services:
       - ./api/.env
     environment:
       NODE_ENV: production
+    # La API publica entra por nginx; el puerto directo queda en loopback
+    # para diagnostico local, sin saltarse el proxy.
     ports:
-      - "${APP_PORT:?APP_PORT is required}:${APP_CONTAINER_PORT:?APP_CONTAINER_PORT is required}"
+      - "127.0.0.1:${APP_PORT:?APP_PORT is required}:${APP_CONTAINER_PORT:?APP_CONTAINER_PORT is required}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -102,14 +108,18 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1/ || exit 1"]
+      # 8080: nginx sin privilegios en el cliente (OWASP M9).
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:8080/ || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
 
   nginx:
-    image: docker.io/library/nginx:alpine
+    # Fijado por versión + digest (OWASP M9). El master sigue root (abre
+    # 80/443 y lee los certs); los workers ya corren como usuario nginx.
+    # La conf de este nginx vive en el servidor (infra/nginx, fuera del repo).
+    image: docker.io/library/nginx:1.31.11-alpine3.24@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     container_name: repairops-nginx
     restart: unless-stopped
     ports:
@@ -134,7 +144,7 @@ services:
       start_period: 10s
 
   certbot:
-    image: docker.io/certbot/dns-cloudflare:latest
+    image: docker.io/certbot/dns-cloudflare:v5.12.0@sha256:6f4e0deeddedbff99d785a14a65fbe1e3e1a5d0486f8ad270a49a8d4113f2d0a
     container_name: repairops-certbot
     restart: unless-stopped
     volumes:
@@ -145,7 +155,7 @@ services:
     entrypoint: /bin/sh -c 'trap exit TERM; while :; do certbot renew --quiet; sleep 12h & wait $${!}; done'
 
   cloudflared:
-    image: docker.io/cloudflare/cloudflared:latest
+    image: docker.io/cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     container_name: repairops-cloudflared
     env_file:
       - ./infra/cloudflared/.env

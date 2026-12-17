@@ -57,6 +57,10 @@ export const slugifyRoleName = (name: string): string =>
 
 export const isOwnerRole = (role: Role): boolean => role.systemKey === "owner";
 
+// Union de permisos que otorgan unos roles (para el techo de delegacion).
+export const permissionsOfRoles = (roles: readonly Role[]): Set<string> =>
+  new Set(roles.flatMap((role) => (role.rolePermissions ?? []).map((row) => row.permission)));
+
 const toDto = (role: Role, userCount: number): RoleDto => ({
   publicId: role.publicId,
   name: role.name,
@@ -108,7 +112,9 @@ export class RoleService {
 
   async listRoles(): Promise<RoleDto[]> {
     const roles = await this.roleDao.findAllWithPermissions();
-    const counts = await Promise.all(roles.map((role) => this.userRoleDao.countUsersByRole(role.id)));
+    const counts = await Promise.all(
+      roles.map((role) => this.userRoleDao.countUsersByRole(role.id)),
+    );
     return roles.map((role, index) => toDto(role, counts[index] ?? 0));
   }
 
@@ -160,6 +166,10 @@ export class RoleService {
     const slug = slugifyRoleName(name);
     if (!slug) throw new BusinessError("El nombre del rol no es válido");
     this.validatePermissions(input.permissions);
+    await this.assertActorCanDelegatePermissions(input.permissions, {
+      entity: "role",
+      details: { name, permissions: input.permissions },
+    });
     if (await this.roleDao.findBySlug(slug)) {
       throw new BusinessError("Ya existe un rol con ese nombre", 409);
     }
@@ -186,17 +196,18 @@ export class RoleService {
 
   async updateRole(
     id: string,
-    input: { name?: string; description?: string | null; permissions?: readonly TenantPermission[] },
+    input: {
+      name?: string;
+      description?: string | null;
+      permissions?: readonly TenantPermission[];
+    },
   ): Promise<RoleDto> {
     const role = await this.getRole(id);
     if (isOwnerRole(role)) {
       // El rol Administrador es inmutable: siempre los 57+2 permisos, no se
       // borra ni se le quitan permisos ni se renombra su clave. Solo se le
       // puede cambiar la descripción.
-      if (
-        input.name !== undefined ||
-        input.permissions !== undefined
-      ) {
+      if (input.name !== undefined || input.permissions !== undefined) {
         throw new BusinessError("El rol Administrador no se puede modificar");
       }
     }
@@ -219,6 +230,11 @@ export class RoleService {
     let permissions: readonly TenantPermission[] | null = null;
     if (input.permissions !== undefined) {
       this.validatePermissions(input.permissions);
+      await this.assertActorCanDelegatePermissions(input.permissions, {
+        entity: "role",
+        entityId: role.publicId,
+        details: { name: role.name, permissions: input.permissions },
+      });
       permissions = input.permissions;
     }
     const updated = await this.roleDao.updateWithPermissions(role, patch, permissions);
@@ -226,7 +242,10 @@ export class RoleService {
       action: AUDIT_ACTIONS.AUTH_ROLE_UPDATED,
       entity: "role",
       entityId: role.publicId,
-      details: { name: updated.name, permissions: updated.rolePermissions?.map((row) => row.permission) },
+      details: {
+        name: updated.name,
+        permissions: updated.rolePermissions?.map((row) => row.permission),
+      },
     });
     return toDto(updated, await this.userRoleDao.countUsersByRole(role.id));
   }
@@ -250,6 +269,34 @@ export class RoleService {
       entityId: role.publicId,
       details: { name: role.name },
     });
+  }
+
+  // Techo de delegacion (OWASP A3): nadie otorga permisos que no tiene.
+  // Sin actor es un proceso de sistema (seed/bootstrap/jobs) y no aplica;
+  // el owner tiene todo el ambito del tenant. El admin de plataforma NO
+  // salta el techo: su ambito es platform.*, no el taller. El intento
+  // denegado queda en auditoria antes de lanzar el 403.
+  async assertActorCanDelegatePermissions(
+    permissions: Iterable<string>,
+    audit: {
+      entity: string;
+      entityId?: string | null;
+      details: Record<string, unknown>;
+    },
+  ): Promise<void> {
+    const actor = getRequestActor();
+    if (!actor || actor.isOwner) return;
+    const missing = [...new Set(permissions)].filter(
+      (permission) => !actor.permissions.has(permission),
+    );
+    if (missing.length === 0) return;
+    await this.auditLogService.recordForCurrentActor({
+      action: AUDIT_ACTIONS.AUTH_PERMISSION_DELEGATION_DENIED,
+      entity: audit.entity,
+      entityId: audit.entityId ?? null,
+      details: { ...audit.details, missingPermissions: missing },
+    });
+    throw new BusinessError("No puedes otorgar permisos que tú no tienes", 403);
   }
 
   private validatePermissions(permissions: readonly TenantPermission[]): void {

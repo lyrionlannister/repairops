@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { chatSocketUrl } from "../utils/chat-socket-url";
 import type { ChatMessageEvent } from "../types/chats-socket";
+import { tryRefreshSession } from "../../../core/common/hooks/use-api-client";
 
 const RECONNECT_DELAY_MS = 3000;
 
@@ -29,8 +30,21 @@ export function useChatSocket(onMessage: (event: ChatMessageEvent) => void): voi
           // Mensaje no reconocido: se ignora en vez de tumbar el socket.
         }
       };
-      socket.onclose = () => {
-        if (!stopped) reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS);
+      socket.onclose = (event) => {
+        if (stopped) return;
+        // 4403: le quitaron el permiso de chats o lo desactivaron (OWASP
+        // M3); reconectar en loop no lo devuelve, la vista HTTP ya refleja
+        // el acceso real.
+        if (event.code === 4403) return;
+        // 4401: expiró el access token del handshake; renovar la cookie de
+        // sesión antes de reconectar o el handshake vuelve a fallar.
+        if (event.code === 4401) {
+          void tryRefreshSession().then(() => {
+            if (!stopped) reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS);
+          });
+          return;
+        }
+        reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS);
       };
     };
 

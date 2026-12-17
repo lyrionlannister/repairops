@@ -78,7 +78,8 @@ describe("HealthController", () => {
     await controller.check({} as Request, res);
 
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith(report);
+    // Respuesta mínima pública (OWASP B6): sin detalle por dependencia.
+    expect(res.json).toHaveBeenCalledWith({ status: "ok" });
   });
 
   it("responde 503 cuando el reporte es unhealthy", async () => {
@@ -94,6 +95,6 @@ describe("HealthController", () => {
     await controller.check({} as Request, res);
 
     expect(res.status).toHaveBeenCalledWith(503);
-    expect(res.json).toHaveBeenCalledWith(report);
+    expect(res.json).toHaveBeenCalledWith({ status: "error" });
   });
 });

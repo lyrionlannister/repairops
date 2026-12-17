@@ -15,7 +15,8 @@ import { PageShell } from "@common/components/page-shell/page-shell";
 
 export const UsersPage: React.FC = () => {
   const navigate = useNavigate();
-  const { users, loading, error, fetchUsers, toggleUserStatus, togglingId } = useUsers();
+  const { users, loading, error, fetchUsers, toggleUserStatus, togglingId, resetUserMfa } =
+    useUsers();
   const { summary: planSummary, fetchPlan } = usePlan();
   const { tenantRoles } = useTenantRoles();
   const { search, setSearch, onlineOnly, setOnlineOnly, filteredUsers } = useUsersPage(
@@ -88,6 +89,7 @@ export const UsersPage: React.FC = () => {
         onCreate={() => navigate("/identity/users/new")}
         onEdit={(id) => navigate(`/identity/users/${id}/edit`)}
         onToggleStatus={(id) => toggleUserStatus(id).then(fetchPlan)}
+        onResetMfa={resetUserMfa}
         onPageChange={setPage}
         onPageSizeChange={setPageSize}
       />

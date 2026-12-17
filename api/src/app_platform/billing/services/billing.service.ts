@@ -1,7 +1,12 @@
 import { singleton } from "tsyringe";
 import { runInTransaction } from "../../../core/database/transaction-context.js";
 import { BusinessError } from "../../../core/http/business-error.js";
-import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
+import {
+  allowSystemScope,
+  getRequestActor,
+  runWithTenant,
+} from "../../../core/tenancy/tenant-context.js";
+import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import { PlanDao } from "../daos/plan.dao.js";
 import { SubscriptionDao } from "../daos/subscription.dao.js";
 import { StripePriceDao } from "../daos/stripe-price.dao.js";
@@ -87,6 +92,8 @@ export class BillingService {
     private subscriptionDao: SubscriptionDao,
     private planLimitService: PlanLimitService,
     private stripePriceDao: StripePriceDao,
+    // Opcional como en Sale/Quote: best-effort, no rompe la facturación.
+    private auditLog?: AuditLogService,
   ) {}
 
   async startSubscription(
@@ -130,6 +137,7 @@ export class BillingService {
   async selectPlan(
     planKey: Exclude<PlanKey, "platform">,
     billingInterval: "month" | "year",
+    requestHost?: string,
   ): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
@@ -143,7 +151,7 @@ export class BillingService {
       throw new Error(`Price de Stripe no configurado para ${planKey}/${billingInterval}`);
     }
 
-    const { successUrl, cancelUrl } = signupCheckoutUrls();
+    const { successUrl, cancelUrl } = signupCheckoutUrls(requestHost);
     // Un stripeSubscriptionId ya asignado significa que este taller ya tuvo un
     // Checkout completado antes (trial consumido), sin importar si después se
     // canceló o quedó con el pago rechazado -- un taller no recibe dos trials
@@ -160,6 +168,12 @@ export class BillingService {
     });
 
     await this.subscriptionDao.update(subscription.id, { planId: plan.id, billingInterval });
+    await this.auditLog?.recordForCurrentActor({
+      action: AUDIT_ACTIONS.BILLING_PLAN_SELECTED,
+      entity: "subscription",
+      entityId: subscription.tenant!.publicId,
+      details: { planKey, billingInterval },
+    });
 
     return session.url!;
   }
@@ -202,7 +216,7 @@ export class BillingService {
 
   // Portal del cliente de Stripe: cancelar, cambiar de plan o de método de
   // pago. Sin Customer no hay nada que gestionar en Stripe.
-  async createCustomerPortalSession(): Promise<string> {
+  async createCustomerPortalSession(requestHost?: string): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
     if (!subscription.stripeCustomerId) {
@@ -211,7 +225,7 @@ export class BillingService {
 
     const session = await createBillingPortalSession({
       stripeCustomerId: subscription.stripeCustomerId,
-      returnUrl: portalReturnUrl(),
+      returnUrl: portalReturnUrl(requestHost),
     });
     return session.url;
   }
@@ -229,7 +243,10 @@ export class BillingService {
 
   // Compra de paquete extra de mensajes de WhatsApp -- one-time, no acumulable,
   // el webhook (checkout.session.completed, mode=payment) la acredita al completarse.
-  async createWhatsappPackageCheckout(size: WhatsappPackageSize): Promise<string> {
+  async createWhatsappPackageCheckout(
+    size: WhatsappPackageSize,
+    requestHost?: string,
+  ): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
     if (!subscription.stripeCustomerId) {
@@ -241,7 +258,7 @@ export class BillingService {
     if (!price)
       throw new Error(`Price de Stripe no configurado para el paquete de ${size} mensajes`);
 
-    const { successUrl, cancelUrl } = whatsappPackageCheckoutUrls();
+    const { successUrl, cancelUrl } = whatsappPackageCheckoutUrls(requestHost);
     const session = await createOneTimeCheckoutSession({
       stripeCustomerId: subscription.stripeCustomerId,
       stripePriceId: price.stripePriceId,
@@ -274,8 +291,11 @@ export class BillingService {
     );
     if (!found) return null;
     const plan = await this.requirePlan(data.planKey);
+    // El actor se captura antes de entrar al tenant afectado (ese scope no
+    // lleva actor): la bitácora debe decir qué admin cambió el plan.
+    const actor = getRequestActor();
 
-    return runWithTenant(found.tenantId, () =>
+    const summary = await runWithTenant(found.tenantId, () =>
       runInTransaction(async () => {
         const current = await this.subscriptionDao.lockCurrent();
         if (!current) throw new MissingSubscriptionError();
@@ -316,6 +336,20 @@ export class BillingService {
         return this.summarize({ ...updated!, plan, stripeExtrasSubscriptionId });
       }),
     );
+    await this.auditLog?.record({
+      tenantId: found.tenantId,
+      userId: actor?.userId ?? null,
+      action: AUDIT_ACTIONS.BILLING_PLAN_ASSIGNED,
+      entity: "subscription",
+      entityId: tenantPublicId,
+      details: {
+        planKey: data.planKey,
+        status: data.status ?? null,
+        extraUsers: data.extraUsers ?? null,
+        extraBranches: data.extraBranches ?? null,
+      },
+    });
+    return summary;
   }
 
   // Siempre mensual, en una Subscription de Stripe separada de la del plan

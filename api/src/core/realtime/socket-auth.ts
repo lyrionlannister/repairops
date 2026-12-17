@@ -1,12 +1,9 @@
 import type { IncomingMessage } from "node:http";
-import jwt from "jsonwebtoken";
-import { requireJwtSecret } from "../../identity/auth/jwt-secret.js";
+import { verifyJwt } from "../../identity/auth/jwt-secret.js";
 import { ACCESS_TOKEN_COOKIE } from "../../identity/auth/constants/auth.constants.js";
-import { loadAccess } from "../tenancy/tenant.middleware.js";
+import { isMfaEnrollmentBlocked, loadAccess } from "../tenancy/tenant.middleware.js";
 import { effectivePermissionsFromSets, toPermissions } from "../../identity/authz/permissions.js";
 import type { Permission } from "../../identity/authz/permissions.js";
-
-const { verify } = jwt;
 
 export interface SocketActor {
   tenantId: string;
@@ -15,6 +12,12 @@ export interface SocketActor {
   userPublicId: string;
   roles: readonly string[];
   permissions: ReadonlySet<Permission>;
+  isOwner: boolean;
+  isPlatformAdmin: boolean;
+  // Vencimiento del access token del handshake (ms epoch), para cerrar el
+  // socket cuando expira (OWASP M3). null en loadSocketActor: ahí no hay
+  // token, es la relectura de permisos desde la base.
+  accessTokenExpiresAt: number | null;
 }
 
 function readCookie(header: string | undefined, name: string): string | undefined {
@@ -29,7 +32,7 @@ function readCookie(header: string | undefined, name: string): string | undefine
 // MISMO host (proxy_pass por path, no por origen) -- ahí el Origin del
 // handshake siempre coincide con el Host que nginx reenvía, y esa
 // comparación acepta cualquier dominio que lo sirva sin tener que mantener
-// la lista sincronizada con cada dominio nuevo (dev.kaltrafix.mx, etc).
+// la lista sincronizada con cada dominio nuevo (uno por país, etc).
 export function isAllowedSocketOrigin(
   origin: string | undefined,
   host: string | undefined,
@@ -52,16 +55,22 @@ export async function loadSocketActor(
 ): Promise<SocketActor | null> {
   const access = await loadAccess(tenantPublicId, userPublicId);
   if (!access) return null;
+  // Mismo gate que tenantMiddleware: un privilegiado sin enrolar (con la
+  // obligatoriedad activa) no entra tampoco por socket.
+  if (isMfaEnrollmentBlocked(access, "", "")) return null;
   return {
     tenantId: access.tenantId,
     userId: access.id,
     tenantPublicId,
     userPublicId,
     roles: access.roles,
+    isOwner: access.isOwner,
+    isPlatformAdmin: access.isPlatformAdmin,
     permissions: effectivePermissionsFromSets(
       [toPermissions(access.permissions)],
       access.isPlatformAdmin,
     ),
+    accessTokenExpiresAt: null,
   };
 }
 
@@ -70,8 +79,19 @@ export async function authenticateSocket(req: IncomingMessage): Promise<SocketAc
     req.headers.authorization?.split(" ")[1] ?? readCookie(req.headers.cookie, ACCESS_TOKEN_COOKIE);
   if (!token) return null;
   try {
-    const decoded = verify(token, requireJwtSecret()) as { id: string; tenantId: string };
-    return await loadSocketActor(decoded.tenantId, decoded.id);
+    const decoded = verifyJwt(token) as {
+      id: string;
+      tenantId: string;
+      purpose?: string;
+      exp?: number;
+    };
+    if (decoded.purpose) return null;
+    const actor = await loadSocketActor(decoded.tenantId, decoded.id);
+    if (!actor) return null;
+    return {
+      ...actor,
+      accessTokenExpiresAt: decoded.exp ? decoded.exp * 1000 : null,
+    };
   } catch {
     return null;
   }

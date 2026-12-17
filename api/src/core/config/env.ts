@@ -21,20 +21,113 @@ export function optionalEnvNumber(name: string, fallback: number): number {
   return raw ? Number(raw) : fallback;
 }
 
-// Modo de registro de tenants nuevos. `open` (default, autoservicio): cada
-// taller se registra solo; el abuso se controla con rate limiting en
-// POST /register, verificación de correo (Resend) y captcha.
-// `closed`: POST /register rechaza y solo el platform-admin crea tenants
-// (o invitaciones). `invite`: el registro exige un token de invitación
-// de un solo uso.
+// Captcha Turnstile (OWASP M7): con TURNSTILE_SECRET_KEY configurada, el
+// registro y el login exigen un token válido verificado server-side contra
+// siteverify (ver identity/auth/clients/turnstile.client.ts). La site key
+// pública vive en el cliente como VITE_TURNSTILE_SITE_KEY. Sin secret no hay
+// captcha: en desarrollo no estorba, y en producción registrationMode()
+// compensa cayendo a `invite` (abajo).
+export function turnstileSecretKey(): string | undefined {
+  const value = env("TURNSTILE_SECRET_KEY")?.trim();
+  return value ? value : undefined;
+}
+
+// Modo de registro de tenants nuevos. `open` (autoservicio): cada taller se
+// registra solo; el abuso se controla con rate limiting en POST /register,
+// verificación de correo (Resend) y captcha Turnstile. `closed`:
+// POST /register rechaza y solo el platform-admin crea tenants (o
+// invitaciones). `invite`: el registro exige un token de invitación de un
+// solo uso.
+//
+// Default sin REGISTRATION_MODE explícita (OWASP M7): en desarrollo `open`;
+// en producción `open` solo si hay captcha configurado -- sin
+// TURNSTILE_SECRET_KEY el registro abierto quedaría desprotegido, así que
+// cae a `invite`. Poner REGISTRATION_MODE=open a mano en producción sin
+// captcha es decisión explícita del operador y se respeta.
 export type RegistrationMode = "open" | "closed" | "invite";
 
 export function registrationMode(): RegistrationMode {
-  const raw = (env("REGISTRATION_MODE") ?? "open").toLowerCase();
-  if (raw === "open" || raw === "closed" || raw === "invite") return raw;
-  throw new Error(`REGISTRATION_MODE inválido: ${raw} (open|closed|invite)`);
+  const configured = env("REGISTRATION_MODE")?.trim().toLowerCase();
+  if (configured) {
+    if (configured === "open" || configured === "closed" || configured === "invite") {
+      return configured;
+    }
+    throw new Error(`REGISTRATION_MODE inválido: ${configured} (open|closed|invite)`);
+  }
+  if (isProduction() && !turnstileSecretKey()) return "invite";
+  return "open";
 }
 
 export function isProduction(): boolean {
   return env("NODE_ENV") === "production";
+}
+
+// MFA TOTP obligatorio para cuentas privilegiadas (owner y platform-admin,
+// OWASP A4). Sin la variable: obligatorio en producción, opcional en
+// desarrollo/tests para no frenar el trabajo local. MFA_REQUIRED_FOR_PRIVILEGED
+// =true|false fuerza el comportamiento en cualquier entorno.
+export function mfaRequiredForPrivileged(): boolean {
+  const raw = env("MFA_REQUIRED_FOR_PRIVILEGED")?.toLowerCase();
+  if (raw === undefined || raw === "") return isProduction();
+  if (raw === "true" || raw === "1") return true;
+  if (raw === "false" || raw === "0") return false;
+  throw new Error(`MFA_REQUIRED_FOR_PRIVILEGED inválido: ${raw} (true|false)`);
+}
+
+// Token interno de n8n (OWASP M1): cada taller tiene el suyo (tabla
+// tenant_n8n_tokens) y el tenant se deriva del token, no del header. El
+// secreto global N8N_INTERNAL_TOKEN de los workflows viejos solo sigue
+// válido si N8N_LEGACY_GLOBAL_TOKEN=true explícito (ventana de migración:
+// generar el token por tenant, actualizar los workflows y apagarlo).
+// Apagado por defecto en todo entorno, producción incluida.
+export function n8nLegacyGlobalTokenEnabled(): boolean {
+  const raw = env("N8N_LEGACY_GLOBAL_TOKEN")?.toLowerCase();
+  if (raw === undefined || raw === "" || raw === "false" || raw === "0") return false;
+  if (raw === "true" || raw === "1") return true;
+  throw new Error(`N8N_LEGACY_GLOBAL_TOKEN inválido: ${raw} (true|false)`);
+}
+
+// Orígenes CORS (OWASP B2): CORS_ALLOWED_ORIGINS es una lista separada por
+// comas de orígenes exactos (https://app.ejemplo.com, sin ruta). Sin la
+// variable: fuera de producción quedan los orígenes de desarrollo de
+// siempre (Vite en :4300 y el host local); en producción la lista queda
+// vacía, o sea solo mismo origen (el cliente de producción llama a /api/v1
+// relativo, no necesita CORS) hasta que el operador declare los dominios
+// reales de cada país. La misma lista autoriza el Origin de los sockets.
+const DEV_CORS_ORIGINS = ["http://localhost:4300", "https://app.kaltra.local"];
+
+export function parseCorsAllowedOrigins(
+  raw: string | undefined,
+  production: boolean,
+): string[] {
+  const configured = (raw ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (configured.length === 0) return production ? [] : [...DEV_CORS_ORIGINS];
+  return configured.map((origin) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error(`CORS_ALLOWED_ORIGINS inválido: ${origin} no es un origen válido`);
+    }
+    if (
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+      parsed.pathname !== "/" ||
+      parsed.search ||
+      parsed.hash ||
+      parsed.username ||
+      parsed.password
+    ) {
+      throw new Error(
+        `CORS_ALLOWED_ORIGINS inválido: ${origin} debe ser un origen http(s) sin ruta ni credenciales`,
+      );
+    }
+    return parsed.origin;
+  });
+}
+
+export function corsAllowedOrigins(): string[] {
+  return parseCorsAllowedOrigins(env("CORS_ALLOWED_ORIGINS"), isProduction());
 }

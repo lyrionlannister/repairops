@@ -4,7 +4,7 @@ import { useApiClient } from "../../../core/common/hooks/use-api-client";
 import { readApiError } from "@common/utils/api-error";
 import type { PasswordResetStatus } from "../types/password-reset";
 
-const MIN_PASSWORD_LENGTH = 8;
+const MIN_PASSWORD_LENGTH = 12; // Mismo mínimo que la API (OWASP B3).
 
 export const useForgotPassword = () => {
   const { apiClient } = useApiClient();

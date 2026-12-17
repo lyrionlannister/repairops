@@ -1,5 +1,6 @@
 ---
 import Icon from "./Icon.astro";
+import { MOCK_TOTAL } from "../lib/config";
 ---
 
 <div
@@ -36,7 +37,7 @@ import Icon from "./Icon.astro";
     </div>
     <div class="flex justify-between">
       <dt class="text-gray-400">Total</dt>
-      <dd class="font-semibold text-white">$1,450.00</dd>
+      <dd class="font-semibold text-white">{MOCK_TOTAL}</dd>
     </div>
   </dl>
 

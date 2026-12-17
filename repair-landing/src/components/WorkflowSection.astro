@@ -11,7 +11,7 @@ import { workflowSteps } from "../data/workflow";
       title="Del diagnóstico al cobro, en el mismo flujo"
       description="Cuatro pasos que ya conoces, ahora sin notas de papel ni hojas de cálculo sueltas."
     />
-    <div class="mx-auto mt-12 max-w-xl">
+    <div class="mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
       {workflowSteps.map((step, index) => <WorkflowStep index={index + 1} {...step} />)}
     </div>
   </div>

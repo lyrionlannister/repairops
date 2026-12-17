@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { DataSource, type DataSourceOptions } from "typeorm";
 import { User } from "../../identity/auth/entities/user.entity.js";
-import { ExcludedPhone } from "../../messaging/whatsapp-admin/entities/excluded-phone.entity.js";
-import { WhatsappSettings } from "../../messaging/whatsapp-admin/entities/whatsapp-settings.entity.js";
+import { ExcludedPhone } from "../../messaging/whatsapp/entities/excluded-phone.entity.js";
+import { WhatsappSettings } from "../../messaging/whatsapp/entities/whatsapp-settings.entity.js";
 import { ContactName } from "../../messaging/chats/entities/contact-name.entity.js";
 import { ChatMessage } from "../../messaging/chats/entities/chat-message.entity.js";
 import { ChatDailyStat } from "../../messaging/chats/entities/chat-daily-stat.entity.js";
@@ -33,11 +33,12 @@ import { RevenueAttributionSetting } from "../../commerce/revenue-attribution/en
 import { Branch } from "../../identity/branches/entities/branch.entity.js";
 import { UserBranch } from "../../identity/branches/entities/user-branch.entity.js";
 import { Customer } from "../../commerce/customers/entities/customer.entity.js";
-import { WhatsappAccount } from "../../messaging/whatsapp-official/entities/whatsapp-account.entity.js";
-import { WhatsappTemplateStatus } from "../../messaging/whatsapp-official/entities/whatsapp-template-status.entity.js";
-import { WhatsappOutboundMessage } from "../../messaging/whatsapp-official/entities/whatsapp-outbound-message.entity.js";
-import { WhatsappTemplateCatalogEntry } from "../../messaging/whatsapp-official/entities/whatsapp-template-catalog-entry.entity.js";
-import { WhatsappPendingNotification } from "../../messaging/whatsapp-official/entities/whatsapp-pending-notification.entity.js";
+import { WhatsappAccount } from "../../messaging/whatsapp/entities/whatsapp-account.entity.js";
+import { WhatsappPlatformAccount } from "../../messaging/whatsapp/entities/whatsapp-platform-account.entity.js";
+import { WhatsappTemplateStatus } from "../../messaging/whatsapp/entities/whatsapp-template-status.entity.js";
+import { WhatsappTemplateUsage } from "../../messaging/whatsapp/entities/whatsapp-template-usage.entity.js";
+import { WhatsappOutboundMessage } from "../../messaging/whatsapp/entities/whatsapp-outbound-message.entity.js";
+import { WhatsappTemplateCatalogEntry } from "../../messaging/whatsapp/entities/whatsapp-template-catalog-entry.entity.js";
 import { Return } from "../../commerce/returns/entities/return.entity.js";
 import { ReturnItem } from "../../commerce/returns/entities/return-item.entity.js";
 import { InventoryTransfer } from "../../commerce/inventory/entities/inventory-transfer.entity.js";
@@ -56,14 +57,17 @@ import { BranchDiscountCap } from "../../identity/branches/entities/branch-disco
 import { StripePrice } from "../../app_platform/billing/entities/stripe-price.entity.js";
 import { StripeInvoicePayment } from "../../app_platform/billing/entities/stripe-invoice-payment.entity.js";
 import { StripeWebhookEvent } from "../../app_platform/billing/entities/stripe-webhook-event.entity.js";
-import { WhatsappMessagePackage } from "../../messaging/whatsapp-official/entities/whatsapp-message-package.entity.js";
-import { WhatsappMetaPricing } from "../../messaging/whatsapp-official/entities/whatsapp-meta-pricing.entity.js";
+import { WhatsappMessagePackage } from "../../messaging/whatsapp/entities/whatsapp-message-package.entity.js";
+import { WhatsappMetaPricing } from "../../messaging/whatsapp/entities/whatsapp-meta-pricing.entity.js";
 import { AuditLog } from "../../core/audit/entities/audit-log.entity.js";
 import { RefreshToken } from "../../identity/auth/entities/refresh-token.entity.js";
 import { TenantInvitation } from "../../identity/auth/entities/tenant-invitation.entity.js";
 import { PasswordResetToken } from "../../identity/auth/entities/password-reset-token.entity.js";
+import { UserMfa } from "../../identity/auth/entities/user-mfa.entity.js";
+import { UserMfaRecoveryCode } from "../../identity/auth/entities/user-mfa-recovery-code.entity.js";
 import { EmailVerificationToken } from "../../identity/auth/entities/email-verification-token.entity.js";
-import { optionalEnv, optionalEnvNumber } from "./env.js";
+import { TenantN8nToken } from "../../messaging/n8n/entities/tenant-n8n-token.entity.js";
+import { optionalEnv, optionalEnvNumber, requiredEnv } from "./env.js";
 
 // Opciones compartidas por el DataSource de la app/tests (sin `migrations`, para que
 // TypeORM no intente cargar los archivos de migración en cada `initialize()`) y por el
@@ -73,7 +77,10 @@ export const appDataSourceOptions: DataSourceOptions = {
   host: optionalEnv("DB_HOST", "localhost"),
   port: optionalEnvNumber("DB_PORT", 5432),
   username: optionalEnv("DB_USERNAME", "n8n"),
-  password: optionalEnv("DB_PASSWORD", "n8n_password_dev"),
+  // Sin fallback: una contraseña por defecto escrita en el repo seria la
+  // de produccion si la variable falta (OWASP A2, mismo criterio que
+  // JWT_SECRET). Sin DB_PASSWORD la app no arranca.
+  password: requiredEnv("DB_PASSWORD"),
   database: optionalEnv("DB_NAME", "app_db"),
   synchronize: false,
   migrationsTableName: "migrations",
@@ -113,10 +120,11 @@ export const appDataSourceOptions: DataSourceOptions = {
     UserBranch,
     Customer,
     WhatsappAccount,
+    WhatsappPlatformAccount,
     WhatsappTemplateStatus,
+    WhatsappTemplateUsage,
     WhatsappOutboundMessage,
     WhatsappTemplateCatalogEntry,
-    WhatsappPendingNotification,
     Return,
     ReturnItem,
     InventoryTransfer,
@@ -142,6 +150,9 @@ export const appDataSourceOptions: DataSourceOptions = {
     TenantInvitation,
     EmailVerificationToken,
     PasswordResetToken,
+    UserMfa,
+    UserMfaRecoveryCode,
+    TenantN8nToken,
   ],
 };
 

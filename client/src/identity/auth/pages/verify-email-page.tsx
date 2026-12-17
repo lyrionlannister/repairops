@@ -4,7 +4,7 @@ import { PageMeta } from "../../../core/common/pages/page-meta";
 import { useEmailVerification } from "../hooks/use-email-verification";
 
 export const VerifyEmailPage: React.FC = () => {
-  const { code, setCode, status, error, confirm, resend, resending, resent } =
+  const { code, setCode, email, setEmail, status, error, confirm, resend, resending, resent } =
     useEmailVerification();
 
   return (
@@ -16,6 +16,8 @@ export const VerifyEmailPage: React.FC = () => {
             <EmailVerificationStatus
               code={code}
               setCode={setCode}
+              email={email}
+              setEmail={setEmail}
               status={status}
               error={error}
               confirm={confirm}
