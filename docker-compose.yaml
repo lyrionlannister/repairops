@@ -129,6 +129,8 @@ services:
       - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
       - ./infra/nginx/certs:/etc/nginx/certs:ro
       - certbot_certs:/etc/letsencrypt:ro
+      - ./repair-landing/dist-mx:/usr/share/nginx/landing-mx:ro
+      - ./repair-landing/dist-co:/usr/share/nginx/landing-co:ro
     depends_on:
       api:
         condition: service_healthy

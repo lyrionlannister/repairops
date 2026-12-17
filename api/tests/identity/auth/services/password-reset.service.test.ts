@@ -91,7 +91,7 @@ describe("PasswordResetService: enlace por dominio de país", () => {
 
   beforeEach(() => {
     vi.mocked(sendPasswordResetEmail).mockClear();
-    vi.stubEnv("CLIENT_URL", "https://app.kaltrafix.mx");
+    vi.stubEnv("CLIENT_URL", "https://app.repairops.com.mx");
     vi.stubEnv("CLIENT_URL_CO", "https://app.repairops.com.co");
     vi.stubEnv("CLIENT_URL_MX", "https://app.repairops.com.mx");
     const userDao = {
@@ -115,9 +115,9 @@ describe("PasswordResetService: enlace por dominio de país", () => {
 
   it.each([
     ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["unknown.example.com", "https://app.repairops.com.mx"],
     ["app.repairops.com.mx", "https://app.repairops.com.mx"],
-    ["app.kaltrafix.mx", "https://app.kaltrafix.mx"],
-    [undefined, "https://app.kaltrafix.mx"],
+    [undefined, "https://app.repairops.com.mx"],
   ])("con Host %s el enlace apunta a %s", async (host, base) => {
     await service.requestReset(user.email, host);
     const { resetUrl } = vi.mocked(sendPasswordResetEmail).mock.calls[0][0];
