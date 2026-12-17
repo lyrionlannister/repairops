@@ -14,6 +14,7 @@ export interface TicketSizeSpec {
   qr: string;
   barcode: number;
   barcodeH: number;
+  printWidthMm: number;
 }
 
 export interface TicketLocal {
