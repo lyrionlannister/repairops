@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BillingService } from "../../../../src/app_platform/billing/services/billing.service.js";
 import {
   createBillingPortalSession,
+  createOneTimeCheckoutSession,
   createSubscriptionCheckoutSession,
 } from "../../../../src/app_platform/billing/clients/stripe.client.js";
 import { TRIAL_PERIOD_DAYS } from "../../../../src/app_platform/billing/constants.js";
@@ -145,5 +146,73 @@ describe("BillingService.listWhatsappPackages", () => {
       { size: 1000, price: null },
       { size: 2500, price: null },
     ]);
+  });
+});
+
+describe("BillingService: URLs de retorno por dominio de país", () => {
+  beforeEach(() => {
+    vi.stubEnv("CLIENT_URL", "https://app.kaltrafix.mx");
+    vi.stubEnv("CLIENT_URL_CO", "https://app.repairops.com.co");
+    vi.stubEnv("CLIENT_URL_MX", "https://app.repairops.com.mx");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["app.repairops.com.mx", "https://app.repairops.com.mx"],
+  ])("selectPlan con Host %s vuelve a %s", async (host, base) => {
+    const service = makeService(makeSubscription());
+
+    await service.selectPlan("basico", "month", host);
+
+    expect(createSubscriptionCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        successUrl: `${base}/home?trial=started`,
+        cancelUrl: `${base}/identity/onboarding/plan`,
+      }),
+    );
+  });
+
+  it.each([
+    ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["app.repairops.com.mx", "https://app.repairops.com.mx"],
+  ])("el paquete de WhatsApp con Host %s vuelve a %s", async (host, base) => {
+    const service = makeService(makeSubscription());
+
+    await service.createWhatsappPackageCheckout(500, host);
+
+    expect(createOneTimeCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        successUrl: `${base}/messaging/whatsapp?paquete=comprado`,
+        cancelUrl: `${base}/messaging/whatsapp?paquete=cancelado`,
+      }),
+    );
+  });
+
+  it.each([
+    ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["app.repairops.com.mx", "https://app.repairops.com.mx"],
+  ])("el portal de Stripe con Host %s vuelve a %s", async (host, base) => {
+    const service = makeService(makeSubscription());
+
+    await service.createCustomerPortalSession(host);
+
+    expect(createBillingPortalSession).toHaveBeenCalledWith({
+      stripeCustomerId: "cus_test",
+      returnUrl: `${base}/home`,
+    });
+  });
+
+  it("con un Host que no es de país usa CLIENT_URL", async () => {
+    const service = makeService(makeSubscription());
+
+    await service.createCustomerPortalSession("app.kaltrafix.mx");
+
+    expect(createBillingPortalSession).toHaveBeenCalledWith(
+      expect.objectContaining({ returnUrl: "https://app.kaltrafix.mx/home" }),
+    );
   });
 });

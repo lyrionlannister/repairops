@@ -5,7 +5,7 @@ import { EmailVerificationTokenDao } from "../daos/email-verification-token.dao.
 import { sendVerificationEmail } from "../clients/resend.client.js";
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import { BusinessError } from "../../../core/http/business-error.js";
-import { optionalEnv } from "../../../core/config/env.js";
+import { resolveClientUrl } from "../../../core/config/client-url.js";
 import { User } from "../entities/user.entity.js";
 import { hashToken } from "../helpers/auth.helpers.js";
 import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
@@ -89,7 +89,7 @@ export class EmailVerificationService {
   // A diferencia de issueEmailVerification en register() (best-effort), acá
   // un fallo sí debe llegar al usuario: pidió el reenvío a propósito, así que
   // si no se pudo mandar, el botón debe decir que falló, no fingir éxito.
-  async resendVerificationEmail(userId: string): Promise<void> {
+  async resendVerificationEmail(userId: string, requestHost?: string): Promise<void> {
     const user = await this.userDao.findById(userId);
     if (!user) {
       throw new BusinessError("Usuario no encontrado.");
@@ -98,7 +98,7 @@ export class EmailVerificationService {
       throw new BusinessError("Tu correo ya está verificado.");
     }
     await this.emailVerificationTokenDao.invalidatePendingForUser(user.id, user.tenantId);
-    await this.issueEmailVerification(user);
+    await this.issueEmailVerification(user, requestHost);
     await this.auditLogService.recordForCurrentActor({
       action: AUDIT_ACTIONS.AUTH_EMAIL_VERIFICATION_RESENT,
       entity: "user",
@@ -113,7 +113,7 @@ export class EmailVerificationService {
   // propaga, y la decisión de qué hacer con eso es de quien llama.
   // Público: lo usa TenantRegistrationService tras el registro
   // (best-effort ahí; ver el try/catch de register).
-  async issueEmailVerification(user: User): Promise<void> {
+  async issueEmailVerification(user: User, requestHost?: string): Promise<void> {
     // Código numérico atado al usuario (OWASP M4): el owner confirma desde
     // el botón del correo (precarga correo + código) o tipeándolos si abre
     // el correo en otro dispositivo. token_hash ya no es único global, así
@@ -128,7 +128,7 @@ export class EmailVerificationService {
       attempts: 0,
     });
     const verifyUrl =
-      `${optionalEnv("CLIENT_URL", "http://localhost:5173")}/identity/verify-email` +
+      `${resolveClientUrl(requestHost)}/identity/verify-email` +
       `?email=${encodeURIComponent(user.email)}&code=${code}`;
     await sendVerificationEmail({ to: user.email, firstName: user.firstName, code, verifyUrl });
   }

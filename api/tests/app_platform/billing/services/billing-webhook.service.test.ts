@@ -5,7 +5,7 @@ import type { StripeWebhookEventDao } from "../../../../src/app_platform/billing
 import type { SubscriptionDao } from "../../../../src/app_platform/billing/daos/subscription.dao.js";
 import type { StripeInvoicePaymentDao } from "../../../../src/app_platform/billing/daos/stripe-invoice-payment.dao.js";
 import type { StripePriceDao } from "../../../../src/app_platform/billing/daos/stripe-price.dao.js";
-import type { WhatsappMessagePackageDao } from "../../../../src/messaging/whatsapp-official/daos/whatsapp-message-package.dao.js";
+import type { WhatsappMessagePackageDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-message-package.dao.js";
 
 // Mock compartido de Stripe: ver tests/support/stripe-client.mock.ts.
 vi.mock(

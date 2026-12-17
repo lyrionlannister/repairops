@@ -42,6 +42,14 @@ const MonitoringPage = lazyPage(
   () => import("../app_platform/monitoring/pages/monitoring-page"),
   "MonitoringPage",
 );
+const WhatsappPlatformPage = lazyPage(
+  () => import("../app_platform/whatsapp/pages/whatsapp-platform-page"),
+  "WhatsappPlatformPage",
+);
+const WhatsappPlatformTemplateEditorPage = lazyPage(
+  () => import("../app_platform/whatsapp/pages/whatsapp-platform-template-editor-page"),
+  "WhatsappPlatformTemplateEditorPage",
+);
 const LocalPage = lazyPage(() => import("../app_platform/local/pages/local-page"), "LocalPage");
 const TenantsPage = lazyPage(
   () => import("../app_platform/billing/pages/tenants-page"),
@@ -80,9 +88,17 @@ const MessageTemplateFormPage = lazyPage(
   () => import("../messaging/message-templates/pages/message-template-form-page"),
   "MessageTemplateFormPage",
 );
-const WhatsappOfficialPage = lazyPage(
-  () => import("../messaging/whatsapp-official/pages/whatsapp-official-page"),
-  "WhatsappOfficialPage",
+const WhatsappPage = lazyPage(
+  () => import("../messaging/whatsapp/pages/whatsapp-page"),
+  "WhatsappPage",
+);
+const WhatsappTemplateEditorPage = lazyPage(
+  () => import("../messaging/whatsapp/pages/whatsapp-template-editor-page"),
+  "WhatsappTemplateEditorPage",
+);
+const WhatsappTemplateImportPage = lazyPage(
+  () => import("../messaging/whatsapp/pages/whatsapp-template-import-page"),
+  "WhatsappTemplateImportPage",
 );
 const PriceListPage = lazyPage(
   () => import("../commerce/price-list/pages/price-list-page"),
@@ -275,6 +291,18 @@ export const protectedRoutes = [
     element: <MonitoringPage />,
   },
   {
+    path: "/platform/whatsapp",
+    element: <WhatsappPlatformPage />,
+  },
+  {
+    path: "/platform/whatsapp/templates/new",
+    element: <WhatsappPlatformTemplateEditorPage />,
+  },
+  {
+    path: "/platform/whatsapp/templates/:id/edit",
+    element: <WhatsappPlatformTemplateEditorPage />,
+  },
+  {
     path: "/platform/tenants/:tenantId/edit",
     element: <TenantSubscriptionPage />,
   },
@@ -321,7 +349,19 @@ export const protectedRoutes = [
   },
   {
     path: "/messaging/whatsapp",
-    element: <WhatsappOfficialPage />,
+    element: <WhatsappPage />,
+  },
+  {
+    path: "/messaging/whatsapp/templates/new",
+    element: <WhatsappTemplateEditorPage />,
+  },
+  {
+    path: "/messaging/whatsapp/templates/import",
+    element: <WhatsappTemplateImportPage />,
+  },
+  {
+    path: "/messaging/whatsapp/templates/:id/edit",
+    element: <WhatsappTemplateEditorPage />,
   },
   {
     path: "/commerce/suppliers",

@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { DataSource, type DataSourceOptions } from "typeorm";
 import { User } from "../../identity/auth/entities/user.entity.js";
-import { ExcludedPhone } from "../../messaging/whatsapp-admin/entities/excluded-phone.entity.js";
-import { WhatsappSettings } from "../../messaging/whatsapp-admin/entities/whatsapp-settings.entity.js";
+import { ExcludedPhone } from "../../messaging/whatsapp/entities/excluded-phone.entity.js";
+import { WhatsappSettings } from "../../messaging/whatsapp/entities/whatsapp-settings.entity.js";
 import { ContactName } from "../../messaging/chats/entities/contact-name.entity.js";
 import { ChatMessage } from "../../messaging/chats/entities/chat-message.entity.js";
 import { ChatDailyStat } from "../../messaging/chats/entities/chat-daily-stat.entity.js";
@@ -33,11 +33,12 @@ import { RevenueAttributionSetting } from "../../commerce/revenue-attribution/en
 import { Branch } from "../../identity/branches/entities/branch.entity.js";
 import { UserBranch } from "../../identity/branches/entities/user-branch.entity.js";
 import { Customer } from "../../commerce/customers/entities/customer.entity.js";
-import { WhatsappAccount } from "../../messaging/whatsapp-official/entities/whatsapp-account.entity.js";
-import { WhatsappTemplateStatus } from "../../messaging/whatsapp-official/entities/whatsapp-template-status.entity.js";
-import { WhatsappOutboundMessage } from "../../messaging/whatsapp-official/entities/whatsapp-outbound-message.entity.js";
-import { WhatsappTemplateCatalogEntry } from "../../messaging/whatsapp-official/entities/whatsapp-template-catalog-entry.entity.js";
-import { WhatsappPendingNotification } from "../../messaging/whatsapp-official/entities/whatsapp-pending-notification.entity.js";
+import { WhatsappAccount } from "../../messaging/whatsapp/entities/whatsapp-account.entity.js";
+import { WhatsappPlatformAccount } from "../../messaging/whatsapp/entities/whatsapp-platform-account.entity.js";
+import { WhatsappTemplateStatus } from "../../messaging/whatsapp/entities/whatsapp-template-status.entity.js";
+import { WhatsappTemplateUsage } from "../../messaging/whatsapp/entities/whatsapp-template-usage.entity.js";
+import { WhatsappOutboundMessage } from "../../messaging/whatsapp/entities/whatsapp-outbound-message.entity.js";
+import { WhatsappTemplateCatalogEntry } from "../../messaging/whatsapp/entities/whatsapp-template-catalog-entry.entity.js";
 import { Return } from "../../commerce/returns/entities/return.entity.js";
 import { ReturnItem } from "../../commerce/returns/entities/return-item.entity.js";
 import { InventoryTransfer } from "../../commerce/inventory/entities/inventory-transfer.entity.js";
@@ -56,8 +57,8 @@ import { BranchDiscountCap } from "../../identity/branches/entities/branch-disco
 import { StripePrice } from "../../app_platform/billing/entities/stripe-price.entity.js";
 import { StripeInvoicePayment } from "../../app_platform/billing/entities/stripe-invoice-payment.entity.js";
 import { StripeWebhookEvent } from "../../app_platform/billing/entities/stripe-webhook-event.entity.js";
-import { WhatsappMessagePackage } from "../../messaging/whatsapp-official/entities/whatsapp-message-package.entity.js";
-import { WhatsappMetaPricing } from "../../messaging/whatsapp-official/entities/whatsapp-meta-pricing.entity.js";
+import { WhatsappMessagePackage } from "../../messaging/whatsapp/entities/whatsapp-message-package.entity.js";
+import { WhatsappMetaPricing } from "../../messaging/whatsapp/entities/whatsapp-meta-pricing.entity.js";
 import { AuditLog } from "../../core/audit/entities/audit-log.entity.js";
 import { RefreshToken } from "../../identity/auth/entities/refresh-token.entity.js";
 import { TenantInvitation } from "../../identity/auth/entities/tenant-invitation.entity.js";
@@ -119,10 +120,11 @@ export const appDataSourceOptions: DataSourceOptions = {
     UserBranch,
     Customer,
     WhatsappAccount,
+    WhatsappPlatformAccount,
     WhatsappTemplateStatus,
+    WhatsappTemplateUsage,
     WhatsappOutboundMessage,
     WhatsappTemplateCatalogEntry,
-    WhatsappPendingNotification,
     Return,
     ReturnItem,
     InventoryTransfer,

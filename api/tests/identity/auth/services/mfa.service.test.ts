@@ -222,7 +222,8 @@ describe("MFA TOTP", () => {
         [user.id],
       );
       expect(row.secret).not.toContain(secret);
-      expect(row.secret.split(":")).toHaveLength(3);
+      expect(row.secret.startsWith("v1:")).toBe(true);
+      expect(row.secret.split(":")).toHaveLength(4);
       expect(row.pending).toBeNull();
       const [codes] = await AppDataSource.query(
         `SELECT count(*)::int AS n FROM user_mfa_recovery_codes WHERE user_id = $1 AND code_hash ~ '^[0-9a-f]{64}$'`,

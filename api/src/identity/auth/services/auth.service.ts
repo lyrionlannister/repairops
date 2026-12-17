@@ -36,8 +36,9 @@ export class AuthService {
   register(
     data: RegisterUserDto & { invitationToken?: string },
     remoteIp?: string,
+    requestHost?: string,
   ): Promise<{ owner: SessionUser; token: string; refreshToken: string }> {
-    return this.tenantRegistrationService.register(data, remoteIp);
+    return this.tenantRegistrationService.register(data, remoteIp, requestHost);
   }
 
   createTenantByAdmin(data: RegisterUserDto): Promise<{ owner: PublicUser; tenant: Tenant }> {
@@ -126,7 +127,7 @@ export class AuthService {
     return this.emailVerificationService.verifyEmail(email, code);
   }
 
-  resendVerificationEmail(userId: string): Promise<void> {
-    return this.emailVerificationService.resendVerificationEmail(userId);
+  resendVerificationEmail(userId: string, requestHost?: string): Promise<void> {
+    return this.emailVerificationService.resendVerificationEmail(userId, requestHost);
   }
 }

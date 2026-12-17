@@ -17,6 +17,7 @@ import {
   BarChart3,
   TrendingUp,
   Activity,
+  MessageCircle,
 } from "lucide-react";
 
 // Orden de grupos = orden de aparición aquí (ver aside-menu.tsx). Dentro de cada
@@ -194,6 +195,14 @@ export const signInNavbarItems: NavItem[] = [
     icon: <Activity className="w-5 h-5" />,
     path: "/platform/monitoring",
     permissions: ["platform.monitoring.read"],
+    group: "Plataforma",
+    new: false,
+  },
+  {
+    name: "WhatsApp de plataforma",
+    icon: <MessageCircle className="w-5 h-5" />,
+    path: "/platform/whatsapp",
+    permissions: ["platform.integrations.manage"],
     group: "Plataforma",
     new: false,
   },

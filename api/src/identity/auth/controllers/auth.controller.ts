@@ -60,7 +60,11 @@ export class AuthController {
         return;
       }
 
-      const { owner, token, refreshToken } = await this.authService.register(dto, req.ip);
+      const { owner, token, refreshToken } = await this.authService.register(
+        dto,
+        req.ip,
+        req.get("host"),
+      );
 
       // Auto-login: el owner entra directo al onboarding de planes sin
       // pasar otra vez por /login (mismo mecanismo de cookie que login).
@@ -266,7 +270,7 @@ export class AuthController {
 
   resendVerificationEmail = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
-      await this.authService.resendVerificationEmail(req.user!.id);
+      await this.authService.resendVerificationEmail(req.user!.id, req.get("host"));
       res.status(200).json({ message: "Correo de verificación reenviado" });
     } catch (error) {
       sendError(res, error, 400, "No se pudo reenviar el correo de verificación");

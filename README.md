@@ -45,7 +45,7 @@ api/src/
   core/           common, config, daos, database, di, http, security, tenancy, types
   identity/       auth, branches, settings
   messaging/      chats, message-templates, n8n, notifications,
-                  whatsapp-admin, whatsapp-official
+                  whatsapp
   reporting/      pdf, reports
 
 client/src/

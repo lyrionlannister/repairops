@@ -70,6 +70,7 @@ export class TenantRegistrationService {
   async register(
     data: RegisterUserDto & { invitationToken?: string },
     remoteIp?: string,
+    requestHost?: string,
   ): Promise<{
     owner: SessionUser;
     token: string;
@@ -125,7 +126,7 @@ export class TenantRegistrationService {
     });
     const session = await this.sessionService.issueSession(owner, tenant);
     try {
-      await this.emailVerificationService.issueEmailVerification(owner);
+      await this.emailVerificationService.issueEmailVerification(owner, requestHost);
     } catch (error) {
       // El registro ya terminó (tenant, owner y sesión existen); un fallo acá
       // (DB de tokens caída, etc.) no debe tirar abajo la respuesta -- el

@@ -2,12 +2,6 @@
   "name": "whatsapp-inbound",
   "nodes": [
     {
-      "parameters": {
-        "httpMethod": "POST",
-        "path": "whatsapp-inbound",
-        "responseMode": "responseNode",
-        "options": {}
-      },
       "id": "a1f0c001-0000-4000-8000-000000000001",
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
@@ -16,12 +10,15 @@
         0,
         300
       ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-inbound",
+        "responseMode": "responseNode",
+        "options": {}
+      },
       "webhookId": "whatsapp-inbound"
     },
     {
-      "parameters": {
-        "jsCode": "const body = $json.body ?? {};\nconst contextId = `${body.tenantId}:${body.from}`;\n\nreturn [{\n  json: {\n    contextId,\n    message: String(body.body ?? '').trim(),\n    msgId: String($execution.id),\n  },\n}];"
-      },
       "id": "a1f0c001-0000-4000-8000-000000000002",
       "name": "Preparar Mensaje",
       "type": "n8n-nodes-base.code",
@@ -29,23 +26,26 @@
       "position": [
         220,
         300
-      ]
+      ],
+      "parameters": {
+        "jsCode": "const body = $json.body ?? {};\n\nreturn [{\n  json: {\n    contextId: `${body.tenantId}:${body.from}`,\n    message: String(body.body ?? '').trim(),\n    statusReplied: body.statusReplied === true,\n  },\n}];"
+      }
     },
     {
-      "parameters": {
-        "operation": "push",
-        "list": "=buffer:{{ $json.contextId }}",
-        "messageData": "={{ $json.message }}",
-        "tail": true
-      },
       "id": "a1f0c001-0000-4000-8000-000000000003",
-      "name": "Acumular Mensaje",
+      "name": "Numerar Mensaje",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
         440,
         300
       ],
+      "parameters": {
+        "operation": "incr",
+        "key": "=buffer_seq:{{ $json.contextId }}",
+        "expire": true,
+        "ttl": 120
+      },
       "credentials": {
         "redis": {
           "id": "Qq5CwV06ho74EjHQ",
@@ -54,22 +54,22 @@
       }
     },
     {
-      "parameters": {
-        "operation": "set",
-        "key": "=buffer_last:{{ $('Preparar Mensaje').item.json.contextId }}",
-        "value": "={{ $('Preparar Mensaje').item.json.msgId }}",
-        "keyType": "string",
-        "expire": true,
-        "ttl": 60
-      },
       "id": "a1f0c001-0000-4000-8000-000000000004",
-      "name": "Marcar Ultimo Mensaje",
+      "name": "Guardar Mensaje",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
         660,
         300
       ],
+      "parameters": {
+        "operation": "set",
+        "key": "=buffer_msg:{{ $('Preparar Mensaje').first().json.contextId }}:{{ Object.values($json)[0] }}",
+        "value": "={{ $('Preparar Mensaje').first().json.message }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 120
+      },
       "credentials": {
         "redis": {
           "id": "Qq5CwV06ho74EjHQ",
@@ -78,10 +78,6 @@
       }
     },
     {
-      "parameters": {
-        "amount": 3,
-        "unit": "seconds"
-      },
       "id": "a1f0c001-0000-4000-8000-000000000005",
       "name": "Esperar 3s",
       "type": "n8n-nodes-base.wait",
@@ -90,24 +86,28 @@
         880,
         300
       ],
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
       "webhookId": "a1f0c001-0000-4000-8000-0000000000w1"
     },
     {
-      "parameters": {
-        "operation": "get",
-        "propertyName": "lastId",
-        "key": "=buffer_last:{{ $('Preparar Mensaje').item.json.contextId }}",
-        "keyType": "string",
-        "options": {}
-      },
       "id": "a1f0c001-0000-4000-8000-000000000006",
-      "name": "Leer Ultimo Mensaje",
+      "name": "Leer Ultimo Numero",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
         1100,
         300
       ],
+      "parameters": {
+        "operation": "get",
+        "propertyName": "lastSeq",
+        "key": "=buffer_seq:{{ $('Preparar Mensaje').first().json.contextId }}",
+        "keyType": "string",
+        "options": {}
+      },
       "credentials": {
         "redis": {
           "id": "Qq5CwV06ho74EjHQ",
@@ -116,19 +116,27 @@
       }
     },
     {
+      "id": "a1f0c001-0000-4000-8000-000000000007",
+      "name": "Soy El Ultimo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        300
+      ],
       "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict",
+            "typeValidation": "loose",
             "version": 2
           },
           "conditions": [
             {
               "id": "a1f0c001-0000-4000-8000-0000000000c1",
-              "leftValue": "={{ String($json.lastId) }}",
-              "rightValue": "={{ $('Preparar Mensaje').item.json.msgId }}",
+              "leftValue": "={{ String($json.lastSeq) }}",
+              "rightValue": "={{ String(Object.values($('Numerar Mensaje').first().json)[0]) }}",
               "operator": {
                 "type": "string",
                 "operation": "equals"
@@ -138,47 +146,39 @@
           "combinator": "and"
         },
         "options": {}
-      },
-      "id": "a1f0c001-0000-4000-8000-000000000007",
-      "name": "Soy El Ultimo?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1320,
-        300
-      ]
+      }
     },
     {
+      "id": "a1f0c001-0000-4000-8000-000000000008",
+      "name": "Responder Sin Respuesta",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        520
+      ],
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ {} }}",
         "options": {}
-      },
-      "id": "a1f0c001-0000-4000-8000-000000000008",
-      "name": "Responder Vacio",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
-      "position": [
-        1540,
-        460
-      ]
+      }
     },
     {
+      "id": "a1f0c001-0000-4000-8000-000000000009",
+      "name": "Leer Avance",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        100
+      ],
       "parameters": {
         "operation": "get",
-        "propertyName": "buffer",
-        "key": "=buffer:{{ $('Preparar Mensaje').item.json.contextId }}",
-        "keyType": "list",
+        "propertyName": "doneSeq",
+        "key": "=buffer_done:{{ $('Preparar Mensaje').first().json.contextId }}",
+        "keyType": "string",
         "options": {}
       },
-      "id": "a1f0c001-0000-4000-8000-000000000009",
-      "name": "Leer Buffer",
-      "type": "n8n-nodes-base.redis",
-      "typeVersion": 1,
-      "position": [
-        1540,
-        220
-      ],
       "credentials": {
         "redis": {
           "id": "Qq5CwV06ho74EjHQ",
@@ -187,52 +187,105 @@
       }
     },
     {
-      "parameters": {
-        "operation": "delete",
-        "key": "=buffer:{{ $('Preparar Mensaje').item.json.contextId }}"
-      },
       "id": "a1f0c001-0000-4000-8000-000000000010",
-      "name": "Limpiar Buffer",
-      "type": "n8n-nodes-base.redis",
-      "typeVersion": 1,
-      "position": [
-        1760,
-        220
-      ],
-      "credentials": {
-        "redis": {
-          "id": "Qq5CwV06ho74EjHQ",
-          "name": "Redis account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "jsCode": "const buffer = $('Leer Buffer').first().json.buffer ?? [];\nconst messages = (Array.isArray(buffer) ? buffer : [buffer]).filter(Boolean);\n\nreturn [{\n  json: {\n    contextId: $('Preparar Mensaje').first().json.contextId,\n    message: messages.join('\\n'),\n    count: messages.length,\n  },\n}];"
-      },
-      "id": "a1f0c001-0000-4000-8000-000000000011",
-      "name": "Consolidar Buffer",
+      "name": "Calcular Pendientes",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
-        220
-      ]
+        1760,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const last = Number($('Leer Ultimo Numero').first().json.lastSeq);\nconst done = Number($json.doneSeq) || 0;\nconst from = Math.max(done < last ? done + 1 : 1, last - 49);\n\nreturn [{ json: { contextId: $('Preparar Mensaje').first().json.contextId, from, to: last } }];"
+      }
     },
     {
+      "id": "a1f0c001-0000-4000-8000-000000000011",
+      "name": "Marcar Avance",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        100
+      ],
       "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ { buffered: $json.message, count: $json.count } }}",
+        "operation": "set",
+        "key": "=buffer_done:{{ $json.contextId }}",
+        "value": "={{ String($json.to) }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 180
+      },
+      "credentials": {
+        "redis": {
+          "id": "Qq5CwV06ho74EjHQ",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "id": "a1f0c001-0000-4000-8000-000000000012",
+      "name": "Listar Mensajes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const { contextId, from, to } = $('Calcular Pendientes').first().json;\nconst keys = [];\nfor (let seq = from; seq <= to; seq++) keys.push({ json: { key: `buffer_msg:${contextId}:${seq}` } });\n\nreturn keys;"
+      }
+    },
+    {
+      "id": "a1f0c001-0000-4000-8000-000000000013",
+      "name": "Leer Mensajes",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        2420,
+        100
+      ],
+      "parameters": {
+        "operation": "get",
+        "propertyName": "text",
+        "key": "={{ $json.key }}",
+        "keyType": "string",
         "options": {}
       },
-      "id": "a1f0c001-0000-4000-8000-000000000012",
+      "credentials": {
+        "redis": {
+          "id": "Qq5CwV06ho74EjHQ",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "id": "a1f0c001-0000-4000-8000-000000000014",
+      "name": "Consolidar Mensajes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const messages = $input.all().map((item) => item.json.text).filter((text) => typeof text === 'string' && text.length > 0);\n\nreturn [{\n  json: {\n    message: messages.join('\\n'),\n    count: messages.length,\n    statusReplied: $('Preparar Mensaje').first().json.statusReplied,\n  },\n}];"
+      }
+    },
+    {
+      "id": "a1f0c001-0000-4000-8000-000000000015",
       "name": "Responder",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        2200,
-        220
-      ]
+        2860,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { reply: null, buffered: $json.message, count: $json.count, statusReplied: $json.statusReplied } }}",
+        "options": {}
+      }
     }
   ],
   "connections": {
@@ -251,25 +304,25 @@
       "main": [
         [
           {
-            "node": "Acumular Mensaje",
+            "node": "Numerar Mensaje",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Acumular Mensaje": {
+    "Numerar Mensaje": {
       "main": [
         [
           {
-            "node": "Marcar Ultimo Mensaje",
+            "node": "Guardar Mensaje",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Marcar Ultimo Mensaje": {
+    "Guardar Mensaje": {
       "main": [
         [
           {
@@ -284,14 +337,14 @@
       "main": [
         [
           {
-            "node": "Leer Ultimo Mensaje",
+            "node": "Leer Ultimo Numero",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Leer Ultimo Mensaje": {
+    "Leer Ultimo Numero": {
       "main": [
         [
           {
@@ -306,43 +359,76 @@
       "main": [
         [
           {
-            "node": "Leer Buffer",
+            "node": "Leer Avance",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Responder Vacio",
+            "node": "Responder Sin Respuesta",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Leer Buffer": {
+    "Leer Avance": {
       "main": [
         [
           {
-            "node": "Limpiar Buffer",
+            "node": "Calcular Pendientes",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Limpiar Buffer": {
+    "Calcular Pendientes": {
       "main": [
         [
           {
-            "node": "Consolidar Buffer",
+            "node": "Marcar Avance",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Consolidar Buffer": {
+    "Marcar Avance": {
+      "main": [
+        [
+          {
+            "node": "Listar Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar Mensajes": {
+      "main": [
+        [
+          {
+            "node": "Leer Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Mensajes": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar Mensajes": {
       "main": [
         [
           {
@@ -355,6 +441,8 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
-  }
+    "executionOrder": "v1",
+    "errorWorkflow": "WaErroresN8n0001"
+  },
+  "pinData": {}
 }

@@ -1298,3 +1298,97 @@ describe("Turnstile y default de registro (OWASP M7)", () => {
     expect(registrationMode()).toBe("closed");
   });
 });
+
+describe("AuthService: enlace de verificación por dominio de país", () => {
+  // Restauración a mano y no con vi.unstubAllEnvs: el describe de Turnstile
+  // reemplaza el objeto process.env y con eso los stubs de vitest se
+  // filtraban al resto de la suite.
+  const stubbedKeys = ["CLIENT_URL", "CLIENT_URL_CO", "CLIENT_URL_MX", "REGISTRATION_MODE"] as const;
+  let previous: Record<string, string | undefined> = {};
+
+  beforeEach(() => {
+    previous = Object.fromEntries(stubbedKeys.map((key) => [key, process.env[key]]));
+    process.env.CLIENT_URL = "https://app.kaltrafix.mx";
+    process.env.CLIENT_URL_CO = "https://app.repairops.com.co";
+    process.env.CLIENT_URL_MX = "https://app.repairops.com.mx";
+    process.env.REGISTRATION_MODE = "open";
+    resendClientMock.sendVerificationEmail.mockClear();
+  });
+
+  afterEach(() => {
+    for (const key of stubbedKeys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  });
+
+  function sentVerifyUrl(): string {
+    const [[input]] = resendClientMock.sendVerificationEmail.mock.calls as [
+      [{ verifyUrl: string; code: string }],
+    ];
+    expect(input.verifyUrl.endsWith(`&code=${input.code}`)).toBe(true);
+    return input.verifyUrl;
+  }
+
+  it.each([
+    ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["app.repairops.com.mx", "https://app.repairops.com.mx"],
+  ])("el reenvío con Host %s manda el enlace a %s", async (host, base) => {
+    const userDao = {
+      findById: vi.fn().mockResolvedValue(makeUser({ emailVerifiedAt: null })),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      emailVerificationTokenDao: makeEmailVerificationTokenDao(),
+    });
+
+    await service.resendVerificationEmail("1", host);
+
+    expect(sentVerifyUrl().startsWith(`${base}/identity/verify-email?email=`)).toBe(true);
+  });
+
+  it.each([
+    ["app.repairops.com.co", "https://app.repairops.com.co"],
+    ["app.repairops.com.mx", "https://app.repairops.com.mx"],
+  ])("el registro con Host %s manda el enlace a %s", async (host, base) => {
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockImplementation((data) => Promise.resolve(makeUser(data))),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      tenantRepository: makeTenantRepository(),
+      billingService: makeBillingService(),
+      emailVerificationTokenDao: makeEmailVerificationTokenDao(),
+    });
+
+    await service.register(
+      {
+        firstName: "New",
+        lastName: "User",
+        email: "new@example.com",
+        password: "plain-text-password",
+      },
+      undefined,
+      host,
+    );
+
+    expect(sentVerifyUrl().startsWith(`${base}/identity/verify-email?email=`)).toBe(true);
+  });
+
+  it("sin Host usa CLIENT_URL", async () => {
+    const userDao = {
+      findById: vi.fn().mockResolvedValue(makeUser({ emailVerifiedAt: null })),
+    } as unknown as UserDao;
+    const service = makeAuthService({
+      userDao,
+      emailVerificationTokenDao: makeEmailVerificationTokenDao(),
+    });
+
+    await service.resendVerificationEmail("1");
+
+    expect(sentVerifyUrl().startsWith("https://app.kaltrafix.mx/identity/verify-email?email=")).toBe(
+      true,
+    );
+  });
+});

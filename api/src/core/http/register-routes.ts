@@ -22,12 +22,16 @@ import { ChatsController } from "../../messaging/chats/controllers/chats.control
 import { createChatsRouter } from "../../messaging/chats/routes/chats.routes.js";
 import { LocalController } from "../../app_platform/local/controllers/local.controller.js";
 import { createLocalRouter } from "../../app_platform/local/routes/local.routes.js";
-import { WhatsappAccountController } from "../../messaging/whatsapp-official/controllers/whatsapp-account.controller.js";
-import { createWhatsappAccountRouter } from "../../messaging/whatsapp-official/routes/whatsapp-account.routes.js";
-import { WhatsappWebhookController } from "../../messaging/whatsapp-official/controllers/whatsapp-webhook.controller.js";
-import { createWhatsappWebhookRouter } from "../../messaging/whatsapp-official/routes/whatsapp-webhook.routes.js";
-import { WhatsappTemplateCatalogController } from "../../messaging/whatsapp-official/controllers/whatsapp-template-catalog.controller.js";
-import { createWhatsappTemplateCatalogRouter } from "../../messaging/whatsapp-official/routes/whatsapp-template-catalog.routes.js";
+import { WhatsappAccountController } from "../../messaging/whatsapp/controllers/whatsapp-account.controller.js";
+import { createWhatsappAccountRouter } from "../../messaging/whatsapp/routes/whatsapp-account.routes.js";
+import { WhatsappWebhookController } from "../../messaging/whatsapp/controllers/whatsapp-webhook.controller.js";
+import { createWhatsappWebhookRouter } from "../../messaging/whatsapp/routes/whatsapp-webhook.routes.js";
+import { WhatsappPlatformTemplateController } from "../../messaging/whatsapp/controllers/whatsapp-platform-template.controller.js";
+import { createWhatsappPlatformTemplateRouter } from "../../messaging/whatsapp/routes/whatsapp-platform-template.routes.js";
+import { WhatsappTenantTemplateController } from "../../messaging/whatsapp/controllers/whatsapp-tenant-template.controller.js";
+import { createWhatsappTenantTemplateRouter } from "../../messaging/whatsapp/routes/whatsapp-tenant-template.routes.js";
+import { WhatsappTemplateUsageController } from "../../messaging/whatsapp/controllers/whatsapp-template-usage.controller.js";
+import { createWhatsappTemplateUsageRouter } from "../../messaging/whatsapp/routes/whatsapp-template-usage.routes.js";
 import { RepairNoteController } from "../../commerce/repair-notes/controllers/repair-note.controller.js";
 import { createRepairNoteRouter } from "../../commerce/repair-notes/routes/repair-note.routes.js";
 import { MessageTemplateController } from "../../messaging/message-templates/controllers/message-template.controller.js";
@@ -80,6 +84,9 @@ import { PlatformController } from "../../app_platform/platform/controllers/plat
 import { createPlatformRouter } from "../../app_platform/platform/routes/platform.routes.js";
 import { MonitoringController } from "../../app_platform/monitoring/controllers/monitoring.controller.js";
 import { createMonitoringRouter } from "../../app_platform/monitoring/routes/monitoring.routes.js";
+import { LEGACY_WHATSAPP_PREFIX } from "./rate-limit.js";
+import { WhatsappPlatformAccountController } from "../../messaging/whatsapp/controllers/whatsapp-platform-account.controller.js";
+import { createWhatsappPlatformAccountRouter } from "../../messaging/whatsapp/routes/whatsapp-platform-account.routes.js";
 
 // Monta todas las rutas de /api/v1/* -- requiere que registerRepositories()
 // ya haya corrido (cada controller/dao se resuelve del contenedor aqui).
@@ -129,17 +136,32 @@ export function registerRoutes(app: Express): void {
   // CUALQUIER path que le llegue (incluido /webhook) antes de intentar
   // matchear una ruta -- si fuera primero, el webhook de Meta (sin JWT)
   // siempre recibiria 401 antes de llegar a su propio router.
-  app.use(
-    "/api/v1/whatsapp-official",
-    createWhatsappWebhookRouter(container.resolve(WhatsappWebhookController)),
+  const whatsappWebhookRouter = createWhatsappWebhookRouter(
+    container.resolve(WhatsappWebhookController),
   );
+  app.use("/api/v1/whatsapp", whatsappWebhookRouter);
+  // URL vieja registrada en el panel de Meta: se quita cuando el webhook de
+  // la app apunte a /api/v1/whatsapp/webhook.
+  app.use(LEGACY_WHATSAPP_PREFIX, whatsappWebhookRouter);
   app.use(
-    "/api/v1/whatsapp-official",
+    "/api/v1/whatsapp",
     createWhatsappAccountRouter(container.resolve(WhatsappAccountController)),
   );
   app.use(
-    "/api/v1/whatsapp-official/catalog",
-    createWhatsappTemplateCatalogRouter(container.resolve(WhatsappTemplateCatalogController)),
+    "/api/v1/platform/whatsapp-account",
+    createWhatsappPlatformAccountRouter(container.resolve(WhatsappPlatformAccountController)),
+  );
+  app.use(
+    "/api/v1/platform/whatsapp-templates",
+    createWhatsappPlatformTemplateRouter(container.resolve(WhatsappPlatformTemplateController)),
+  );
+  app.use(
+    "/api/v1/whatsapp/templates",
+    createWhatsappTenantTemplateRouter(container.resolve(WhatsappTenantTemplateController)),
+  );
+  app.use(
+    "/api/v1/whatsapp/template-usages",
+    createWhatsappTemplateUsageRouter(container.resolve(WhatsappTemplateUsageController)),
   );
   app.use("/api/v1/repair-notes", createRepairNoteRouter(container.resolve(RepairNoteController)));
   app.use(

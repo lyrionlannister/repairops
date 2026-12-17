@@ -12,6 +12,7 @@ import { Quote } from "../../../src/commerce/quotes/entities/quote.entity.js";
 import { QuoteDao } from "../../../src/commerce/quotes/daos/quote.dao.js";
 import { ChatMessage } from "../../../src/messaging/chats/entities/chat-message.entity.js";
 import { ChatMessageDao } from "../../../src/messaging/chats/daos/chat-message.dao.js";
+import { ContactNameDao } from "../../../src/messaging/chats/daos/contact-name.dao.js";
 import { ChatStatsDao } from "../../../src/messaging/chats/daos/chat-stats.dao.js";
 import { ChatsService } from "../../../src/messaging/chats/services/chats.service.js";
 import { ContactName } from "../../../src/messaging/chats/entities/contact-name.entity.js";
@@ -138,7 +139,7 @@ describe("permisos .own del técnico", () => {
     chats = new ChatsService(
       chatMessageDao,
       {} as ChatStatsDao,
-      AppDataSource.getRepository(ContactName),
+      new ContactNameDao(AppDataSource.getRepository(ContactName)),
     );
   });
 

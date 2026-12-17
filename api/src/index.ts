@@ -10,8 +10,9 @@ import { globalRateLimit, webhookRateLimit } from "./core/http/rate-limit.js";
 import { requestContextMiddleware } from "./core/http/request-context.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
-import { WhatsappInboundQueueService } from "./messaging/whatsapp-official/services/whatsapp-inbound-queue.service.js";
-import { WhatsappAutomationQueueService } from "./messaging/whatsapp-official/services/whatsapp-automation-queue.service.js";
+import { WhatsappInboundQueueService } from "./messaging/whatsapp/services/whatsapp-inbound-queue.service.js";
+import { WhatsappPlatformAccountService } from "./messaging/whatsapp/services/whatsapp-platform-account.service.js";
+import { WhatsappAutomationQueueService } from "./messaging/whatsapp/services/whatsapp-automation-queue.service.js";
 import { PlatformAdminBootstrapService } from "./identity/auth/services/platform-admin-bootstrap.service.js";
 import { ChatRealtimeService } from "./messaging/chats/services/chat-realtime.service.js";
 import { MonitoringRealtimeService } from "./app_platform/monitoring/services/monitoring-realtime.service.js";
@@ -36,7 +37,10 @@ app.use(helmet());
 app.use(requestContextMiddleware);
 app.use(globalRateLimit);
 // Límite generoso propio para webhooks (OWASP B6), antes de parsear el cuerpo.
-app.use(["/api/v1/billing/webhook", "/api/v1/whatsapp-official/webhook"], webhookRateLimit);
+app.use(
+  ["/api/v1/billing/webhook", "/api/v1/whatsapp/webhook", "/api/v1/whatsapp-official/webhook"],
+  webhookRateLimit,
+);
 app.use(
   cors({
     origin: allowedOrigins,
@@ -76,6 +80,10 @@ AppDataSource.initialize()
         "PLATFORM_ADMIN_EMAIL ya pertenece a un usuario que no es admin de plataforma: no se promueve",
       );
     }
+    await container
+      .resolve(WhatsappPlatformAccountService)
+      .fillMissingSecretsFromEnv()
+      .catch((error) => console.error("No se pudo preparar la cuenta de WhatsApp de la plataforma", error));
     registerRoutes(app);
     container.resolve(ChatRetentionService).start();
 

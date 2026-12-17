@@ -10,7 +10,7 @@ import {
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { User } from "./user.entity.js";
-import { encryptedColumnTransformer } from "../../../core/security/encrypted-column.transformer.js";
+import { encryptedColumn } from "../../../core/security/encrypted-column.transformer.js";
 
 // Segundo factor TOTP de un usuario (OWASP A4). Tabla aparte de `usuarios`
 // a propósito: el secreto nunca debe salir en las respuestas que esparcen la
@@ -39,7 +39,7 @@ export class UserMfa extends BaseEntity {
     type: "text",
     nullable: true,
     name: "secret_encrypted",
-    transformer: encryptedColumnTransformer,
+    transformer: encryptedColumn("user_mfa.secret_encrypted"),
   })
   secret!: string | null;
 
@@ -47,7 +47,7 @@ export class UserMfa extends BaseEntity {
     type: "text",
     nullable: true,
     name: "pending_secret_encrypted",
-    transformer: encryptedColumnTransformer,
+    transformer: encryptedColumn("user_mfa.pending_secret_encrypted"),
   })
   pendingSecret!: string | null;
 

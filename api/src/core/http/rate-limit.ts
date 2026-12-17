@@ -2,6 +2,8 @@ import rateLimit from "express-rate-limit";
 import { optionalEnvNumber } from "../config/env.js";
 import { RedisRateLimitStore } from "./redis-rate-limit-store.js";
 
+export const LEGACY_WHATSAPP_PREFIX = "/api/v1/whatsapp-official";
+
 // Límites por IP. La API vive detrás de un solo nginx (ver index.ts:
 // trust proxy 1), así que req.ip es la IP real del cliente.
 const TOO_MANY_REQUESTS = "Demasiadas peticiones, intenta de nuevo más tarde.";
@@ -17,7 +19,9 @@ export const globalRateLimit = rateLimit({
   legacyHeaders: false,
   message: { error: TOO_MANY_REQUESTS },
   skip: (req) =>
-    req.path === "/api/v1/billing/webhook" || req.path === "/api/v1/whatsapp-official/webhook",
+    req.path === "/api/v1/billing/webhook" ||
+    req.path === "/api/v1/whatsapp/webhook" ||
+    req.path === `${LEGACY_WHATSAPP_PREFIX}/webhook`,
 });
 
 // Login: 10 intentos por IP cada 15 minutos.

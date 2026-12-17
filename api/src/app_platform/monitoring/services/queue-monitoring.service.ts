@@ -2,8 +2,8 @@ import { singleton } from "tsyringe";
 import { optionalEnvNumber } from "../../../core/config/env.js";
 import { BusinessError } from "../../../core/http/business-error.js";
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
-import { WhatsappInboundQueueService } from "../../../messaging/whatsapp-official/services/whatsapp-inbound-queue.service.js";
-import { WhatsappAutomationQueueService } from "../../../messaging/whatsapp-official/services/whatsapp-automation-queue.service.js";
+import { WhatsappInboundQueueService } from "../../../messaging/whatsapp/services/whatsapp-inbound-queue.service.js";
+import { WhatsappAutomationQueueService } from "../../../messaging/whatsapp/services/whatsapp-automation-queue.service.js";
 
 // Vista mínima de una cola BullMQ para monitoreo. Los servicios de cola
 // reales la cumplen; las pruebas usan dobles sin Redis.
