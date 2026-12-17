@@ -23,8 +23,8 @@ function renderParagraph(text: string): string {
 ---
 
 <BaseLayout
-  title={`${page.title} — RepairOps Colombia`}
-  description={page.description}
+  title={isCo ? `${page.title} — RepairOps Colombia` : "Documento no disponible — RepairOps"}
+  description={isCo ? page.description : "Documento legal de la versión de Colombia de RepairOps."}
   noindex={!isCo}
 >
   <Navbar />
