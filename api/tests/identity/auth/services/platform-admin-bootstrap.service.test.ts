@@ -72,6 +72,17 @@ describe("PlatformAdminBootstrapService.ensureFromEnv", () => {
     expect(authService.registerPlatformAdmin).not.toHaveBeenCalled();
   });
 
+  it("does not validate the bootstrap password when the platform admin already exists", async () => {
+    process.env.PLATFORM_ADMIN_PASSWORD = "short";
+    const existing = mockEntity<User>({ email: "root@example.com", isPlatformAdmin: true });
+    const authService = makeAuthService();
+
+    await expect(
+      new PlatformAdminBootstrapService(makeUserDao(existing), authService).ensureFromEnv(),
+    ).resolves.toBe("exists");
+    expect(authService.registerPlatformAdmin).not.toHaveBeenCalled();
+  });
+
   it("never promotes an email someone already registered through the public sign-up", async () => {
     const authService = makeAuthService();
     const existing = mockEntity<User>({ email: "root@example.com", isPlatformAdmin: false });
