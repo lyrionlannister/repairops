@@ -3,7 +3,8 @@ import { SupplierDao } from "../daos/supplier.dao.js";
 import { Supplier } from "../entities/supplier.entity.js";
 import { BusinessError } from "../../../core/http/business-error.js";
 
-type CreatePayload = Pick<Supplier, "name" | "phone" | "email" | "address" | "contactName">;
+type CreatePayload = Pick<Supplier, "name"> &
+  Partial<Pick<Supplier, "phone" | "email" | "address" | "contactName">>;
 type UpdatePayload = Partial<CreatePayload>;
 
 @singleton()

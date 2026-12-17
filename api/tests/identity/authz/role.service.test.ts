@@ -6,7 +6,11 @@ import {
   isOwnerRole,
   slugifyRoleName,
 } from "../../../src/identity/authz/services/role.service.js";
-import { ROLE_PERMISSIONS } from "../../../src/identity/authz/permissions.js";
+import { ROLE_PERMISSIONS, TENANT_PERMISSIONS } from "../../../src/identity/authz/permissions.js";
+import {
+  runWithTenant,
+  type RequestActor,
+} from "../../../src/core/tenancy/tenant-context.js";
 import type { Role } from "../../../src/identity/authz/entities/role.entity.js";
 
 const asRole = (partial: Partial<Role>): Role =>
@@ -231,6 +235,67 @@ describe("RoleService", () => {
     roleDao.findByPublicIds.mockResolvedValue([cashier]);
     const resolved = await service.resolveRoles([cashier.publicId]);
     expect(resolved).toHaveLength(1);
+  });
+
+  // Techo de delegacion (OWASP A3): quien solo tiene roles.manage no puede
+  // crear/editar un rol con permisos que el no tiene, y el intento queda
+  // auditado. El owner si puede con todo su ambito.
+  const actorWith = (permissions: string[], isOwner = false): RequestActor => ({
+    userId: "actor-1",
+    roles: [],
+    permissions: new Set(permissions),
+    isOwner,
+    isPlatformAdmin: false,
+  });
+  const asActor = <T>(actor: RequestActor, fn: () => Promise<T>) =>
+    runWithTenant("1", fn, null, actor);
+
+  it("createRole rechaza delegar un permiso que el actor no tiene (403 + auditoria)", async () => {
+    const { roleDao, auditLogService, service } = mocks();
+    const delegate = actorWith(["roles.manage", "customers.read"]);
+    await expect(
+      asActor(delegate, () =>
+        service.createRole({ name: "Escalado", permissions: ["users.manage"] }),
+      ),
+    ).rejects.toThrow("No puedes otorgar permisos que tú no tienes");
+    expect(roleDao.createWithPermissions).not.toHaveBeenCalled();
+    expect(auditLogService.recordForCurrentActor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "auth.permission_delegation_denied",
+        details: expect.objectContaining({ missingPermissions: ["users.manage"] }),
+      }),
+    );
+  });
+
+  it("updateRole rechaza agregarle al rol un permiso que el actor no tiene", async () => {
+    const { roleDao, service } = mocks();
+    roleDao.findWithPermissions.mockResolvedValue(customRole());
+    const delegate = actorWith(["roles.manage", "customers.read"]);
+    await expect(
+      asActor(delegate, () =>
+        service.updateRole(customRole().id, {
+          permissions: ["customers.read", "users.manage"],
+        }),
+      ),
+    ).rejects.toThrow("No puedes otorgar permisos que tú no tienes");
+    expect(roleDao.updateWithPermissions).not.toHaveBeenCalled();
+  });
+
+  it("un delegado si crea un rol con un subconjunto de sus permisos, y el owner con cualquiera", async () => {
+    const { roleDao, subscriptionDao, service } = mocks();
+    roleDao.findBySlug.mockResolvedValue(null);
+    subscriptionDao.findCurrent.mockResolvedValue(null);
+    roleDao.createWithPermissions.mockResolvedValue(customRole());
+    const delegate = actorWith(["roles.manage", "customers.read"]);
+    const created = await asActor(delegate, () =>
+      service.createRole({ name: "Encargado", permissions: ["customers.read"] }),
+    );
+    expect(created.slug).toBe("encargado");
+    const owner = actorWith([...TENANT_PERMISSIONS], true);
+    await asActor(owner, () =>
+      service.createRole({ name: "Total", permissions: ["users.manage", "roles.manage"] }),
+    );
+    expect(roleDao.createWithPermissions).toHaveBeenCalledTimes(2);
   });
 
   it("isOwnerRole solo es true para el rol owner del tenant", () => {

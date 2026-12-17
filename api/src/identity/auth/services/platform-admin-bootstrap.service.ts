@@ -28,7 +28,7 @@ export class PlatformAdminBootstrapService {
       email,
       password,
     });
-    const errors = await validate(dto);
+    const errors = await validate(dto, { whitelist: true });
     if (errors.length > 0) {
       throw new Error(`PLATFORM_ADMIN_* inválido: ${flattenValidationErrors(errors).join(", ")}`);
     }

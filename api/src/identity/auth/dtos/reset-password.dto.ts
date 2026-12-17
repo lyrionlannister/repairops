@@ -1,4 +1,5 @@
-import { IsNotEmpty, IsString, Length, MaxLength, MinLength } from "class-validator";
+import { IsNotEmpty, IsString, Length, MinLength } from "class-validator";
+import { IsNotCommonPassword, MaxPasswordBytes, PASSWORD_MIN_LENGTH } from "../helpers/password.js";
 
 export class ResetPasswordDto {
   @IsNotEmpty({ message: "El enlace no es válido" })
@@ -7,7 +8,10 @@ export class ResetPasswordDto {
 
   @IsNotEmpty({ message: "Contraseña requerida" })
   @IsString({ message: "Contraseña debe ser texto" })
-  @MinLength(8, { message: "Contraseña debe tener al menos 8 caracteres" })
-  @MaxLength(72, { message: "Contraseña debe tener como máximo 72 caracteres" })
+  @MinLength(PASSWORD_MIN_LENGTH, {
+    message: `Contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres`,
+  })
+  @MaxPasswordBytes()
+  @IsNotCommonPassword()
   password!: string;
 }

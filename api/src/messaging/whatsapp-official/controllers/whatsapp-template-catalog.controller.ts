@@ -43,7 +43,7 @@ export class WhatsappTemplateCatalogController {
   create = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(CreateWhatsappTemplateCatalogEntryDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;
@@ -57,7 +57,7 @@ export class WhatsappTemplateCatalogController {
   update = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(UpdateWhatsappTemplateCatalogEntryDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;
@@ -100,7 +100,7 @@ export class WhatsappTemplateCatalogController {
   createSystem = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(CreateWhatsappTemplateCatalogEntryDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;
@@ -114,7 +114,7 @@ export class WhatsappTemplateCatalogController {
   updateSystem = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(UpdateWhatsappTemplateCatalogEntryDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;

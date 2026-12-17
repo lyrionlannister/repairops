@@ -22,7 +22,7 @@ async function validated<T extends object>(
   plain: Record<string, unknown>,
 ): Promise<T> {
   const dto = plainToInstance(cls, plain);
-  const errors = await validate(dto, { stopAtFirstError: true });
+  const errors = await validate(dto, { stopAtFirstError: true, whitelist: true });
   if (errors.length > 0) throw new BusinessError(flattenValidationErrors(errors).join(". "), 400);
   return dto;
 }

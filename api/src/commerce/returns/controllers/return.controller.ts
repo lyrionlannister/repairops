@@ -37,7 +37,7 @@ export class ReturnController {
   create = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(CreateReturnDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;

@@ -177,6 +177,10 @@ const CustomerDevicesPage = lazyPage(
   "CustomerDevicesPage",
 );
 
+const MfaEnrollPage = lazyPage(
+  () => import("../identity/auth/pages/mfa-enroll-page"),
+  "MfaEnrollPage",
+);
 const ForgotPasswordPage = lazyPage(
   () => import("../identity/auth/pages/forgot-password-page"),
   "ForgotPasswordPage",
@@ -206,6 +210,10 @@ export const publicRoutes = [
   {
     path: "/identity/verify-email",
     element: <VerifyEmailPage />,
+  },
+  {
+    path: "/identity/mfa-enroll",
+    element: <MfaEnrollPage />,
   },
   {
     path: "/identity/onboarding",

@@ -14,12 +14,15 @@ export interface LocalRecord {
   address?: string;
   phone?: string;
   logo?: string;
-  nextControlNumber: number;
-  nextSaleNumber: number;
-  nextReturnNumber: number;
-  nextQuoteNumber: number;
-  nextCutNumber: number;
-  nextCountNumber: number;
+  // Folios y tope de caja solo llegan con local.manage (OWASP B7): el resto
+  // de roles recibe la vista pública de GET /local sin estos campos.
+  nextControlNumber?: number;
+  nextSaleNumber?: number;
+  nextReturnNumber?: number;
+  nextQuoteNumber?: number;
+  nextCutNumber?: number;
+  nextCountNumber?: number;
+  maxUnauthorizedCashVariance?: number;
   cashRoundingUnit: number;
   currency: string;
   defaultTicketSize: TicketSize;

@@ -32,7 +32,7 @@ export class InventoryCountController {
   open = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(OpenInventoryCountDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
@@ -46,7 +46,7 @@ export class InventoryCountController {
   setCounted = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(SetCountedInventoryCountItemDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;

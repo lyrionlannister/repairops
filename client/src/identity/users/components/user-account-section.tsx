@@ -63,7 +63,7 @@ export const UserAccountSection: React.FC<UserAccountSectionProps> = ({
       <div className="relative">
         <Input
           type={showPassword ? "text" : "password"}
-          placeholder={isEdit ? "Dejar vacío para no cambiarla" : "Mínimo 8 caracteres"}
+          placeholder={isEdit ? "Dejar vacío para no cambiarla" : "Mínimo 12 caracteres"}
           name="password"
           value={form.password}
           onChange={(e) => onChange("password", e.target.value)}

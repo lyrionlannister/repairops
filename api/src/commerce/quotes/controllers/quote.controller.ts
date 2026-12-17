@@ -77,7 +77,7 @@ export class QuoteController {
   create = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(CreateQuoteDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;
@@ -98,7 +98,7 @@ export class QuoteController {
   update = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(UpdateQuoteDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;
@@ -118,7 +118,7 @@ export class QuoteController {
   setStatus = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(SetQuoteStatusDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: validationErrors(errors) });
         return;

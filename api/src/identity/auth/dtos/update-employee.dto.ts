@@ -1,5 +1,6 @@
 import { IsEmail, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, MinLength, IsArray, ArrayNotEmpty, ArrayUnique, ValidateIf } from "class-validator";
 import { PayCycle } from "../entities/user.entity.js";
+import { IsNotCommonPassword, MaxPasswordBytes, PASSWORD_MIN_LENGTH } from "../helpers/password.js";
 
 const PAY_CYCLES: PayCycle[] = ["weekly", "biweekly", "monthly"];
 
@@ -21,7 +22,11 @@ export class UpdateEmployeeDto {
   // obligatorio).
   @IsOptional()
   @IsString({ message: "Contraseña debe ser texto" })
-  @MinLength(8, { message: "Contraseña debe tener al menos 8 caracteres" })
+  @MinLength(PASSWORD_MIN_LENGTH, {
+    message: `Contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres`,
+  })
+  @MaxPasswordBytes()
+  @IsNotCommonPassword()
   password?: string;
 
   // Sin roles se conservan los actuales.

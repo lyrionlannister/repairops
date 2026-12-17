@@ -2,6 +2,7 @@ import { container } from "tsyringe";
 import type { Express } from "express";
 
 import { AuthController } from "../../identity/auth/controllers/auth.controller.js";
+import { MfaController } from "../../identity/auth/controllers/mfa.controller.js";
 import { PasswordResetController } from "../../identity/auth/controllers/password-reset.controller.js";
 import { createAuthRouter } from "../../identity/auth/routes/auth.routes.js";
 import { RolesController } from "../../identity/authz/controllers/roles.controller.js";
@@ -50,6 +51,9 @@ import { createInventoryCountRouter } from "../../commerce/inventory/routes/inve
 import { SaleController } from "../../commerce/inventory/controllers/sale.controller.js";
 import { createSaleRouter } from "../../commerce/inventory/routes/sale.routes.js";
 import { createN8nPublicRouter } from "../../messaging/n8n/n8n-public.routes.js";
+import { createRequireN8nTenantToken } from "../../messaging/n8n/n8n-auth.middleware.js";
+import { N8nTenantTokenService } from "../../messaging/n8n/services/n8n-tenant-token.service.js";
+import { N8nTenantTokenController } from "../../messaging/n8n/controllers/n8n-tenant-token.controller.js";
 import { RepairNoteDao } from "../../commerce/repair-notes/daos/repair-note.dao.js";
 import { RepairNoteDeviceDao } from "../../commerce/repair-notes/daos/repair-note-device.dao.js";
 import { ImportStagingController } from "../../app_platform/import-staging/controllers/import-staging.controller.js";
@@ -82,7 +86,11 @@ import { createMonitoringRouter } from "../../app_platform/monitoring/routes/mon
 export function registerRoutes(app: Express): void {
   app.use(
     "/api/v1/auth",
-    createAuthRouter(container.resolve(AuthController), container.resolve(PasswordResetController)),
+    createAuthRouter(
+      container.resolve(AuthController),
+      container.resolve(PasswordResetController),
+      container.resolve(MfaController),
+    ),
   );
   app.use("/api/v1/roles", createRolesRouter(container.resolve(RolesController)));
   app.use(
@@ -91,7 +99,10 @@ export function registerRoutes(app: Express): void {
   );
   app.use(
     "/api/v1/integrations/n8n",
-    createN8nIntegrationRouter(container.resolve(N8nIntegrationController)),
+    createN8nIntegrationRouter(
+      container.resolve(N8nIntegrationController),
+      container.resolve(N8nTenantTokenController),
+    ),
   );
   // El router del webhook (publico, sin JWT) va ANTES que el protegido, mismo
   // prefijo -- mismo motivo que el webhook de WhatsApp (ver comentario abajo).
@@ -101,7 +112,14 @@ export function registerRoutes(app: Express): void {
   );
   app.use("/api/v1/billing", createBillingRouter(container.resolve(BillingController)));
   app.use("/api/v1/platform", createPlatformBillingRouter(container.resolve(BillingController)));
-  app.use("/api/v1/platform", createPlatformRouter(container.resolve(PlatformController)));
+  app.use(
+    "/api/v1/platform",
+    createPlatformRouter(
+      container.resolve(PlatformController),
+      container.resolve(MfaController),
+      container.resolve(N8nTenantTokenController),
+    ),
+  );
   app.use("/api/v1/platform", createMonitoringRouter(container.resolve(MonitoringController)));
   app.use("/api/v1/chats", createChatsRouter(container.resolve(ChatsController)));
   app.use("/api/v1/local", createLocalRouter(container.resolve(LocalController)));
@@ -132,7 +150,10 @@ export function registerRoutes(app: Express): void {
   app.use("/api/v1/price-list", createPriceListRouter(container.resolve(PriceListController)));
   app.use(
     "/api/v1/import-staging",
-    createImportStagingRouter(container.resolve(ImportStagingController)),
+    createImportStagingRouter(
+      container.resolve(ImportStagingController),
+      createRequireN8nTenantToken(container.resolve(N8nTenantTokenService)),
+    ),
   );
   app.use(
     "/api/v1/notifications",
@@ -174,6 +195,7 @@ export function registerRoutes(app: Express): void {
       container.resolve(PriceListDao),
       container.resolve(RepairNoteDao),
       container.resolve(RepairNoteDeviceDao),
+      createRequireN8nTenantToken(container.resolve(N8nTenantTokenService)),
     ),
   );
 }

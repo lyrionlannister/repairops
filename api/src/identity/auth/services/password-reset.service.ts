@@ -1,6 +1,6 @@
 import { singleton } from "tsyringe";
 import { createHash, randomBytes } from "node:crypto";
-import { hash } from "bcryptjs";
+import { hashPassword } from "../helpers/password.js";
 import { UserDao } from "../daos/user.dao.js";
 import { RefreshTokenDao } from "../daos/refresh-token.dao.js";
 import { PasswordResetTokenDao } from "../daos/password-reset-token.dao.js";
@@ -59,7 +59,7 @@ export class PasswordResetService {
       throw new BusinessError("El enlace no es válido o ya venció. Pide uno nuevo.");
     }
     await runWithTenant(row.tenantId, async () => {
-      const updated = await this.userDao.update(row.userId, { password: await hash(password, 10) });
+      const updated = await this.userDao.update(row.userId, { password: await hashPassword(password) });
       if (!updated) throw new BusinessError("El enlace no es válido o ya venció. Pide uno nuevo.");
       await this.refreshTokenDao.revokeAllForUser(row.userId, row.tenantId);
       await this.auditLogService.record({

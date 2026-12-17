@@ -8,12 +8,15 @@ import {
   verifyAccountCredentials,
 } from "../clients/whatsapp-graph.client.js";
 import type { ConnectWhatsappAccountDto } from "../dtos/connect-whatsapp-account.dto.js";
+import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 
 @singleton()
 export class WhatsappAccountService {
   constructor(
     private whatsappAccountDao: WhatsappAccountDao,
     private whatsappTemplateCatalogEntryDao: WhatsappTemplateCatalogEntryDao,
+    // Opcional: bitácora best-effort (OWASP B4).
+    private auditLog?: AuditLogService,
   ) {}
 
   // Etapa 2: valida las credenciales contra Meta ANTES de guardar nada -- si
@@ -34,6 +37,13 @@ export class WhatsappAccountService {
     // Idempotente: reconectar solo agrega las plantillas de sistema que el
     // taller todavia no tiene, nunca pisa las que ya edito.
     await this.whatsappTemplateCatalogEntryDao.copySystemToTenant();
+    // Sin el access token en la bitácora, solo qué número quedó conectado.
+    await this.auditLog?.recordForCurrentActor({
+      action: AUDIT_ACTIONS.WHATSAPP_ACCOUNT_CONNECTED,
+      entity: "whatsapp_account",
+      entityId: account.publicId,
+      details: { wabaId: dto.wabaId, phoneNumberId: dto.phoneNumberId },
+    });
     return account;
   }
 

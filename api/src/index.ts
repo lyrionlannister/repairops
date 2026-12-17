@@ -3,10 +3,11 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import AppDataSource from "./core/config/data-source.js";
-import { optionalEnvNumber } from "./core/config/env.js";
+import { corsAllowedOrigins, optionalEnvNumber } from "./core/config/env.js";
 import { registerRepositories } from "./core/di/register-repositories.js";
 import { registerRoutes } from "./core/http/register-routes.js";
-import { globalRateLimit } from "./core/http/rate-limit.js";
+import { globalRateLimit, webhookRateLimit } from "./core/http/rate-limit.js";
+import { requestContextMiddleware } from "./core/http/request-context.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
 import { WhatsappInboundQueueService } from "./messaging/whatsapp-official/services/whatsapp-inbound-queue.service.js";
@@ -15,16 +16,27 @@ import { PlatformAdminBootstrapService } from "./identity/auth/services/platform
 import { ChatRealtimeService } from "./messaging/chats/services/chat-realtime.service.js";
 import { MonitoringRealtimeService } from "./app_platform/monitoring/services/monitoring-realtime.service.js";
 import { HealthController } from "./app_platform/monitoring/controllers/health.controller.js";
+import { requireJwtSecret } from "./identity/auth/jwt-secret.js";
+
+// Fortaleza de JWT_SECRET validada al arrancar (OWASP B3): si falta, es
+// corta o es un placeholder en producción, el proceso no levanta.
+requireJwtSecret();
 
 const app = express();
 const port = optionalEnvNumber("PORT", 3000);
-const allowedOrigins = ["http://localhost:4300", "https://app.kaltra.local"];
+// CORS por entorno (OWASP B2): CORS_ALLOWED_ORIGINS manda; sin ella, en
+// producción solo mismo origen y en desarrollo los orígenes locales.
+const allowedOrigins = corsAllowedOrigins();
 
 // Un solo nginx delante de la API en despliegue (ver docker-compose.yaml):
 // req.ip es la IP real del cliente y el rate limiting la usa como clave.
 app.set("trust proxy", 1);
 app.use(helmet());
+// IP/user-agent en contexto para la bitácora (OWASP B4).
+app.use(requestContextMiddleware);
 app.use(globalRateLimit);
+// Límite generoso propio para webhooks (OWASP B6), antes de parsear el cuerpo.
+app.use(["/api/v1/billing/webhook", "/api/v1/whatsapp-official/webhook"], webhookRateLimit);
 app.use(
   cors({
     origin: allowedOrigins,
@@ -82,11 +94,9 @@ AppDataSource.initialize()
     process.once("SIGTERM", () => void shutdown("SIGTERM"));
     process.once("SIGINT", () => void shutdown("SIGINT"));
 
+    // Respuesta mínima (OWASP B6): sin identificar servicio ni versión.
     app.get("/", (_req, res) => {
-      res.status(200).json({
-        service: "repairops-api",
-        status: "ok",
-      });
+      res.status(200).json({ status: "ok" });
     });
 
     // Health real: verifica Postgres y Redis; 503 si alguna dependencia no

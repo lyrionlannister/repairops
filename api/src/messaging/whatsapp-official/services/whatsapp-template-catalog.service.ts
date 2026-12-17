@@ -24,6 +24,21 @@ export class WhatsappTemplateCatalogReadOnlyError extends BusinessError {
   }
 }
 
+// Payload campo a campo: triggerEvent/enabled los fija el servidor y un
+// id/tenantId en el body no llega al Dao (mass-assignment, OWASP A1).
+function buildCreate(dto: CreateWhatsappTemplateCatalogEntryDto) {
+  return {
+    key: dto.key,
+    metaName: dto.metaName,
+    category: dto.category,
+    language: dto.language,
+    text: dto.text,
+    variables: dto.variables,
+    triggerEvent: null,
+    enabled: true,
+  };
+}
+
 function buildPatch(
   dto: UpdateWhatsappTemplateCatalogEntryDto,
 ): Partial<WhatsappTemplateCatalogEntry> {
@@ -65,11 +80,7 @@ export class WhatsappTemplateCatalogService {
         `Ya existe una plantilla con metaName "${dto.metaName}"`,
       );
     }
-    return this.whatsappTemplateCatalogEntryDao.createForTenant({
-      ...dto,
-      triggerEvent: null,
-      enabled: true,
-    });
+    return this.whatsappTemplateCatalogEntryDao.createForTenant(buildCreate(dto));
   }
 
   // Solo texto/variables/enabled son editables. Si la plantilla ya está
@@ -143,11 +154,7 @@ export class WhatsappTemplateCatalogService {
         `Ya existe una plantilla de sistema con metaName "${dto.metaName}"`,
       );
     }
-    return this.whatsappTemplateCatalogEntryDao.createSystem({
-      ...dto,
-      triggerEvent: null,
-      enabled: true,
-    });
+    return this.whatsappTemplateCatalogEntryDao.createSystem(buildCreate(dto));
   }
 
   async updateSystem(
