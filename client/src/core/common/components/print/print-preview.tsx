@@ -13,13 +13,25 @@ export const PrintPreview: FC<PrintPreviewProps> = ({
   children,
 }) => (
   <>
-    {/* Solo .print-area queda visible al imprimir; @page fija el ancho físico del rollo térmico. */}
+    {/*
+      Solo .print-area queda visible al imprimir. El @page va fuera de @media print:
+      anidado, Chrome lo ignora y el diálogo cae al tamaño de papel por defecto del
+      controlador, que parte el ticket en dos hojas o alimenta blanco de más.
+      Con alto automático la página mide lo que mide el ticket, no el rollo completo.
+    */}
     <style>{`
+      ${isThermal ? `@page { size: ${TICKET_SIZES[pageWidthMm].printWidthMm}mm auto; margin: 0; }` : ""}
       @media print {
+        html, body { height: auto !important; overflow: visible !important; }
         body * { visibility: hidden; }
         .print-area, .print-area * { visibility: visible; }
-        .print-area { position: absolute; left: 0; top: 0; }
-        ${isThermal ? `@page { size: ${TICKET_SIZES[pageWidthMm].printWidthMm}mm auto; margin: 0; }` : ""}
+        .print-area {
+          position: absolute;
+          left: 0;
+          top: 0;
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
       }
     `}</style>
 
