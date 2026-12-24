@@ -14,6 +14,7 @@ export class SubscriptionDao extends TenantScopedDao<Subscription> {
   async findCurrent(): Promise<Subscription | null> {
     return this.scoped("subscription")
       .leftJoinAndSelect("subscription.plan", "plan")
+      .leftJoinAndSelect("subscription.pendingPlan", "pendingPlan")
       .innerJoinAndSelect("subscription.tenant", "tenant")
       .getOne();
   }
@@ -45,6 +46,7 @@ export class SubscriptionDao extends TenantScopedDao<Subscription> {
     return this.repository
       .createQueryBuilder("subscription")
       .innerJoinAndSelect("subscription.plan", "plan")
+      .leftJoinAndSelect("subscription.pendingPlan", "pendingPlan")
       .innerJoinAndSelect("subscription.tenant", "tenant")
       .where("tenant.billingProvider = 'wompi'")
       .andWhere("subscription.status IN ('trialing', 'active', 'past_due')")

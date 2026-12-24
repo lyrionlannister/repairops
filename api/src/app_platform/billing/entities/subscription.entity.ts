@@ -26,6 +26,10 @@ export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
   "CHK_subscriptions_billing_interval",
   `"billing_interval" IS NULL OR "billing_interval" IN ('month', 'year')`,
 )
+@Check(
+  "CHK_subscriptions_pending_plan",
+  `("pending_plan_id" IS NULL AND "pending_billing_interval" IS NULL) OR ("pending_plan_id" IS NOT NULL AND "pending_billing_interval" IS NOT NULL AND "pending_billing_interval" IN ('month', 'year'))`,
+)
 export class Subscription extends BaseEntity {
   @Column({ type: "bigint", unique: true, name: "tenant_id" })
   tenantId!: string;
@@ -95,6 +99,24 @@ export class Subscription extends BaseEntity {
   // que no lleva la cuenta por su lado (Wompi): nunca se limpia.
   @Column({ type: "timestamp", nullable: true, name: "trial_started_at" })
   trialStartedAt!: Date | null;
+
+  // Cambio de plan pedido con el periodo vigente: se cobra y se aplica en la
+  // próxima renovación. Solo Wompi; en Stripe lo lleva su portal.
+  @Column({ type: "bigint", nullable: true, name: "pending_plan_id" })
+  pendingPlanId!: string | null;
+
+  @ManyToOne(() => Plan)
+  @JoinColumn({
+    name: "pending_plan_id",
+    foreignKeyConstraintName: "FK_subscriptions_pending_plan",
+  })
+  pendingPlan?: Plan | null;
+
+  @Column({ type: "varchar", length: 10, nullable: true, name: "pending_billing_interval" })
+  pendingBillingInterval!: "month" | "year" | null;
+
+  @Column({ type: "boolean", default: false, name: "cancel_at_period_end" })
+  cancelAtPeriodEnd!: boolean;
 
   @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;

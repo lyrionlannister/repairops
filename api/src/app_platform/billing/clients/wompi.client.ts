@@ -25,6 +25,43 @@ export interface WompiAcceptanceTokens {
   personalDataAuthPermalink: string;
 }
 
+export type WompiPaymentSourceApiStatus = "PENDING" | "AVAILABLE" | "DECLINED" | "ERROR";
+
+export interface WompiThreeDsAuth {
+  current_step?: string;
+  current_step_status?: string;
+  three_ds_method_data?: string | null;
+}
+
+export interface WompiPaymentSourceData {
+  id: number;
+  status: WompiPaymentSourceApiStatus;
+  extra?: { three_ds_auth?: WompiThreeDsAuth | null } | null;
+}
+
+// Todos los valores como texto: Wompi rechaza números aquí.
+export interface WompiBrowserInfo {
+  browser_color_depth: string;
+  browser_screen_height: string;
+  browser_screen_width: string;
+  browser_language: string;
+  browser_user_agent: string;
+  browser_tz: string;
+}
+
+// Solo status y tipo: el cuerpo de Wompi puede traer datos del pagador.
+export class WompiRequestError extends Error {
+  constructor(
+    readonly status: number,
+    path: string,
+    errorType: string,
+  ) {
+    super(`Wompi respondió ${status} en ${path} (${errorType})`);
+  }
+}
+
+const REQUEST_TIMEOUT_MS = 15_000;
+
 export interface WompiEvent {
   event: string;
   data: Record<string, unknown>;
@@ -50,15 +87,18 @@ async function request<T>(path: string, init: RequestInit & { auth: "public" | "
   } else {
     headers.set("x-merchant-public-key", wompiPublicKey());
   }
-  const response = await fetch(`${apiUrl()}${path}`, { ...init, headers });
+  const response = await fetch(`${apiUrl()}${path}`, {
+    ...init,
+    headers,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
   const body = (await response.json().catch(() => null)) as { data?: T; error?: unknown } | null;
   if (!response.ok || !body?.data) {
-    // Solo status y tipo de error: el cuerpo de Wompi puede traer datos del pagador.
     const errorType =
       body && typeof body.error === "object" && body.error !== null && "type" in body.error
         ? String(body.error.type)
         : "desconocido";
-    throw new Error(`Wompi respondió ${response.status} en ${path} (${errorType})`);
+    throw new WompiRequestError(response.status, path, errorType);
   }
   return body.data;
 }
@@ -82,12 +122,14 @@ export interface CreatePaymentSourceInput {
   customerEmail: string;
   acceptanceToken: string;
   acceptPersonalAuth: string;
+  // Solo CARD: 3DS no aplica a Nequi.
+  threeDs: { fullName: string; browserInfo: WompiBrowserInfo } | null;
 }
 
 export async function createPaymentSource(
   input: CreatePaymentSourceInput,
-): Promise<{ id: number; status: string }> {
-  return request<{ id: number; status: string }>("/payment_sources", {
+): Promise<WompiPaymentSourceData> {
+  return request<WompiPaymentSourceData>("/payment_sources", {
     method: "POST",
     auth: "private",
     body: JSON.stringify({
@@ -96,14 +138,37 @@ export async function createPaymentSource(
       customer_email: input.customerEmail,
       acceptance_token: input.acceptanceToken,
       accept_personal_auth: input.acceptPersonalAuth,
+      ...(input.threeDs
+        ? {
+            is_three_ds: true,
+            customer_data: {
+              full_name: input.threeDs.fullName,
+              browser_info: input.threeDs.browserInfo,
+            },
+          }
+        : {}),
     }),
   });
 }
 
-// "<Referencia><MontoEnCentavos><Moneda><SecretoIntegridad>", en ese orden.
-export function integritySignature(reference: string, amountInCents: string, currency: string) {
+export async function getPaymentSource(wompiSourceId: string): Promise<WompiPaymentSourceData> {
+  return request<WompiPaymentSourceData>(`/payment_sources/${encodeURIComponent(wompiSourceId)}`, {
+    method: "GET",
+    auth: "private",
+  });
+}
+
+// "<Referencia><MontoEnCentavos><Moneda>[<Expiración>]<SecretoIntegridad>", en ese orden.
+export function integritySignature(
+  reference: string,
+  amountInCents: string,
+  currency: string,
+  expirationTime = "",
+) {
   return createHash("sha256")
-    .update(`${reference}${amountInCents}${currency}${requiredEnv("WOMPI_INTEGRITY_SECRET")}`)
+    .update(
+      `${reference}${amountInCents}${currency}${expirationTime}${requiredEnv("WOMPI_INTEGRITY_SECRET")}`,
+    )
     .digest("hex");
 }
 
@@ -150,19 +215,27 @@ export interface WebCheckoutInput {
   currency: string;
   redirectUrl: string;
   customerEmail: string | null;
+  expiresAt: Date | null;
 }
 
 // Pago manual (Visa, PSE, Nequi o un reintento del taller): la URL lleva todo
 // firmado con el secreto de integridad, así que el monto no se puede alterar.
 export function webCheckoutUrl(input: WebCheckoutInput): string {
+  const expirationTime = input.expiresAt?.toISOString();
   const params = new URLSearchParams({
     "public-key": wompiPublicKey(),
     currency: input.currency,
     "amount-in-cents": input.amountInCents,
     reference: input.reference,
-    "signature:integrity": integritySignature(input.reference, input.amountInCents, input.currency),
+    "signature:integrity": integritySignature(
+      input.reference,
+      input.amountInCents,
+      input.currency,
+      expirationTime,
+    ),
     "redirect-url": input.redirectUrl,
   });
+  if (expirationTime) params.set("expiration-time", expirationTime);
   if (input.customerEmail) params.set("customer-data:email", input.customerEmail);
   return `${optionalEnv("WOMPI_CHECKOUT_URL", "https://checkout.wompi.co/p/")}?${params.toString()}`;
 }

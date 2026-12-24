@@ -121,28 +121,78 @@ describe("DAOs de Wompi: aislamiento por tenant", () => {
     expect(fromB).toBeNull();
     expect(forPeriodB).toEqual([]);
     expect(forPeriodA.map((c) => c.id)).toEqual([charge.id]);
+    await runWithTenant(tenantA, () =>
+      daos.wompiChargeDao.settle(charge.id, "expired", { wompiTransactionId: null, statusMessage: null }),
+    );
   });
 
-  it("settlePending no resuelve un cobro de otro tenant y solo resuelve una vez", async () => {
+  it("settle no resuelve un cobro de otro tenant y solo resuelve una vez", async () => {
     const charge = await runWithTenant(tenantB, () =>
       daos.wompiChargeDao.create(newCharge(subB, new Date("2026-11-01T00:00:00.000Z"))),
     );
     const details = { wompiTransactionId: "tx-1", statusMessage: null };
 
     const byOther = await runWithTenant(tenantA, () =>
-      daos.wompiChargeDao.settlePending(charge.id, "approved", details),
+      daos.wompiChargeDao.settle(charge.id, "approved", details),
     );
     const first = await runWithTenant(tenantB, () =>
-      daos.wompiChargeDao.settlePending(charge.id, "approved", details),
+      daos.wompiChargeDao.settle(charge.id, "approved", details),
     );
     const second = await runWithTenant(tenantB, () =>
-      daos.wompiChargeDao.settlePending(charge.id, "declined", details),
+      daos.wompiChargeDao.settle(charge.id, "declined", details),
     );
 
     expect(byOther).toBeNull();
     expect(first?.status).toBe("approved");
     expect(first?.settledAt).toBeInstanceOf(Date);
     expect(second).toBeNull();
+  });
+
+  it("findOpen, attachTransaction y periodAlreadyPaid no cruzan de tenant", async () => {
+    const charge = await runWithTenant(tenantB, () =>
+      daos.wompiChargeDao.create(newCharge(subB, new Date("2027-01-01T00:00:00.000Z"))),
+    );
+    const paid = await runWithTenant(tenantB, async () => {
+      await daos.wompiChargeDao.settle(charge.id, "approved", {
+        wompiTransactionId: "tx-2",
+        statusMessage: null,
+      });
+      return daos.wompiChargeDao.create(newCharge(subB, new Date("2027-01-01T00:00:00.000Z")));
+    });
+
+    await runWithTenant(tenantA, () => daos.wompiChargeDao.attachTransaction(paid.id, "tx-ajena"));
+
+    expect(await runWithTenant(tenantA, () => daos.wompiChargeDao.findOpen(subB.subscriptionId))).toBeNull();
+    expect(
+      (await runWithTenant(tenantB, () => daos.wompiChargeDao.findOpen(subB.subscriptionId)))
+        ?.wompiTransactionId,
+    ).toBeNull();
+    expect(await runWithTenant(tenantA, () => daos.wompiChargeDao.periodAlreadyPaid(paid))).toBe(false);
+    expect(await runWithTenant(tenantB, () => daos.wompiChargeDao.periodAlreadyPaid(paid))).toBe(true);
+  });
+
+  it("la base rechaza un segundo cobro abierto de la misma suscripción", async () => {
+    await expect(
+      runWithTenant(tenantB, () =>
+        daos.wompiChargeDao.create(newCharge(subB, new Date("2027-02-01T00:00:00.000Z"))),
+      ),
+    ).rejects.toThrow(/UQ_wompi_charges_open/);
+  });
+
+  it("una tarjeta pendiente no se ve, activa ni cierra desde otro tenant", async () => {
+    const sources = daos.wompiPaymentSourceDao;
+    const pending = await runWithTenant(tenantA, () => sources.createPending(source("MASTERCARD")));
+
+    expect(await runWithTenant(tenantB, () => sources.activate(pending.id))).toBeNull();
+    await runWithTenant(tenantB, () => sources.fail(pending.id, "declined"));
+    await runWithTenant(tenantB, () => sources.createPending(source("VISA")));
+    expect(await runWithTenant(tenantB, () => sources.isOlderThan(pending.id, 0))).toBe(false);
+    expect((await runWithTenant(tenantA, () => sources.findById(pending.id)))?.status).toBe("pending");
+
+    const active = await runWithTenant(tenantA, () => sources.activate(pending.id));
+    expect(active?.status).toBe("active");
+    expect((await runWithTenant(tenantB, () => sources.findActive()))?.brand).toBe("VISA");
+    expect(await runWithTenant(tenantA, () => sources.activate(pending.id))).toBeNull();
   });
 
   it("findByReferenceAcrossTenants encuentra el cobro sin contexto de tenant", async () => {

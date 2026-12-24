@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -13,8 +14,17 @@ import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 export const WOMPI_PAYMENT_SOURCE_TYPES = ["CARD", "NEQUI"] as const;
 export type WompiPaymentSourceType = (typeof WOMPI_PAYMENT_SOURCE_TYPES)[number];
 
-export const WOMPI_PAYMENT_SOURCE_STATUSES = ["active", "replaced"] as const;
+export const WOMPI_PAYMENT_SOURCE_STATUSES = ["pending", "active", "replaced", "failed"] as const;
 export type WompiPaymentSourceStatus = (typeof WOMPI_PAYMENT_SOURCE_STATUSES)[number];
+
+export const WOMPI_PAYMENT_SOURCE_FAILURES = [
+  "declined",
+  "authentication_error",
+  "not_supported",
+  "expired",
+  "superseded",
+] as const;
+export type WompiPaymentSourceFailure = (typeof WOMPI_PAYMENT_SOURCE_FAILURES)[number];
 
 // Nunca PAN ni CVC: solo el id de la fuente tokenizada en Wompi y lo que
 // hace falta para mostrarla ("Mastercard •••• 4242, vence 08/29").
@@ -23,6 +33,14 @@ export type WompiPaymentSourceStatus = (typeof WOMPI_PAYMENT_SOURCE_STATUSES)[nu
   unique: true,
   where: `"status" = 'active'`,
 })
+@Index("UQ_wompi_payment_sources_pending", ["tenantId"], {
+  unique: true,
+  where: `"status" = 'pending'`,
+})
+@Check(
+  "CHK_wompi_payment_sources_failure",
+  `("status" = 'failed') = ("failure_reason" IS NOT NULL)`,
+)
 export class WompiPaymentSource extends BaseEntity {
   @Column({ type: "bigint", name: "tenant_id" })
   tenantId!: string;
@@ -70,6 +88,15 @@ export class WompiPaymentSource extends BaseEntity {
     name: "status",
   })
   status!: WompiPaymentSourceStatus;
+
+  @Column({
+    type: "enum",
+    enum: WOMPI_PAYMENT_SOURCE_FAILURES,
+    enumName: "wompi_payment_source_failure",
+    nullable: true,
+    name: "failure_reason",
+  })
+  failureReason!: WompiPaymentSourceFailure | null;
 
   @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;

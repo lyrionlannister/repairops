@@ -1,7 +1,7 @@
 import { singleton } from "tsyringe";
 import { BusinessError } from "../../../../core/http/business-error.js";
 import { StripePriceDao } from "../../daos/stripe-price.dao.js";
-import type { Subscription } from "../../entities/subscription.entity.js";
+import type { Subscription, SubscriptionStatus } from "../../entities/subscription.entity.js";
 import {
   createBillingPortalSession,
   createCustomer,
@@ -25,8 +25,11 @@ import type {
   BillingGateway,
   BillingInterval,
   CreateBillingCustomerInput,
+  PlanCheckout,
   PublicPlanKey,
 } from "./billing-gateway.js";
+
+const LIVE_STATUSES = new Set<SubscriptionStatus>(["trialing", "active"]);
 
 @singleton()
 export class StripeBillingGateway implements BillingGateway {
@@ -55,9 +58,16 @@ export class StripeBillingGateway implements BillingGateway {
     planKey: PublicPlanKey,
     billingInterval: BillingInterval,
     requestHost?: string,
-  ): Promise<string> {
+  ): Promise<PlanCheckout> {
     if (!subscription.stripeCustomerId) {
       throw new BusinessError("Falta el Customer de Stripe para este taller");
+    }
+    // Otro Checkout crearía una segunda Subscription y cobraría las dos.
+    if (subscription.stripeSubscriptionId && LIVE_STATUSES.has(subscription.status)) {
+      throw new BusinessError(
+        "Ya tienes una suscripción. Cambia el plan o el método de pago desde el portal de pagos.",
+        409,
+      );
     }
     const price = await this.stripePriceDao.findByKey(planPriceKey(planKey, billingInterval));
     if (!price) {
@@ -79,7 +89,7 @@ export class StripeBillingGateway implements BillingGateway {
       successUrl,
       cancelUrl,
     });
-    return session.url!;
+    return { url: session.url!, applyPlan: true };
   }
 
   // Sin Customer no hay nada que gestionar en Stripe.

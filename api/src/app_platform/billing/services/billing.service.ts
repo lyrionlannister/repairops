@@ -30,6 +30,10 @@ export interface PlanSummary {
   billingProvider: BillingProvider;
   currency: BillingCurrency;
   currentPeriodEnd: Date | null;
+  billingInterval: "month" | "year" | null;
+  // Plan elegido que se aplica en la próxima renovación (solo Wompi).
+  pendingPlan: { key: PlanKey; name: string; billingInterval: "month" | "year" } | null;
+  cancelAtPeriodEnd: boolean;
   extraUsers: number;
   extraBranches: number;
   limits: PlanLimits | null;
@@ -126,14 +130,16 @@ export class BillingService {
     if (!subscription) throw new MissingSubscriptionError();
 
     const plan = await this.requirePlan(planKey);
-    const checkoutUrl = await this.gatewayOf(subscription).createPlanCheckout(
+    const checkout = await this.gatewayOf(subscription).createPlanCheckout(
       subscription,
       planKey,
       billingInterval,
       requestHost,
     );
 
-    await this.subscriptionDao.update(subscription.id, { planId: plan.id, billingInterval });
+    if (checkout.applyPlan) {
+      await this.subscriptionDao.update(subscription.id, { planId: plan.id, billingInterval });
+    }
     await this.auditLog?.recordForCurrentActor({
       action: AUDIT_ACTIONS.BILLING_PLAN_SELECTED,
       entity: "subscription",
@@ -141,7 +147,7 @@ export class BillingService {
       details: { planKey, billingInterval },
     });
 
-    return checkoutUrl;
+    return checkout.url;
   }
 
   async getCurrent(): Promise<PlanSummary> {
@@ -273,6 +279,8 @@ export class BillingService {
           extraUsers: next.extraUsers,
           extraBranches: next.extraBranches,
           status: data.status ?? current.status,
+          pendingPlanId: null,
+          pendingBillingInterval: null,
         });
 
         // next, no current: lleva las cantidades nuevas, no las que tenía antes de este assign.
@@ -328,6 +336,16 @@ export class BillingService {
       billingProvider: subscription.tenant!.billingProvider,
       currency: subscription.tenant!.currency,
       currentPeriodEnd: subscription.currentPeriodEnd,
+      billingInterval: subscription.billingInterval,
+      pendingPlan:
+        subscription.pendingPlan && subscription.pendingBillingInterval
+          ? {
+              key: subscription.pendingPlan.key,
+              name: subscription.pendingPlan.name,
+              billingInterval: subscription.pendingBillingInterval,
+            }
+          : null,
+      cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? false,
       extraUsers: subscription.extraUsers,
       extraBranches: subscription.extraBranches,
       limits: subscription.plan ? effectiveLimits(subscription) : null,

@@ -36,8 +36,46 @@ export class WompiBillingController {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
       }
-      const paymentSource = await this.service.registerSource(dto, req.user!.email);
-      res.status(201).json({ paymentSource });
+      res.status(201).json(await this.service.registerSource(dto, req.user!.email));
+    } catch (error) {
+      sendError(res, error, 400);
+    }
+  };
+
+  getPaymentSourceAttempt = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const attempt = await this.service.sourceAttempt(req.params["id"] as string);
+      if (!attempt) {
+        res.status(404).json({ error: "No encontramos la tarjeta." });
+        return;
+      }
+      res.status(200).json(attempt);
+    } catch (error) {
+      sendError(res, error, 500);
+    }
+  };
+
+  reopenPayment = async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      res.status(200).json({ pendingPayment: await this.service.reopenPayment() });
+    } catch (error) {
+      sendError(res, error, 400);
+    }
+  };
+
+  cancelRenewal = async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      await this.service.cancelRenewal();
+      res.status(204).end();
+    } catch (error) {
+      sendError(res, error, 400);
+    }
+  };
+
+  resumeRenewal = async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      await this.service.resumeRenewal();
+      res.status(204).end();
     } catch (error) {
       sendError(res, error, 400);
     }

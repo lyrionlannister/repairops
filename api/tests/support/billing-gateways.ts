@@ -3,6 +3,11 @@ import { BillingGatewayRegistry } from "../../src/app_platform/billing/services/
 import { StripeBillingGateway } from "../../src/app_platform/billing/services/gateways/stripe-billing.gateway.js";
 import { WompiBillingGateway } from "../../src/app_platform/billing/services/gateways/wompi-billing.gateway.js";
 import { WompiChargeService } from "../../src/app_platform/billing/services/wompi-charge.service.js";
+import type { BillingNoticeService } from "../../src/app_platform/billing/services/billing-notice.service.js";
+import { WompiPaymentService } from "../../src/app_platform/billing/services/wompi-payment.service.js";
+import { WompiPaymentSourceService } from "../../src/app_platform/billing/services/wompi-payment-source.service.js";
+import { WompiRenewalService } from "../../src/app_platform/billing/services/wompi-renewal.service.js";
+import { WompiWebhookService } from "../../src/app_platform/billing/services/wompi-webhook.service.js";
 import { StripePriceDao } from "../../src/app_platform/billing/daos/stripe-price.dao.js";
 import { WompiPriceDao } from "../../src/app_platform/billing/daos/wompi-price.dao.js";
 import { PlanDao } from "../../src/app_platform/billing/daos/plan.dao.js";
@@ -28,13 +33,39 @@ export function billingDaos(ds: DataSource) {
   };
 }
 
-export function billingGatewayRegistry(ds: DataSource): BillingGatewayRegistry {
+const silentNotices = { notifyOwners: () => Promise.resolve() } as unknown as BillingNoticeService;
+
+export function wompiServices(ds: DataSource, notices: BillingNoticeService = silentNotices) {
   const daos = billingDaos(ds);
-  const wompiChargeService = new WompiChargeService(
+  const charges = new WompiChargeService(
     daos.wompiChargeDao,
     daos.wompiPriceDao,
     daos.subscriptionDao,
+    notices,
   );
+  const sources = new WompiPaymentSourceService(daos.wompiPaymentSourceDao);
+  const renewal = new WompiRenewalService(
+    daos.subscriptionDao,
+    daos.wompiChargeDao,
+    daos.wompiPaymentSourceDao,
+    charges,
+    notices,
+    sources,
+  );
+  const payments = new WompiPaymentService(
+    daos.subscriptionDao,
+    daos.wompiPaymentSourceDao,
+    daos.wompiChargeDao,
+    charges,
+    sources,
+    renewal,
+  );
+  const webhook = new WompiWebhookService(daos.wompiChargeDao, charges);
+  return { daos, charges, sources, renewal, payments, webhook };
+}
+
+export function billingGatewayRegistry(ds: DataSource): BillingGatewayRegistry {
+  const { daos, charges } = wompiServices(ds);
   return new BillingGatewayRegistry(
     new StripeBillingGateway(daos.stripePriceDao),
     new WompiBillingGateway(
@@ -42,7 +73,8 @@ export function billingGatewayRegistry(ds: DataSource): BillingGatewayRegistry {
       daos.planDao,
       daos.subscriptionDao,
       daos.wompiPaymentSourceDao,
-      wompiChargeService,
+      daos.wompiChargeDao,
+      charges,
     ),
   );
 }

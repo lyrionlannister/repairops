@@ -23,6 +23,7 @@ export const WOMPI_CHARGE_STATUSES = [
   "declined",
   "voided",
   "error",
+  "expired",
 ] as const;
 export type WompiChargeStatus = (typeof WOMPI_CHARGE_STATUSES)[number];
 
@@ -33,6 +34,10 @@ export type WompiChargeStatus = (typeof WOMPI_CHARGE_STATUSES)[number];
 // reflejar lo que se cobró aunque la suscripción cambie después.
 @Entity("wompi_charges")
 @Index("IDX_wompi_charges_subscription_period", ["tenantId", "subscriptionId", "periodStart"])
+@Index("UQ_wompi_charges_open", ["subscriptionId"], {
+  unique: true,
+  where: `"status" = 'pending'`,
+})
 @Check("CHK_wompi_charges_currency", `"currency" = 'COP'`)
 @Check("CHK_wompi_charges_billing_interval", `"billing_interval" IN ('month', 'year')`)
 @Check(
@@ -133,6 +138,10 @@ export class WompiCharge extends BaseEntity {
 
   @Column({ type: "varchar", length: 255, nullable: true, name: "status_message" })
   statusMessage!: string | null;
+
+  // Solo Web Checkout: hasta cuándo acepta pagos el enlace.
+  @Column({ type: "timestamp", nullable: true, name: "expires_at" })
+  expiresAt!: Date | null;
 
   @Column({ type: "timestamp", nullable: true, name: "settled_at" })
   settledAt!: Date | null;

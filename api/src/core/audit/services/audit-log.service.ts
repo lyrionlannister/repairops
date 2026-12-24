@@ -40,6 +40,8 @@ export const AUDIT_ACTIONS = {
   PLATFORM_INVITATION_CREATED: "platform.invitation_created",
   BILLING_PLAN_ASSIGNED: "billing.plan_assigned",
   BILLING_PLAN_SELECTED: "billing.plan_selected",
+  BILLING_RENEWAL_CANCELED: "billing.renewal_canceled",
+  BILLING_RENEWAL_RESUMED: "billing.renewal_resumed",
   WHATSAPP_ACCOUNT_CONNECTED: "whatsapp.account_connected",
   AUTOMATION_URL_CHANGED: "automation.url_changed",
   AUTOMATION_N8N_EDITOR_URL_CHANGED: "automation.n8n_editor_url_changed",

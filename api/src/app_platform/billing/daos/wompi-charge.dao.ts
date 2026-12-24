@@ -21,19 +21,22 @@ export class WompiChargeDao extends TenantScopedDao<WompiCharge> {
       .getMany();
   }
 
-  // Antigüedad contra now() de Postgres, no contra el reloj de Node:
-  // fecha_creacion la pone la base y un desfase de zona horaria entre
-  // ambos adelantaría o atrasaría la reconciliación horas.
-  async findStaleAutoPending(
-    subscriptionId: string,
-    periodStart: Date,
-    olderThanMinutes: number,
-  ): Promise<WompiCharge[]> {
+  // A lo más uno por suscripción (UQ_wompi_charges_open).
+  async findOpen(subscriptionId: string): Promise<WompiCharge | null> {
     return this.scoped("charge")
       .andWhere("charge.subscriptionId = :subscriptionId", { subscriptionId })
-      .andWhere("charge.periodStart = :periodStart", { periodStart })
       .andWhere("charge.status = 'pending'")
-      .andWhere("charge.channel = 'auto'")
+      .getOne();
+  }
+
+  // Excepción deliberada al filtro de tenant, solo para la conciliación y
+  // siempre dentro de allowSystemScope(). Antigüedad contra now() de Postgres,
+  // no contra el reloj de Node: fecha_creacion la pone la base y un desfase de
+  // zona horaria entre ambos adelantaría o atrasaría la conciliación horas.
+  async findStaleOpenAcrossTenants(olderThanMinutes: number): Promise<WompiCharge[]> {
+    return this.repository
+      .createQueryBuilder("charge")
+      .where("charge.status = 'pending'")
       .andWhere("charge.createdAt <= now() - make_interval(mins => :minutes)", {
         minutes: olderThanMinutes,
       })
@@ -41,13 +44,16 @@ export class WompiChargeDao extends TenantScopedDao<WompiCharge> {
       .getMany();
   }
 
-  async findPendingCheckout(subscriptionId: string): Promise<WompiCharge | null> {
+  // Otro cobro ya pagó el periodo de este (doble pago del dueño).
+  async periodAlreadyPaid(charge: WompiCharge): Promise<boolean> {
     return this.scoped("charge")
-      .andWhere("charge.subscriptionId = :subscriptionId", { subscriptionId })
-      .andWhere("charge.status = 'pending'")
-      .andWhere("charge.channel = 'checkout'")
-      .orderBy("charge.id", "DESC")
-      .getOne();
+      .andWhere("charge.subscriptionId = :subscriptionId", {
+        subscriptionId: charge.subscriptionId,
+      })
+      .andWhere("charge.id <> :id", { id: charge.id })
+      .andWhere("charge.status = 'approved'")
+      .andWhere("charge.periodEnd > :periodStart", { periodStart: charge.periodStart })
+      .getExists();
   }
 
   // Excepción deliberada al filtro de tenant, siempre dentro de
@@ -66,14 +72,17 @@ export class WompiChargeDao extends TenantScopedDao<WompiCharge> {
       .execute();
   }
 
-  // Único paso pending -> final, atómico: el webhook, la respuesta síncrona
-  // de Wompi y la reconciliación del ciclo pueden llegar a la vez, y solo el
-  // primero gana. null = ya estaba resuelto (o no es de este tenant).
-  async settlePending(
+  // Atómico: el webhook, la respuesta síncrona y la conciliación pueden llegar
+  // a la vez, y solo el primero gana (null = nada que cambiar). Una aprobación
+  // sí reemplaza a un fallo previo: Web Checkout deja reintentar con la misma
+  // referencia y Wompi ya cobró. Nada reemplaza a una aprobación.
+  async settle(
     id: string,
     status: FinalWompiChargeStatus,
     details: { wompiTransactionId: string | null; statusMessage: string | null },
   ): Promise<WompiCharge | null> {
+    const from =
+      status === "approved" ? ["pending", "declined", "error", "expired"] : ["pending"];
     const result = await this.repository
       .createQueryBuilder()
       .update()
@@ -83,11 +92,12 @@ export class WompiChargeDao extends TenantScopedDao<WompiCharge> {
         settledAt: () => "now()",
         ...(details.wompiTransactionId ? { wompiTransactionId: details.wompiTransactionId } : {}),
       })
-      .where("id = :id AND tenant_id = :tenantId AND status = 'pending'", {
+      .where("id = :id AND tenant_id = :tenantId AND status IN (:...from)", {
         id,
         tenantId: getCurrentTenantId(),
+        from,
       })
-      .returning("*")
+      .returning("id")
       .execute();
     if ((result.raw as unknown[]).length === 0) return null;
     return this.findById(id);

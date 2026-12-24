@@ -129,6 +129,19 @@ describe("BillingService.selectPlan: un trial por taller", () => {
   });
 });
 
+describe("BillingService.selectPlan con una suscripción de Stripe vigente", () => {
+  it.each(["trialing", "active"] as const)("%s: no abre otro Checkout ni cambia el plan", async (status) => {
+    const { service, subscriptionDao } = makeService(
+      makeSubscription({ stripeSubscriptionId: "sub_live", status }),
+    );
+
+    await expect(service.selectPlan("cadena", "month")).rejects.toMatchObject({ status: 409 });
+
+    expect(createSubscriptionCheckoutSession).not.toHaveBeenCalled();
+    expect(subscriptionDao.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("BillingService.createCustomerPortalSession", () => {
   it("crea la sesión del portal con el customer del taller y vuelve al inicio", async () => {
     const { service } = makeService(makeSubscription());

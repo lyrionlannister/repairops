@@ -11,6 +11,13 @@ export interface CreateBillingCustomerInput {
   tenantPublicId: string;
 }
 
+export interface PlanCheckout {
+  url: string;
+  // false = el plan elegido se aplica después (al confirmarse el pago o en la
+  // próxima renovación); BillingService no toca el plan vigente.
+  applyPlan: boolean;
+}
+
 // Lo que BillingService necesita de una pasarela, sin saber cuál es. Cada
 // tenant usa la de su país (Tenant.billingProvider) y nunca se mezclan.
 export interface BillingGateway {
@@ -18,13 +25,12 @@ export interface BillingGateway {
   createCustomer(input: CreateBillingCustomerInput): Promise<string | null>;
   planPrice(planKey: PublicPlanKey, billingInterval: BillingInterval): Promise<string | null>;
   whatsappPackagePrice(size: WhatsappPackageSize): Promise<string | null>;
-  // Devuelve la URL a la que se manda al owner para pagar.
   createPlanCheckout(
     subscription: Subscription,
     planKey: PublicPlanKey,
     billingInterval: BillingInterval,
     requestHost?: string,
-  ): Promise<string>;
+  ): Promise<PlanCheckout>;
   createCustomerPortalSession(subscription: Subscription, requestHost?: string): Promise<string>;
   createWhatsappPackageCheckout(
     subscription: Subscription,

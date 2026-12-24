@@ -37,6 +37,10 @@ export function wompiTrialStartedUrl(): string {
   return `${colombiaClientUrl()}/platform/subscription?trial=started`;
 }
 
+export function wompiPlanScheduledUrl(): string {
+  return `${colombiaClientUrl()}/platform/subscription?plan=scheduled`;
+}
+
 export function wompiPaymentReturnUrl(): string {
   return `${colombiaClientUrl()}/platform/subscription?payment=processing`;
 }

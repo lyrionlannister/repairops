@@ -6,14 +6,16 @@ import { WompiChargeDao } from "../daos/wompi-charge.dao.js";
 import { WompiPaymentSourceDao } from "../daos/wompi-payment-source.dao.js";
 import type { Subscription } from "../entities/subscription.entity.js";
 import type { WompiCharge } from "../entities/wompi-charge.entity.js";
-import { findTransactionsByReference } from "../clients/wompi.client.js";
+import type { WompiPaymentSource } from "../entities/wompi-payment-source.entity.js";
 import {
   WOMPI_AUTO_CHARGE_RETRY_DAYS,
   WOMPI_GRACE_PERIOD_DAYS,
   WOMPI_PENDING_RECONCILE_MINUTES,
+  WOMPI_THREE_DS_TIMEOUT_MINUTES,
 } from "../constants.js";
 import { addDays } from "../utils/billing-period.js";
-import { WompiChargeService } from "./wompi-charge.service.js";
+import { WompiChargeService, type WompiChargeTerms } from "./wompi-charge.service.js";
+import { WompiPaymentSourceService } from "./wompi-payment-source.service.js";
 import { BillingNoticeService } from "./billing-notice.service.js";
 
 const RUN_EVERY_MS = 60 * 60 * 1000;
@@ -21,15 +23,18 @@ const RUN_EVERY_MS = 60 * 60 * 1000;
 // solo una cobra por ciclo.
 const LOCK_TTL_SECONDS = 50 * 60;
 const LOCK_KEY = "wompi_renewal_lock";
+const RECONCILE_EVERY_MS = 5 * 60 * 1000;
+const RECONCILE_LOCK_TTL_SECONDS = 4 * 60;
+const RECONCILE_LOCK_KEY = "wompi_reconcile_lock";
 
 // Wompi no tiene suscripciones: este ciclo es la suscripción. Por cada
 // tenant de Colombia con el periodo vencido: cobro automático (solo fuentes
 // Mastercard, 3RI), reintentos, y si no hay forma automática, un cobro por
 // Web Checkout que el dueño paga a mano. Pagos y estados solo cambian por la
-// respuesta de Wompi (síncrona, webhook firmado o reconciliación).
+// respuesta de Wompi (síncrona, webhook firmado o conciliación).
 @singleton()
 export class WompiRenewalService {
-  private timer: NodeJS.Timeout | null = null;
+  private timers: NodeJS.Timeout[] = [];
 
   constructor(
     private subscriptionDao: SubscriptionDao,
@@ -37,6 +42,7 @@ export class WompiRenewalService {
     private wompiPaymentSourceDao: WompiPaymentSourceDao,
     private wompiChargeService: WompiChargeService,
     private billingNoticeService: BillingNoticeService,
+    private wompiPaymentSourceService: WompiPaymentSourceService,
   ) {}
 
   async runDue(now: Date = new Date()): Promise<void> {
@@ -44,76 +50,143 @@ export class WompiRenewalService {
       this.subscriptionDao.findDueWompiAcrossTenants(now),
     );
     for (const subscription of due) {
-      try {
-        await runWithTenant(subscription.tenantId, () => this.renew(subscription, now));
-      } catch (error) {
-        console.error(`Ciclo Wompi: falló la renovación de la suscripción ${subscription.id}:`, error);
-      }
+      await this.guarded(`renovar la suscripción ${subscription.id}`, () =>
+        runWithTenant(subscription.tenantId, () => this.renew(subscription, now)),
+      );
     }
   }
 
-  async renew(subscription: Subscription, now: Date): Promise<void> {
-    const periodStart = subscription.currentPeriodEnd!;
-    const stale = await this.wompiChargeDao.findStaleAutoPending(
-      subscription.id,
-      periodStart,
-      WOMPI_PENDING_RECONCILE_MINUTES,
-    );
-    for (const pending of stale) {
-      await this.reconcile(pending);
-    }
-    const attempts = await this.wompiChargeDao.findForPeriod(subscription.id, periodStart);
-    if (attempts.some((charge) => charge.status === "approved")) return;
-
-    if (!attempts.some((charge) => charge.status === "pending")) {
-      await this.attempt(subscription, attempts, periodStart, now);
+  async renew(due: Subscription, now: Date): Promise<void> {
+    const open = await this.wompiChargeDao.findOpen(due.id);
+    if (!open) {
+      const subscription = await this.subscriptionDao.findCurrent();
+      if (!subscription?.currentPeriodEnd || subscription.currentPeriodEnd > now) return;
+      if (subscription.cancelAtPeriodEnd) {
+        await this.endCanceledRenewal(subscription);
+        return;
+      }
+      await this.attempt(subscription, subscription.currentPeriodEnd, now);
     }
 
     const current = await this.subscriptionDao.findCurrent();
-    if (!current || current.currentPeriodEnd! > now) return;
-    await this.applyDelinquency(current, periodStart, now);
+    if (!current?.currentPeriodEnd || current.currentPeriodEnd > now) return;
+    await this.applyDelinquency(current, current.currentPeriodEnd, now);
   }
 
-  // Antes de reintentar se pregunta a Wompi por la referencia: un cobro sin
-  // respuesta nunca se da por rechazado (podría haberse aprobado).
-  private async reconcile(charge: WompiCharge): Promise<void> {
-    const transactions = await findTransactionsByReference(charge.reference);
-    const final = transactions.find((transaction) => transaction.status !== "PENDING");
-    if (final) {
-      await this.wompiChargeService.settle(charge, final.status, final.id, final.status_message ?? null);
-      return;
+  // Cobros sin respuesta final, enlaces vencidos y desafíos 3DS abandonados,
+  // sin importar el estado de la suscripción: un webhook perdido no puede
+  // dejar un pago aprobado sin acreditar.
+  async reconcileOpen(now: Date = new Date()): Promise<void> {
+    const charges = await allowSystemScope(() =>
+      this.wompiChargeDao.findStaleOpenAcrossTenants(WOMPI_PENDING_RECONCILE_MINUTES),
+    );
+    for (const charge of charges) {
+      await this.guarded(`conciliar el cobro ${charge.id}`, () =>
+        runWithTenant(charge.tenantId, () => this.wompiChargeService.reconcile(charge, now)),
+      );
     }
-    if (transactions.length === 0) {
-      await this.wompiChargeService.settle(charge, "ERROR", null, "Wompi no registró la transacción");
+    const sources = await allowSystemScope(() =>
+      this.wompiPaymentSourceDao.findStalePendingAcrossTenants(WOMPI_THREE_DS_TIMEOUT_MINUTES),
+    );
+    for (const source of sources) {
+      await this.guarded(`conciliar la tarjeta ${source.id}`, () =>
+        runWithTenant(source.tenantId, async () => {
+          const { source: resolved, activated } =
+            await this.wompiPaymentSourceService.refresh(source);
+          if (activated) await this.payDueWithSource(resolved);
+        }),
+      );
     }
   }
 
-  private async attempt(
+  // Tarjeta nueva con un periodo vencido: se cobra de una vez en lugar de
+  // esperar a que el dueño pague el enlace pendiente.
+  async payDueWithSource(source: WompiPaymentSource, now: Date = new Date()): Promise<void> {
+    if (!source.autoCharge) return;
+    const subscription = await this.subscriptionDao.findCurrent();
+    if (subscription?.status !== "past_due" || !subscription.currentPeriodEnd) return;
+    if (!subscription.plan || !subscription.billingInterval) return;
+    const periodStart = subscription.currentPeriodEnd;
+    if (periodStart > now) return;
+
+    const open = await this.wompiChargeDao.findOpen(subscription.id);
+    if (open?.channel === "auto") return;
+    if (open && (await this.wompiChargeService.closeCheckout(open)) !== "closed") return;
+
+    const attempts = await this.wompiChargeDao.findForPeriod(subscription.id, periodStart);
+    if (await this.wompiChargeService.recoverLateApproval(attempts)) return;
+    await this.chargeAutomatically(subscription, periodStart, source);
+  }
+
+  // Enlace de pago del periodo vencido. Si el anterior fue rechazado o venció,
+  // abre otro: Wompi no acepta reutilizar una referencia ya usada.
+  async openManualPayment(
     subscription: Subscription,
-    attempts: WompiCharge[],
+    now: Date = new Date(),
+  ): Promise<WompiCharge | null> {
+    const periodStart = subscription.currentPeriodEnd!;
+    const attempts = await this.wompiChargeDao.findForPeriod(subscription.id, periodStart);
+    if (await this.wompiChargeService.recoverLateApproval(attempts)) return null;
+    return this.openRenewalCheckout(subscription, periodStart, now);
+  }
+
+  private async openRenewalCheckout(
+    subscription: Subscription,
     periodStart: Date,
     now: Date,
-  ): Promise<void> {
-    const terms = {
-      plan: subscription.plan!,
-      billingInterval: subscription.billingInterval!,
+  ): Promise<WompiCharge | null> {
+    return this.wompiChargeService.openCheckout(
+      subscription,
+      this.renewalTerms(subscription, periodStart),
+      await this.wompiPaymentSourceDao.findActive(),
+      now,
+      addDays(periodStart, WOMPI_GRACE_PERIOD_DAYS),
+    );
+  }
+
+  private renewalTerms(subscription: Subscription, periodStart: Date): WompiChargeTerms {
+    return {
+      plan: subscription.pendingPlan ?? subscription.plan!,
+      billingInterval: subscription.pendingBillingInterval ?? subscription.billingInterval!,
       extraUsers: subscription.extraUsers,
       extraBranches: subscription.extraBranches,
       periodStart,
     };
+  }
+
+  private async chargeAutomatically(
+    subscription: Subscription,
+    periodStart: Date,
+    source: WompiPaymentSource,
+  ): Promise<void> {
+    const charge = await this.wompiChargeService.open(
+      subscription,
+      this.renewalTerms(subscription, periodStart),
+      "auto",
+      source,
+    );
+    if (charge) await this.wompiChargeService.chargeSource(charge, source);
+  }
+
+  private async attempt(subscription: Subscription, periodStart: Date, now: Date): Promise<void> {
+    const attempts = await this.wompiChargeDao.findForPeriod(subscription.id, periodStart);
     const source = await this.wompiPaymentSourceDao.findActive();
     const autoAttempts = attempts.filter((charge) => charge.channel === "auto").length;
     const nextRetryDay = WOMPI_AUTO_CHARGE_RETRY_DAYS[autoAttempts];
+    // Con un enlace ya enviado, el periodo sigue por pago manual.
+    const manual = attempts.some((charge) => charge.channel === "checkout");
+    const automatic = !manual && source?.autoCharge === true && nextRetryDay !== undefined;
+    if (automatic && now < addDays(periodStart, nextRetryDay)) return;
+    if (await this.wompiChargeService.recoverLateApproval(attempts)) return;
 
-    if (source?.autoCharge && nextRetryDay !== undefined) {
-      if (now < addDays(periodStart, nextRetryDay)) return;
-      const charge = await this.wompiChargeService.open(subscription, terms, "auto", source);
-      await this.wompiChargeService.chargeSource(charge, source);
+    if (automatic) {
+      await this.chargeAutomatically(subscription, periodStart, source);
       return;
     }
 
-    if (attempts.some((charge) => charge.channel === "checkout")) return;
-    const charge = await this.wompiChargeService.open(subscription, terms, "checkout", source);
+    if (now > addDays(periodStart, WOMPI_GRACE_PERIOD_DAYS) && manual) return;
+    const charge = await this.openRenewalCheckout(subscription, periodStart, now);
+    if (!charge) return;
     await this.billingNoticeService.notifyOwners({
       subject: "Tu pago de RepairOps está pendiente",
       message:
@@ -122,6 +195,21 @@ export class WompiRenewalService {
         label: "Pagar ahora",
         url: this.wompiChargeService.checkoutUrl(charge, source?.customerEmail ?? null),
       },
+    });
+  }
+
+  private async endCanceledRenewal(subscription: Subscription): Promise<void> {
+    await this.subscriptionDao.update(subscription.id, {
+      status: "canceled",
+      cancelAtPeriodEnd: false,
+      pendingPlanId: null,
+      pendingBillingInterval: null,
+    });
+    await this.billingNoticeService.notifyOwners({
+      subject: "Tu suscripción de RepairOps terminó",
+      message:
+        "Cancelaste la renovación y tu periodo terminó, así que no hicimos más cobros. Tus datos se conservan; elige un plan cuando quieras volver.",
+      action: null,
     });
   }
 
@@ -142,19 +230,36 @@ export class WompiRenewalService {
     }
   }
 
+  private async guarded(task: string, run: () => Promise<void>): Promise<void> {
+    try {
+      await run();
+    } catch (error) {
+      console.error(`Ciclo Wompi: no se pudo ${task}:`, error);
+    }
+  }
+
   start(): void {
-    if (this.timer) return;
-    const run = async (): Promise<void> => {
-      try {
-        const acquired = await redisClient.set(LOCK_KEY, "1", "EX", LOCK_TTL_SECONDS, "NX");
-        if (acquired !== "OK") return;
-        await this.runDue();
-      } catch (error) {
-        console.error("Error en el ciclo de cobro de Wompi:", error);
-      }
-    };
+    if (this.timers.length > 0) return;
+    this.schedule(LOCK_KEY, LOCK_TTL_SECONDS, RUN_EVERY_MS, () => this.runDue());
+    this.schedule(RECONCILE_LOCK_KEY, RECONCILE_LOCK_TTL_SECONDS, RECONCILE_EVERY_MS, () =>
+      this.reconcileOpen(),
+    );
+  }
+
+  private schedule(
+    lockKey: string,
+    lockTtlSeconds: number,
+    everyMs: number,
+    task: () => Promise<void>,
+  ): void {
+    const run = (): Promise<void> =>
+      this.guarded("correr el ciclo", async () => {
+        const acquired = await redisClient.set(lockKey, "1", "EX", lockTtlSeconds, "NX");
+        if (acquired === "OK") await task();
+      });
     void run();
-    this.timer = setInterval(() => void run(), RUN_EVERY_MS);
-    this.timer.unref();
+    const timer = setInterval(() => void run(), everyMs);
+    timer.unref();
+    this.timers.push(timer);
   }
 }

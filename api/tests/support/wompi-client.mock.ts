@@ -16,6 +16,7 @@ export const wompiClientNetworkMock = {
     personalDataAuthPermalink: "https://wompi.test/datos.pdf",
   }),
   createPaymentSource: vi.fn().mockResolvedValue({ id: 3891, status: "AVAILABLE" }),
+  getPaymentSource: vi.fn(),
   createSourceTransaction: vi.fn(),
   findTransactionsByReference: vi.fn().mockResolvedValue([]),
 };
