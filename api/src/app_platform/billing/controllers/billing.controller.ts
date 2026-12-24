@@ -56,7 +56,7 @@ export class BillingController {
   assignSubscription = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(AssignSubscriptionDto, req.body ?? {});
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
@@ -75,12 +75,16 @@ export class BillingController {
   selectPlan = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(SelectPlanDto, req.body ?? {});
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
       }
-      const checkoutUrl = await this.service.selectPlan(dto.planKey, dto.billingInterval);
+      const checkoutUrl = await this.service.selectPlan(
+        dto.planKey,
+        dto.billingInterval,
+        req.get("host"),
+      );
       res.status(200).json({ checkoutUrl });
     } catch (error) {
       sendError(res, error, 400);
@@ -96,6 +100,7 @@ export class BillingController {
       }
       const checkoutUrl = await this.service.createWhatsappPackageCheckout(
         size as WhatsappPackageSize,
+        req.get("host"),
       );
       res.status(200).json({ checkoutUrl });
     } catch (error) {
@@ -111,9 +116,9 @@ export class BillingController {
     }
   };
 
-  createPortalSession = async (_req: Request, res: Response): Promise<void> => {
+  createPortalSession = async (req: Request, res: Response): Promise<void> => {
     try {
-      const url = await this.service.createCustomerPortalSession();
+      const url = await this.service.createCustomerPortalSession(req.get("host"));
       res.status(200).json({ url });
     } catch (error) {
       sendError(res, error, 400);

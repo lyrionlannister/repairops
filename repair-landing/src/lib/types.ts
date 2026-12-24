@@ -16,7 +16,7 @@ export interface PricingPlan {
   highlighted: boolean;
   monthlyPrice: number;
   yearlyPrice: number;
-  currency: "MXN";
+  currency: "MXN" | "COP";
   maxUsers: number;
   maxBranches: number;
   whatsappMonthlyQuota: number;

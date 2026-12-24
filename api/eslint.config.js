@@ -18,8 +18,8 @@ export default defineConfig(
       "@typescript-eslint/no-unsafe-assignment": "error",
       "@typescript-eslint/no-unsafe-member-access": "error",
       "no-empty": ["error", { allowEmptyCatch: true }],
-      // Los controllers que pasan req.body (any en Express) completo al service sin DTO
-      // validado; se sube a "error" cuando cada uno tenga su DTO con class-validator.
+      // Quedan 2 warnings en Daos (Object.assign sobre el prototipo de la fila);
+      // los controllers ya pasan DTO validado con whitelist, nunca req.body crudo.
       "@typescript-eslint/no-unsafe-argument": "warn",
       "@typescript-eslint/no-unused-vars": [
         "error",

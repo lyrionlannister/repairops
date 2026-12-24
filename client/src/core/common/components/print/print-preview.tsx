@@ -1,5 +1,6 @@
 import type { FC } from "react";
 import { PdfPreview } from "../pdf-preview/pdf-preview";
+import { TICKET_SIZES } from "../../utils/ticket-format";
 import type { PrintPreviewProps } from "../../props/print-preview-props";
 
 // Ticket térmico (lo dibuja el navegador) o PDF carta (lo genera la API), según el formato elegido.
@@ -18,7 +19,7 @@ export const PrintPreview: FC<PrintPreviewProps> = ({
         body * { visibility: hidden; }
         .print-area, .print-area * { visibility: visible; }
         .print-area { position: absolute; left: 0; top: 0; }
-        ${isThermal ? `@page { size: ${pageWidthMm}mm auto; margin: 0; }` : ""}
+        ${isThermal ? `@page { size: ${TICKET_SIZES[pageWidthMm].printWidthMm}mm auto; margin: 0; }` : ""}
       }
     `}</style>
 

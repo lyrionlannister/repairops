@@ -74,10 +74,10 @@ export const NEXT_STATUS: Partial<Record<RepairNoteStatus, { status: RepairNoteS
   done: { status: "delivered", label: "Entregar y cobrar" },
 };
 
-export const useRepairNotes = () => {
+export const useRepairNotes = (initialNote: RepairNoteRecord | null = null) => {
   const { apiClient } = useApiClient();
   const [notes, setNotes] = useState<RepairNoteRecord[]>([]);
-  const [note, setNote] = useState<RepairNoteRecord | null>(null);
+  const [note, setNote] = useState<RepairNoteRecord | null>(initialNote);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

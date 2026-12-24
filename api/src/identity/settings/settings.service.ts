@@ -1,5 +1,5 @@
 import AppDataSource from "../../core/config/data-source.js";
-import { WhatsappSettings } from "../../messaging/whatsapp-admin/entities/whatsapp-settings.entity.js";
+import { WhatsappSettings } from "../../messaging/whatsapp/entities/whatsapp-settings.entity.js";
 import { getCurrentTenantId } from "../../core/tenancy/tenant-context.js";
 import { optionalEnv, optionalEnvNumber } from "../../core/config/env.js";
 

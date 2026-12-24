@@ -3,6 +3,8 @@
 export type Permission =
   | "users.read"
   | "users.manage"
+  | "roles.read"
+  | "roles.manage"
   | "staff.list"
   | "branches.read"
   | "branches.manage"
@@ -62,6 +64,8 @@ export type Permission =
   | "platform.integrations.manage"
   | "platform.tenants.read"
   | "platform.plans.manage"
-  | "platform.subscriptions.manage";
+  | "platform.subscriptions.manage"
+  | "platform.monitoring.read"
+  | "platform.monitoring.manage";
 
 export type UserRole = "owner" | "cashier" | "technician" | "employee";

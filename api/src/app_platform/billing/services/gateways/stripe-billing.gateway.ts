@@ -54,6 +54,7 @@ export class StripeBillingGateway implements BillingGateway {
     subscription: Subscription,
     planKey: PublicPlanKey,
     billingInterval: BillingInterval,
+    requestHost?: string,
   ): Promise<string> {
     if (!subscription.stripeCustomerId) {
       throw new BusinessError("Falta el Customer de Stripe para este taller");
@@ -63,7 +64,7 @@ export class StripeBillingGateway implements BillingGateway {
       throw new Error(`Price de Stripe no configurado para ${planKey}/${billingInterval}`);
     }
 
-    const { successUrl, cancelUrl } = signupCheckoutUrls();
+    const { successUrl, cancelUrl } = signupCheckoutUrls(requestHost);
     // Un stripeSubscriptionId ya asignado significa que este taller ya tuvo un
     // Checkout completado antes (trial consumido), sin importar si después se
     // canceló o quedó con el pago rechazado -- un taller no recibe dos trials
@@ -82,13 +83,13 @@ export class StripeBillingGateway implements BillingGateway {
   }
 
   // Sin Customer no hay nada que gestionar en Stripe.
-  async createCustomerPortalSession(subscription: Subscription): Promise<string> {
+  async createCustomerPortalSession(subscription: Subscription, requestHost?: string): Promise<string> {
     if (!subscription.stripeCustomerId) {
       throw new BusinessError("Este taller todavía no tiene una suscripción en Stripe");
     }
     const session = await createBillingPortalSession({
       stripeCustomerId: subscription.stripeCustomerId,
-      returnUrl: portalReturnUrl(),
+      returnUrl: portalReturnUrl(requestHost),
     });
     return session.url;
   }
@@ -98,6 +99,7 @@ export class StripeBillingGateway implements BillingGateway {
   async createWhatsappPackageCheckout(
     subscription: Subscription,
     size: WhatsappPackageSize,
+    requestHost?: string,
   ): Promise<string> {
     if (!subscription.stripeCustomerId) {
       throw new BusinessError("Este taller todavía no tiene método de pago registrado en Stripe");
@@ -108,7 +110,7 @@ export class StripeBillingGateway implements BillingGateway {
       throw new Error(`Price de Stripe no configurado para el paquete de ${size} mensajes`);
     }
 
-    const { successUrl, cancelUrl } = whatsappPackageCheckoutUrls();
+    const { successUrl, cancelUrl } = whatsappPackageCheckoutUrls(requestHost);
     const session = await createOneTimeCheckoutSession({
       stripeCustomerId: subscription.stripeCustomerId,
       stripePriceId: price.stripePriceId,

@@ -48,6 +48,10 @@ export class LocalDao extends TenantScopedDao<Local> {
     // dos consumeControlNumber() a la vez con el local aun no creado) no
     // deben insertar dos filas y chocar contra el unique(tenant_id) -- el
     // SELECT-then-INSERT que tenia antes sí corria esa carrera.
+    // Leer primero: el upsert con DO UPDATE reescribe la fila (bloqueo, WAL y una tupla
+    // muerta) y getConfig corre en casi cada GET. Solo se cae al upsert si aún no existe.
+    const existing = await this.scoped().getOne();
+    if (existing) return existing;
     const tenantId = this.currentTenantId();
     const rows = await this.runQuery<Partial<Local>>(
       `INSERT INTO local_config ("tenant_id", "siguiente_numero_control")

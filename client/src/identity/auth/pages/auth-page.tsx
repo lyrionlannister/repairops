@@ -7,17 +7,14 @@ import { PageMeta } from "../../../core/common/pages/page-meta";
 import { Loader } from "@/core/common/components/ui/loader/loader";
 
 export const AuthPage: React.FC = () => {
-  const [loading, setLoading] = useState(true);
+  // Se decide en el primer render: sin sesión el formulario sale de inmediato, sin pasar
+  // por un frame de spinner.
+  const [loading] = useState(() => Boolean(sessionStorage.getItem("user")));
   const navigate = useNavigate();
 
   useEffect(() => {
-    const checkLogin = sessionStorage.getItem("user");
-    if (checkLogin) {
-      navigate("/messaging/whatsapp", { replace: true });
-    } else {
-      setLoading(false);
-    }
-  }, [navigate]);
+    if (loading) navigate("/messaging/whatsapp", { replace: true });
+  }, [loading, navigate]);
 
   return (
     <>

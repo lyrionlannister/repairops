@@ -8,6 +8,7 @@ import { RepairNoteServiceTypeDao } from "../../repair-notes/daos/repair-note-se
 import { SalePaymentDao } from "../../payments/daos/sale-payment.dao.js";
 import { toMoney } from "../../../core/common/utils/money.js";
 import { BusinessError } from "../../../core/http/business-error.js";
+import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 
 export interface CustomerCreditBalance {
   creditLimit: number;
@@ -46,6 +47,8 @@ export class CustomerService {
     private salePaymentDao: SalePaymentDao,
     private repairNoteDeviceDao: RepairNoteDeviceDao,
     private repairNoteServiceTypeDao: RepairNoteServiceTypeDao,
+    // Opcional: bitácora best-effort (OWASP B4).
+    private auditLog?: AuditLogService,
   ) {}
 
   async getAll(): Promise<Customer[]> {
@@ -89,7 +92,18 @@ export class CustomerService {
   }
 
   async delete(id: string): Promise<boolean> {
-    return this.dao.delete(id);
+    const customer = await this.dao.findById(id);
+    if (!customer) return false;
+    const deleted = await this.dao.delete(id);
+    if (deleted) {
+      await this.auditLog?.recordForCurrentActor({
+        action: AUDIT_ACTIONS.CUSTOMERS_DELETED,
+        entity: "customer",
+        entityId: customer.publicId,
+        details: { name: customer.name },
+      });
+    }
+    return deleted;
   }
 
   // Saldo nunca cacheado (ver SalePaymentDao.sumCreditoForCustomer) -- se

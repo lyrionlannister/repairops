@@ -5,7 +5,7 @@ import { SubscriptionDao } from "../daos/subscription.dao.js";
 import { StripeWebhookEventDao } from "../daos/stripe-webhook-event.dao.js";
 import { StripeInvoicePaymentDao } from "../daos/stripe-invoice-payment.dao.js";
 import { StripePriceDao } from "../daos/stripe-price.dao.js";
-import { WhatsappMessagePackageDao } from "../../../messaging/whatsapp-official/daos/whatsapp-message-package.dao.js";
+import { WhatsappMessagePackageDao } from "../../../messaging/whatsapp/daos/whatsapp-message-package.dao.js";
 import type { Subscription } from "../entities/subscription.entity.js";
 import type { StripePriceKey } from "../entities/stripe-price.entity.js";
 import {
@@ -27,9 +27,35 @@ export class BillingWebhookService {
   ) {}
 
   async handle(event: Stripe.Event): Promise<void> {
-    const isNew = await this.stripeWebhookEventDao.claim(event.id, event.type);
-    if (!isNew) return;
+    // Idempotencia con estado (OWASP M6): el reclamo deja el evento
+    // `pending`, no procesado. Solo un `done` descarta el duplicado; si el
+    // procesamiento falla, el evento queda `failed` y el reintento de Stripe
+    // (tras el 500 del controlador) lo vuelve a procesar en vez de perderse.
+    const claim = await this.stripeWebhookEventDao.claim(event.id, event.type);
+    if (claim === "done") return;
+    if (claim === "in-progress") {
+      // Otra entrega lo está procesando ahora: 500 para que Stripe reintente
+      // más tarde; para entonces estará `done` o el lease habrá vencido.
+      throw new Error(`Webhook de Stripe ${event.id} ya se está procesando`);
+    }
 
+    try {
+      await this.process(event);
+    } catch (error) {
+      // Marcar `failed` es best-effort: si hasta eso falla, el `pending`
+      // queda reclamable al vencer el lease. El error original manda (500).
+      await this.stripeWebhookEventDao.markFailed(event.id, error).catch((markError) => {
+        console.error(`No se pudo marcar failed el webhook ${event.id}:`, markError);
+      });
+      throw error;
+    }
+    // Si markDone falla, el 500 hace reintentar a Stripe y el evento se
+    // reprocesa al vencer el lease: los handlers son idempotentes (updates
+    // de estado y claim() en pagos/paquetes), así que reprocesar es seguro.
+    await this.stripeWebhookEventDao.markDone(event.id);
+  }
+
+  private async process(event: Stripe.Event): Promise<void> {
     switch (event.type) {
       case "checkout.session.completed":
         await this.onCheckoutSessionCompleted(event.data.object);

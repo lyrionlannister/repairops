@@ -1,57 +1,19 @@
 import { useState } from "react";
-import type { FC, ReactNode } from "react";
-import { useNavigate } from "react-router";
-import { Eye } from "lucide-react";
-import {
-  STATUS_CONFIG
-} from "@commerce/repair-notes/hooks/use-repair-notes";
+import type { FC } from "react";
+import { STATUS_CONFIG } from "@commerce/repair-notes/hooks/use-repair-notes";
 import { STATUS_LABELS, formatDay, formatMoney } from "../utils/format";
 import { describeDevices } from "@commerce/repair-notes/utils/devices";
 import type { CustomerHistoryCardProps } from "../props/customer-history-card-props";
 import type { Tab } from "../types/customer-history-card";
+import { HistoryTable } from "./history-table";
+import { layawaysPath, repairNotePath, salePath } from "../utils/history-links";
 
-const MiniTable: FC<{ head: string[]; empty: string; rows: ReactNode[][] }> = ({
-  head,
-  empty,
-  rows,
-}) =>
-  rows.length === 0 ? (
-    <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">{empty}</p>
-  ) : (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-gray-200 dark:border-gray-800">
-            {head.map((h) => (
-              <th
-                key={h}
-                className="px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-gray-400"
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((cells, index) => (
-            <tr
-              key={index}
-              className="border-b border-gray-100 last:border-0 dark:border-gray-800/50"
-            >
-              {cells.map((cell, i) => (
-                <td key={i} className="px-3 py-3 text-center text-gray-700 dark:text-gray-300">
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-
-export const CustomerHistoryCard: FC<CustomerHistoryCardProps> = ({ notes, sales, layaways }) => {
-  const navigate = useNavigate();
+export const CustomerHistoryCard: FC<CustomerHistoryCardProps> = ({
+  customerName,
+  notes,
+  sales,
+  layaways,
+}) => {
   const [tab, setTab] = useState<Tab>("notes");
   const tabs: Array<{ key: Tab; label: string; count: number }> = [
     { key: "notes", label: "Reparaciones", count: notes.length },
@@ -82,52 +44,55 @@ export const CustomerHistoryCard: FC<CustomerHistoryCardProps> = ({ notes, sales
       </div>
 
       {tab === "notes" && (
-        <MiniTable
-          head={["Folio", "Equipo", "Estado", "Recibido", "Total", ""]}
+        <HistoryTable
+          head={["Folio", "Equipo", "Estado", "Recibido", "Total"]}
           empty="Aún no tiene reparaciones."
-          rows={notes.map((n) => [
-            `#${n.controlNumber}`,
-            describeDevices(n.devices),
-            <span
-              key="s"
-              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_CONFIG[n.status]?.className ?? ""}`}
-            >
-              {STATUS_CONFIG[n.status]?.label ?? n.status}
-            </span>,
-            formatDay(n.receivedAt),
-            formatMoney(Number(n.totalValue)),
-            <button
-              key="v"
-              onClick={() => navigate(`/commerce/repair-notes/${n.id}`)}
-              title="Ver nota"
-              className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
-            >
-              <Eye className="size-4" />
-            </button>,
-          ])}
+          rows={notes.map((n) => ({
+            key: n.id,
+            href: repairNotePath(n.id),
+            title: "Ver nota",
+            cells: [
+              `#${n.controlNumber}`,
+              describeDevices(n.devices),
+              <span
+                key="s"
+                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_CONFIG[n.status]?.className ?? ""}`}
+              >
+                {STATUS_CONFIG[n.status]?.label ?? n.status}
+              </span>,
+              formatDay(n.receivedAt),
+              formatMoney(Number(n.totalValue)),
+            ],
+          }))}
         />
       )}
       {tab === "sales" && (
-        <MiniTable
+        <HistoryTable
           head={["Folio", "Fecha", "Total"]}
           empty="Aún no tiene ventas."
-          rows={sales.map((s) => [
-            `#${s.saleNumber}`,
-            formatDay(s.createdAt),
-            formatMoney(Number(s.totalValue)),
-          ])}
+          rows={sales.map((s) => ({
+            key: s.id,
+            href: salePath(s.saleNumber),
+            title: "Ver venta",
+            cells: [`#${s.saleNumber}`, formatDay(s.createdAt), formatMoney(Number(s.totalValue))],
+          }))}
         />
       )}
       {tab === "layaways" && (
-        <MiniTable
+        <HistoryTable
           head={["Estado", "Total", "Anticipo", "Vence"]}
           empty="Aún no tiene apartados."
-          rows={layaways.map((l) => [
-            STATUS_LABELS[l.status],
-            formatMoney(Number(l.totalValue)),
-            formatMoney(Number(l.depositAmount)),
-            formatDay(l.expiresAt),
-          ])}
+          rows={layaways.map((l) => ({
+            key: l.id,
+            href: layawaysPath(customerName),
+            title: "Ver apartados",
+            cells: [
+              STATUS_LABELS[l.status],
+              formatMoney(Number(l.totalValue)),
+              formatMoney(Number(l.depositAmount)),
+              formatDay(l.expiresAt),
+            ],
+          }))}
         />
       )}
     </div>

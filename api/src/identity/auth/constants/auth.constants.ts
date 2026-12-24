@@ -7,8 +7,7 @@ export const AUTH_MESSAGES = {
 } as const;
 
 // httpOnly + secure + sameSite=strict: el token nunca es legible por JS (ni
-// con XSS). El client llama al API por ruta relativa (/api) en el mismo host,
-// así que sameSite=strict siempre viaja.
+// con XSS), y el cliente y la API se sirven bajo el mismo host de RepairOps.
 export const ACCESS_TOKEN_COOKIE = "accessToken";
 export const ACCESS_TOKEN_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -32,8 +31,28 @@ export const REFRESH_TOKEN_COOKIE_OPTIONS = {
 } as const;
 export const REFRESH_TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-// Enlace de verificación de correo: 24 horas, de un solo uso.
-export const EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// Vida absoluta de la sesión (OWASP M2): la rotación renueva el refresh de
+// 7 días, pero nunca más allá de 30 días desde el login original
+// (session_started_at en refresh_tokens, conservado en cada rotación). Al
+// pasar el límite, el refresh se rechaza y se revoca la familia: toca
+// volver a iniciar sesión con contraseña (y MFA si aplica).
+export const SESSION_ABSOLUTE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+// Código de verificación de correo: 1 hora, de un solo uso y atado al
+// usuario (OWASP M4: se verifica con correo + código, no solo el código).
+export const EMAIL_VERIFICATION_TOKEN_MAX_AGE_MS = 60 * 60 * 1000;
+
+// Intentos fallidos por código antes de quemarlo (OWASP M4): con 6 dígitos,
+// 5 intentos por código emitido hacen inviable adivinarlo; el rate limit por
+// IP queda como segunda barrera.
+export const EMAIL_VERIFICATION_MAX_ATTEMPTS = 5;
 
 // Enlace para restablecer contraseña: 1 hora, de un solo uso.
 export const PASSWORD_RESET_TOKEN_MAX_AGE_MS = 60 * 60 * 1000;
+
+// Token intermedio del login con MFA: tras la contraseña correcta y antes
+// del código, solo sirve para POST /auth/mfa/verify-login (claim `purpose`;
+// authMiddleware lo rechaza como access token). 5 minutos alcanzan para
+// abrir la app autenticadora sin dejar una credencial útil dando vueltas.
+export const MFA_CHALLENGE_PURPOSE = "mfa_login";
+export const MFA_CHALLENGE_MAX_AGE = "5m";

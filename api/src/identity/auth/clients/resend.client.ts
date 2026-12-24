@@ -65,7 +65,7 @@ function verificationEmailHtml(input: SendVerificationEmailInput): string {
                   </tr>
                 </table>
                 <p style="margin:0; color:${GRAY_500}; font-size:12px; line-height:18px; text-align:center;">
-                  Este código vence en 24 horas. Si no creaste una cuenta en RepairOps, ignora este correo.
+                  Este código vence en 1 hora. Si no creaste una cuenta en RepairOps, ignora este correo.
                 </p>
               </td>
             </tr>
@@ -85,7 +85,7 @@ function verificationEmailText(input: SendVerificationEmailInput): string {
     "",
     `O confirma con un clic: ${input.verifyUrl}`,
     "",
-    "Este código vence en 24 horas. Si no creaste una cuenta en RepairOps, ignora este correo.",
+    "Este código vence en 1 hora. Si no creaste una cuenta en RepairOps, ignora este correo.",
   ].join("\n");
 }
 

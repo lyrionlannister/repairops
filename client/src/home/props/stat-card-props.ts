@@ -8,4 +8,5 @@ export interface StatCardProps {
   label: string;
   value: string | number;
   trend?: Trend | null;
+  loading?: boolean;
 }

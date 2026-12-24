@@ -7,6 +7,7 @@ import { Customer } from "../entities/customer.entity.js";
 import { containsPattern } from "../../../core/database/like-pattern.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import type { LayawayFilters, LayawayListRow } from "../types/layaway-page.types.js";
+import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
 
 @singleton()
 export class LayawayDao extends TenantScopedDao<Layaway> {
@@ -50,6 +51,7 @@ export class LayawayDao extends TenantScopedDao<Layaway> {
       .andWhere(branchId ? "entity.localId = :branchId" : "1 = 1", { branchId })
       .andWhere(customerId ? "entity.customerId = :customerId" : "1 = 1", { customerId })
       .orderBy("entity.createdAt", "DESC")
+      .take(UNPAGED_LIST_LIMIT)
       .getMany();
   }
 }

@@ -16,7 +16,7 @@ export const TicketLeader: FC<TicketLeaderProps> = ({ label, value, bold }) => (
   <div style={{ display: "flex", alignItems: "baseline" }}>
     <span>{label}</span>
     <span style={{ flexGrow: 1, borderBottom: `1px dotted ${TICKET_BLACK}`, margin: "0 4px" }} />
-    <span style={{ fontWeight: bold ? 700 : 400 }}>{value}</span>
+    <span style={{ fontWeight: bold ? 700 : 600 }}>{value}</span>
   </div>
 );
 
@@ -59,9 +59,12 @@ export const ThermalTicket: FC<ThermalTicketProps> = ({
   return (
     <div
       style={{
-        width: `${widthMm}mm`,
+        width: `${s.printWidthMm}mm`,
+        printColorAdjust: "exact",
+        WebkitPrintColorAdjust: "exact",
         boxSizing: "border-box",
         fontFamily: "'IBM Plex Mono', 'Courier New', monospace",
+        fontWeight: 600,
         color: TICKET_BLACK,
         background: TICKET_WHITE,
         padding: s.pad,
@@ -129,7 +132,7 @@ export const ThermalTicket: FC<ThermalTicketProps> = ({
       />
 
       <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: wide ? 9 : 8, letterSpacing: wide ? 3 : 2, fontWeight: 500 }}>
+        <div style={{ fontSize: wide ? 9 : 8, letterSpacing: wide ? 3 : 2, fontWeight: 600 }}>
           {documentLabel}
         </div>
         <div

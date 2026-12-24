@@ -14,6 +14,7 @@ import { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 import { ensureFixtureTenant } from "../../../support/tenant-fixture.subscriber.js";
 import { makeUserRoleDao, makeAuditLogStub } from "../../../support/authz-deps.js";
+import { ensureSystemRoles } from "../../../support/staff.js";
 import { effectivePermissions } from "../../../../src/identity/authz/permissions.js";
 
 // Integration test against a real Postgres (same reasoning as
@@ -126,7 +127,13 @@ describe("CashService", () => {
       service.registerMovement({ cashSessionId: session.id, type: "expense", method: "efectivo", amount: 30 }),
     );
 
-    const owner = { userId: "1", roles: ["owner"], permissions: effectivePermissions(["owner"], false) };
+    const owner = {
+        userId: "1",
+        roles: ["owner"],
+        permissions: effectivePermissions(["owner"], false),
+        isOwner: true,
+        isPlatformAdmin: false,
+      };
     const summary = await runWithTenant(summaryTenant, () => service.getSummary(session.id), null, owner);
 
     expect(summary?.amountsHidden).toBe(false);
@@ -177,7 +184,10 @@ describe("CashService", () => {
         password: "x",
       }),
     );
-    await runWithTenant(authorizedTenant, () => makeUserRoleDao().replaceForUser(authorizer.id, ["owner"]));
+    const systemRoles = await ensureSystemRoles(AppDataSource, authorizedTenant);
+    await runWithTenant(authorizedTenant, () =>
+      makeUserRoleDao().replaceForUser(authorizer.id, [systemRoles.owner.id]),
+    );
     const session = await runWithTenant(authorizedTenant, () => service.openSession("1", 500));
 
     const closed = await runWithTenant(authorizedTenant, () =>
@@ -192,7 +202,13 @@ describe("CashService", () => {
   it("abre la caja y registra movimientos a nombre del usuario de la sesión", async () => {
     const actorTenant = `${tenantId}8`;
     await ensureFixtureTenant(AppDataSource, actorTenant);
-    const actor = { userId: "987654", roles: ["cashier"], permissions: new Set<string>() };
+    const actor = {
+      userId: "987654",
+      roles: ["cashier"],
+      permissions: new Set<string>(),
+      isOwner: false,
+      isPlatformAdmin: false,
+    };
     const asCashier = <T>(fn: () => Promise<T>) => runWithTenant(actorTenant, fn, null, actor);
 
     const session = await asCashier(() => service.openSession("1", 0));

@@ -9,6 +9,7 @@ import { flattenValidationErrors } from "../../../core/common/utils/validation-e
 import { BranchAccessService } from "../../../identity/branches/services/branch-access.service.js";
 import { sendError, queryString } from "../../../core/http/error-response.js";
 import { readPageQuery } from "../../../core/common/utils/page-query.js";
+import { BusinessError } from "../../../core/http/business-error.js";
 import type { SaleFilters } from "../types/sale-page.types.js";
 
 @singleton()
@@ -42,10 +43,15 @@ export class SaleController {
   };
 
   private async filtersOf(req: AuthenticatedRequest): Promise<SaleFilters> {
+    const saleNumber = queryString(req.query["saleNumber"]);
+    if (saleNumber !== undefined && !/^\d{1,9}$/.test(saleNumber)) {
+      throw new BusinessError("El folio de la venta debe ser un número entero", 400);
+    }
     return {
       branchId: await this.branchAccess.resolveReadBranch(queryString(req.query["branchId"])),
       customerId: queryString(req.query["customerId"]) || undefined,
       createdByEmployeeId: queryString(req.query["employeeId"]) || undefined,
+      saleNumber: saleNumber !== undefined ? Number(saleNumber) : undefined,
     };
   }
 
@@ -69,13 +75,13 @@ export class SaleController {
   create = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(CreateSaleDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
       }
       dto.localId = await this.branchAccess.resolveWriteBranch(dto.localId);
-      const sale = await this.service.create(dto, req.user!.roles ?? []);
+      const sale = await this.service.create(dto, req.user!.systemRoleKeys ?? []);
       res.status(201).json(sale);
     } catch (error) {
       sendError(res, error, 400);

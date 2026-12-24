@@ -7,7 +7,10 @@ import { CashMovementDao } from "../daos/cash-movement.dao.js";
 import { LocalService } from "../../../app_platform/local/services/local.service.js";
 import { UserDao } from "../../../identity/auth/daos/user.dao.js";
 import { UserRoleDao } from "../../../identity/auth/daos/user-role.dao.js";
-import { effectivePermissions } from "../../../identity/authz/permissions.js";
+import {
+  effectivePermissionsFromSets,
+  toPermissions,
+} from "../../../identity/authz/permissions.js";
 import { can, currentUserId } from "../../../identity/authz/access.js";
 import { CashSession } from "../entities/cash-session.entity.js";
 import {
@@ -132,7 +135,17 @@ export class CashService {
       const authorizerRoles = authorizer?.isActive
         ? await this.userRoleDao.findRolesOf(authorizer.id)
         : [];
-      if (!effectivePermissions(authorizerRoles, false).has("cash.authorize-variance")) {
+      const authorizerPermissions = effectivePermissionsFromSets(
+        [
+          toPermissions(
+            authorizerRoles.flatMap((role) =>
+              (role.rolePermissions ?? []).map((rolePermission) => rolePermission.permission),
+            ),
+          ),
+        ],
+        false,
+      );
+      if (!authorizerPermissions.has("cash.authorize-variance")) {
         throw new BusinessError(
           "Quien autoriza la diferencia debe poder autorizar diferencias de caja",
         );

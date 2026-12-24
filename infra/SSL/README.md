@@ -1,28 +1,34 @@
-# Certbot para app.kaltrafix.mx (DNS-01, detrás del tunel de Cloudflare)
+# Certificados de origen Cloudflare para RepairOps
 
-app.kaltrafix.mx entra por el tunel cloudflared, no por el puerto 80 del host, así que el challenge HTTP-01 clásico no sirve. Se usa DNS-01 con el plugin de Cloudflare: certbot crea un registro TXT temporal en la zona vía API, sin exponer ningún puerto nuevo.
+Una instancia de nginx sirve ambos países: los dominios raíz entregan las landings, `www` redirige al dominio raíz y `app.` sirve el cliente y la API. HTTPS termina en Cloudflare y el túnel se conecta a nginx por HTTPS.
 
-## Alta inicial (una sola vez)
+## Generar certificados
 
-1. Crear el token en Cloudflare: dash.cloudflare.com → perfil → API Tokens → Create Token → plantilla "Edit zone DNS", scope solo a la zona `kaltrafix.mx`.
-2. `cp infra/SSL/cloudflare.ini.example infra/SSL/cloudflare.ini` y pegar el token en `dns_cloudflare_api_token`. Hacerlo antes de cualquier `podman compose up` que incluya `certbot`: el bind mount de un archivo que no existe crea una carpeta vacía con ese nombre en vez de fallar.
-3. Emitir el certificado:
+En Cloudflare → SSL/TLS → Origin Server → Create Certificate, genera un certificado por zona con RSA 2048 y estos hostnames:
 
-   ```bash
-   podman compose run --rm --entrypoint "certbot certonly --dns-cloudflare --dns-cloudflare-credentials /etc/letsencrypt/cloudflare.ini --dns-cloudflare-propagation-seconds 30 -d app.kaltrafix.mx --email TU_EMAIL --agree-tos --non-interactive" certbot
-   ```
+- `repairops.com.mx` y `*.repairops.com.mx`
+- `repairops.com.co` y `*.repairops.com.co`
 
-4. Levantar certbot (ahora sí con el loop de renovación por defecto) y recargar nginx para que monte el volumen `certbot_certs` y tome `infra/nginx/conf.d/prod-tunnel.conf`:
+Guarda cada certificado y su clave privada localmente en estas rutas, sin subirlos al repositorio:
 
-   ```bash
-   podman compose up -d certbot
-   podman compose up -d --force-recreate nginx
-   ```
+- `infra/nginx/certs/cloudflare/repairops.com.mx/fullchain.pem`
+- `infra/nginx/certs/cloudflare/repairops.com.mx/privkey.pem`
+- `infra/nginx/certs/cloudflare/repairops.com.co/fullchain.pem`
+- `infra/nginx/certs/cloudflare/repairops.com.co/privkey.pem`
 
-## Cloudflare: ingress del tunel
+La carpeta `infra/nginx/certs` está excluida de Git. No compartas ni registres las claves privadas.
 
-En Zero Trust → Networks → Tunnels → repairops → Public Hostname, el hostname `app.kaltrafix.mx` tiene que apuntar a `https://nginx:443` (no `http://nginx:80` como dev.kaltrafix.mx), con "No TLS Verify" apagado — el cert de Let's Encrypt ya es de una CA pública, cloudflared lo valida solo.
+## Public Hostnames del túnel
 
-## Renovación
+En Zero Trust → Networks → Tunnels → `repairops` → Public Hostname, configura los seis hostnames de RepairOps para usar `https://nginx:443`. Activa **No TLS Verify** en las opciones TLS del origen: Cloudflare Origin CA no es una CA pública que `cloudflared` confíe por defecto.
 
-El servicio `certbot` del compose corre `certbot renew --quiet` cada 12h con el mismo plugin DNS, sin intervención manual mientras el token no se revoque.
+En `app.repairops.com.mx` y `app.repairops.com.co`, no sobrescribas el Host header con el dominio de otro servicio; si lo configuras, debe coincidir con el hostname público correspondiente. No mantengas una ruta `app.kaltrafix.mx`; la raíz `kaltrafix.mx` es independiente y no se modifica.
+
+## Aplicar y verificar
+
+Cuando estén guardados los cuatro archivos, recrea nginx:
+
+```bash
+podman compose up -d --force-recreate nginx
+podman compose ps nginx api
+```

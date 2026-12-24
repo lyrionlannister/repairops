@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { useToast } from "./use-toast";
 import { apiErrorText } from "../utils/api-error";
+import { takePrefetched } from "../utils/prefetch";
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -15,7 +16,9 @@ const sendRequest = async (url: string, options: RequestInit = {}) => {
 // toda la familia de tokens (el usuario quedaría deslogueado).
 let refreshPromise: Promise<boolean> | null = null;
 
-const tryRefreshSession = async (): Promise<boolean> => {
+// Exportada para el socket de chats: al expirar el access token el servidor
+// cierra el socket (4401) y hay que renovar la cookie antes de reconectar.
+export const tryRefreshSession = async (): Promise<boolean> => {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
@@ -38,7 +41,12 @@ const tryRefreshSession = async (): Promise<boolean> => {
 // cualquier metodo). Excepciones: chats/notificaciones son alta frecuencia o
 // polling, y logout redirige solo, asi que unicamente avisa errores.
 const SILENT_PREFIXES = ["/chats", "/notifications"];
-const SILENT_SUCCESS_PREFIXES = ["/auth/logout", "/auth/forgot-password", "/auth/reset-password"];
+const SILENT_SUCCESS_PREFIXES = [
+  "/auth/logout",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+  "/auth/mfa/enroll/start",
+];
 
 // Solo las rutas donde un 401 es un fallo real de credenciales. /auth/users/me
 // y /auth/employees si renuevan: antes todo /auth/* quedaba fuera, y al vencer
@@ -46,6 +54,7 @@ const SILENT_SUCCESS_PREFIXES = ["/auth/logout", "/auth/forgot-password", "/auth
 // usuario activo aunque su refresh token siguiera vigente.
 const NO_REFRESH_PREFIXES = [
   "/auth/login",
+  "/auth/mfa/verify-login",
   "/auth/register",
   "/auth/refresh",
   "/auth/logout",
@@ -63,6 +72,12 @@ const SUCCESS_TITLE: Record<string, string> = {
 
 const SPECIFIC_TITLE: Array<[RegExp, string]> = [
   [/^\/auth\/login/, "Sesión iniciada"],
+  [/^\/auth\/mfa\/verify-login/, "Sesión iniciada"],
+  [/^\/auth\/mfa\/enroll\/confirm/, "Verificación en dos pasos activada"],
+  [/^\/auth\/mfa\/disable/, "Verificación en dos pasos desactivada"],
+  [/^\/auth\/mfa\/recovery-codes\/regenerate/, "Códigos de recuperación regenerados"],
+  [/^\/auth\/users\/.+\/mfa\/reset/, "Verificación en dos pasos reseteada"],
+  [/^\/platform\/users\/.+\/mfa\/reset/, "Verificación en dos pasos reseteada"],
   [/^\/auth\/register/, "Registro completado"],
   [/^\/cash\/sessions\/[^/]+\/close/, "Caja cerrada"],
   [/^\/cash\/sessions(\?|$)/, "Caja abierta"],
@@ -122,7 +137,10 @@ export const useApiClient = () => {
       // que armar, solo pedirle al navegador que la mande.
       let response: Response;
       try {
-        response = await sendRequest(url, { ...options, credentials: "include" });
+        const prefetched = method === "GET" && !options.body ? takePrefetched(endpoint) : null;
+        response = prefetched
+          ? await prefetched.catch(() => sendRequest(url, { ...options, credentials: "include" }))
+          : await sendRequest(url, { ...options, credentials: "include" });
       } catch (error) {
         if (notify)
           showToast({
@@ -186,6 +204,10 @@ export const useApiClient = () => {
           // que confirme el enlace o pida uno nuevo, lo manda directo ahí.
           if ((body as { code?: string }).code === "email_unverified") {
             navigate("/identity/verify-email", { replace: true });
+          } else if ((body as { code?: string }).code === "mfa_enrollment_required") {
+            // Privilegiado sin enrolar con la obligatoriedad activa (ver
+            // tenant.middleware.ts): a enrolar antes de seguir.
+            navigate("/identity/mfa-enroll", { replace: true });
           } else {
             showToast({
               title: "No se pudo completar la acción",

@@ -4,23 +4,32 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { ImportStagingService } from "../services/import-staging.service.js";
 import { triggerImportStagingWorkflow } from "../trigger-workflow.js";
+import { N8nTenantTokenService } from "../../../messaging/n8n/services/n8n-tenant-token.service.js";
 import { UpdateStagingRowsDto } from "../dtos/update-staging-rows.dto.js";
 import { ImportStagingCallbackDto } from "../dtos/import-staging-callback.dto.js";
 import { ImportStagingProgressDto } from "../dtos/import-staging-progress.dto.js";
 import { flattenValidationErrors } from "../../../core/common/utils/validation-errors.js";
 import { sendError } from "../../../core/http/error-response.js";
 import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
+import { detectFileKind, isValidXlsx } from "../../../core/common/utils/file-content.js";
 import type { AuthenticatedRequest } from "../../../identity/auth/middlewares/auth.middleware.js";
 import type { StagingRecord } from "../types.js";
 
 const SUPPORTED_EXTENSIONS = /\.(pdf|xlsx|xls)$/i;
+// Tope de tamaño descomprimido del xlsx antes de reenviarlo a n8n (OWASP
+// M8): la subida ya está acotada a 20 MB en la ruta; esto corta el zip bomb
+// que se expande del otro lado.
+const MAX_XLSX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
 const SSE_POLL_MS = 700;
 const SSE_HEARTBEAT_MS = 15_000;
 const SSE_TIMEOUT_MS = 10 * 60 * 1000;
 
 @singleton()
 export class ImportStagingController {
-  constructor(private service: ImportStagingService) {}
+  constructor(
+    private service: ImportStagingService,
+    private n8nTenantTokenService: N8nTenantTokenService,
+  ) {}
 
   upload = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -35,10 +44,26 @@ export class ImportStagingController {
       }
 
       const fileName = typeof req.query.fileName === "string" ? req.query.fileName : "";
-      if (!SUPPORTED_EXTENSIONS.test(fileName)) {
+      const extension = SUPPORTED_EXTENSIONS.exec(fileName)?.[1]?.toLowerCase();
+      if (!extension) {
         res
           .status(400)
           .json({ error: "Formato no soportado: sube un PDF o un Excel (.xlsx, .xls)" });
+        return;
+      }
+
+      // El contenido real debe coincidir con la extensión declarada (OWASP
+      // M8): antes bastaba renombrar cualquier binario a .pdf/.xlsx para que
+      // llegara tal cual a n8n. xlsx además debe ser un zip con workbook y
+      // tamaño descomprimido acotado.
+      const kind = detectFileKind(req.body);
+      const contentMatches =
+        kind === extension &&
+        (kind !== "xlsx" || isValidXlsx(req.body, MAX_XLSX_UNCOMPRESSED_BYTES));
+      if (!contentMatches) {
+        res.status(400).json({
+          error: "El contenido del archivo no coincide con su extensión (PDF o Excel .xlsx/.xls)",
+        });
         return;
       }
 
@@ -59,12 +84,16 @@ export class ImportStagingController {
       }
 
       try {
+        // Token efímero del tenant para el callback (OWASP M1): ya no viaja
+        // el secreto global en el formulario.
+        const internalToken = await this.n8nTenantTokenService.issueImportToken(tenantId);
         await triggerImportStagingWorkflow({
           tenantId,
           tenantPublicId,
           importId,
           fileName,
           fileBuffer: req.body,
+          internalToken,
         });
       } catch (error) {
         console.error("[import-staging] Error disparando workflow n8n:", error);
@@ -161,7 +190,7 @@ export class ImportStagingController {
   updateRows = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(UpdateStagingRowsDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
@@ -198,14 +227,14 @@ export class ImportStagingController {
   progress = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(ImportStagingProgressDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
       }
-      // El tenant es el del header X-Tenant-Public-Id (ya validado por
-      // requireTenantFromHeader); el tenantId del body solo se acepta si
-      // coincide con ese tenant, nunca se confía en el body solo.
+      // El tenant es el dueño del token interno (OWASP M1); el tenantId del
+      // body solo se acepta si coincide con ese tenant, nunca se confía en
+      // el body solo.
       const tenantId = getCurrentTenantId();
       if (dto.tenantId !== tenantId) {
         res
@@ -223,7 +252,7 @@ export class ImportStagingController {
   callback = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(ImportStagingCallbackDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
@@ -232,9 +261,9 @@ export class ImportStagingController {
         res.status(400).json({ error: "Se requiere rows o error" });
         return;
       }
-      // El tenant es el del header X-Tenant-Public-Id (ya validado por
-      // requireTenantFromHeader); el tenantId del body solo se acepta si
-      // coincide con ese tenant, nunca se confía en el body solo.
+      // El tenant es el dueño del token interno (OWASP M1); el tenantId del
+      // body solo se acepta si coincide con ese tenant, nunca se confía en
+      // el body solo.
       const tenantId = getCurrentTenantId();
       if (dto.tenantId !== tenantId) {
         res

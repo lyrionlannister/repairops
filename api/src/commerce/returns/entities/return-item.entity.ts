@@ -11,6 +11,7 @@ import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 // dentro de la transaccion), no en una constraint de DB.
 @Entity("return_items")
 @Index("IDX_return_items_tenant", ["tenantId"])
+@Index("IDX_return_items_devolucion", ["returnId"])
 export class ReturnItem extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;

@@ -5,6 +5,7 @@ import {
   ShieldCheck,
   MessagesSquare,
   Users,
+  KeyRound,
   Wrench,
   Store,
   Boxes,
@@ -16,6 +17,8 @@ import {
   Users2,
   BarChart3,
   TrendingUp,
+  Activity,
+  MessageCircle,
 } from "lucide-react";
 
 // Orden de grupos = orden de aparición aquí (ver aside-menu.tsx). Dentro de cada
@@ -159,6 +162,14 @@ export const signInNavbarItems: NavItem[] = [
     new: false,
   },
   {
+    name: "Roles",
+    icon: <KeyRound className="w-5 h-5" />,
+    path: "/identity/roles",
+    permissions: ["roles.read"],
+    group: "Administración",
+    new: false,
+  },
+  {
     name: "Mensajería",
     icon: <Megaphone className="w-5 h-5" />,
     group: "Administración",
@@ -185,6 +196,22 @@ export const signInNavbarItems: NavItem[] = [
     icon: <TrendingUp className="w-5 h-5" />,
     path: "/platform/billing",
     permissions: ["platform.tenants.read"],
+    group: "Plataforma",
+    new: false,
+  },
+  {
+    name: "Salud del sistema",
+    icon: <Activity className="w-5 h-5" />,
+    path: "/platform/monitoring",
+    permissions: ["platform.monitoring.read"],
+    group: "Plataforma",
+    new: false,
+  },
+  {
+    name: "WhatsApp de plataforma",
+    icon: <MessageCircle className="w-5 h-5" />,
+    path: "/platform/whatsapp",
+    permissions: ["platform.integrations.manage"],
     group: "Plataforma",
     new: false,
   },

@@ -6,7 +6,10 @@ import AppDataSource from "../../../../src/core/config/data-source.js";
 import { User } from "../../../../src/identity/auth/entities/user.entity.js";
 import { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
 import { AuthService } from "../../../../src/identity/auth/services/auth.service.js";
-import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
+import { EmployeeService } from "../../../../src/identity/auth/services/employee.service.js";
+import type { TenantRegistrationService } from "../../../../src/identity/auth/services/tenant-registration.service.js";
+import type { SessionService } from "../../../../src/identity/auth/services/session.service.js";
+import type { EmailVerificationService } from "../../../../src/identity/auth/services/email-verification.service.js";
 import { Local } from "../../../../src/app_platform/local/entities/local.entity.js";
 import { LocalDao } from "../../../../src/app_platform/local/daos/local.dao.js";
 import { LocalService } from "../../../../src/app_platform/local/services/local.service.js";
@@ -23,8 +26,8 @@ import { RepairNoteServiceTypeDao } from "../../../../src/commerce/repair-notes/
 import { ServiceType } from "../../../../src/commerce/service-types/entities/service-type.entity.js";
 import { ServiceTypeDao } from "../../../../src/commerce/service-types/daos/service-type.dao.js";
 import { RepairNoteService } from "../../../../src/commerce/repair-notes/services/repair-note.service.js";
-import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp-official/services/whatsapp-account.service.js";
-import type { WhatsappNotificationQueueService } from "../../../../src/messaging/whatsapp-official/services/whatsapp-notification-queue.service.js";
+import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
+import type { WhatsappNoteStatusNotifier } from "../../../../src/messaging/whatsapp/services/whatsapp-note-status-notifier.service.js";
 import { InventoryItem } from "../../../../src/commerce/inventory/entities/inventory-item.entity.js";
 import { InventoryMovement } from "../../../../src/commerce/inventory/entities/inventory-movement.entity.js";
 import { InventoryItemDao } from "../../../../src/commerce/inventory/daos/inventory-item.dao.js";
@@ -107,13 +110,19 @@ describe("repair-note routes: permisos por rol (modulo Taller)", () => {
       inventoryReservationService,
       new RepairNotePaymentDao(AppDataSource.getRepository(RepairNotePayment)),
       new RepairNoteDeviceDao(AppDataSource.getRepository(RepairNoteDevice)),
-      { notifyStatusChange: async () => {} } as unknown as WhatsappNotificationQueueService,
+      { notifyStatusChange: async () => {} } as unknown as WhatsappNoteStatusNotifier,
       new InventoryItemDao(AppDataSource.getRepository(InventoryItem)),
       new PriceListDao(AppDataSource.getRepository(PriceListItem)),
     );
+    // Solo se ejercita getEmployeeName (EmployeeService); el resto de la
+    // fachada va vacío.
     const authService = new AuthService(
-      new UserDao(AppDataSource.getRepository(User)),
-      AppDataSource.getRepository(Tenant),
+      {} as TenantRegistrationService,
+      new (EmployeeService as new (...args: unknown[]) => EmployeeService)(
+        new UserDao(AppDataSource.getRepository(User)),
+      ),
+      {} as SessionService,
+      {} as EmailVerificationService,
     );
     const controller = new RepairNoteController(
       repairNoteService,
@@ -253,6 +262,50 @@ describe("repair-note routes: permisos por rol (modulo Taller)", () => {
       .delete(`/repair-notes/${noteId}`)
       .set("Authorization", `Bearer ${cashierToken}`);
     expect(deleteRes.status).toBe(403);
+  });
+
+  // Regresión OWASP A1 (mass-assignment): tenantId/id/controlNumber/
+  // publicRef en el body no mueven la nota a otro taller ni le cambian la
+  // identidad; el DTO con whitelist los descarta y el PATCH legítimo pasa.
+  it("un PATCH con tenantId ajeno no mueve la nota de taller", async () => {
+    const ownerToken = tokenFor("owner");
+
+    const createRes = await request(app)
+      .post("/repair-notes")
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ ...newNotePayload(), tenantId: "999999999", controlNumber: 999999 });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.controlNumber).not.toBe(999999);
+    const noteId = createRes.body.id;
+    const controlNumber = createRes.body.controlNumber;
+    const publicRef = createRes.body.publicRef;
+
+    const updateRes = await request(app)
+      .patch(`/repair-notes/${noteId}`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({
+        technicianNotes: "Diagnóstico",
+        tenantId: "999999999",
+        id: "999999999",
+        publicId: "00000000-0000-4000-8000-000000000099",
+        controlNumber: 999999,
+        publicRef: "HACKEADO",
+      });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.technicianNotes).toBe("Diagnóstico");
+    expect(updateRes.body.controlNumber).toBe(controlNumber);
+    expect(updateRes.body.publicRef).toBe(publicRef);
+
+    const readRes = await request(app)
+      .get(`/repair-notes/${noteId}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(readRes.status).toBe(200);
+
+    const rows = await AppDataSource.query(
+      `SELECT tenant_id::text AS "tenantId" FROM repair_notes WHERE numero_control = $1 AND tenant_id = $2`,
+      [controlNumber, tenantId],
+    );
+    expect(rows).toHaveLength(1);
   });
 
   it("rejects requests without a valid token", async () => {

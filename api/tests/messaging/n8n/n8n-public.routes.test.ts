@@ -1,21 +1,27 @@
 import "reflect-metadata";
 import express from "express";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import AppDataSource from "../../../src/core/config/data-source.js";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { getCurrentTenantId } from "../../../src/core/tenancy/tenant-context.js";
+import { createN8nPublicRouter } from "../../../src/messaging/n8n/n8n-public.routes.js";
 import {
   TENANT_PUBLIC_ID_HEADER,
-  createN8nPublicRouter,
-} from "../../../src/messaging/n8n/n8n-public.routes.js";
+  createRequireN8nTenantToken,
+} from "../../../src/messaging/n8n/n8n-auth.middleware.js";
+import { N8nTenantTokenService } from "../../../src/messaging/n8n/services/n8n-tenant-token.service.js";
+import { hashN8nToken } from "../../../src/messaging/n8n/utils/safe-equal.js";
+import type { TenantN8nTokenDao } from "../../../src/messaging/n8n/daos/tenant-n8n-token.dao.js";
+import type { Repository } from "typeorm";
+import type { Tenant } from "../../../src/core/tenancy/entities/tenant.entity.js";
+import type { AuditLogService } from "../../../src/core/audit/services/audit-log.service.js";
 import type { MessageTemplateDao } from "../../../src/messaging/message-templates/daos/message-template.dao.js";
 import type { PriceListDao } from "../../../src/commerce/price-list/daos/price-list.dao.js";
 import type { RepairNoteDao } from "../../../src/commerce/repair-notes/daos/repair-note.dao.js";
 import type { RepairNoteDeviceDao } from "../../../src/commerce/repair-notes/daos/repair-note-device.dao.js";
 
-// El tenant ya no viaja en la URL: estas rutas se prueban con el header
-// X-Tenant-Public-Id y la resolución contra la base mockeada (sin Postgres).
-const INTERNAL_TOKEN = "test-internal-token";
+// OWASP M1: el tenant se deriva del token interno POR TENANT, no del
+// header ni de la URL. El header X-Tenant-Public-Id solo es chequeo cruzado.
+const INTERNAL_TOKEN = "ro_n8n_token-del-taller";
 const TENANT_PUBLIC_ID = "11111111-1111-4111-8111-111111111111";
 const TENANT_INTERNAL_ID = "42";
 
@@ -60,32 +66,47 @@ const repairNoteDeviceDao = {
     ]),
 } as unknown as RepairNoteDeviceDao;
 
-describe("n8n public routes: tenant por header, no por URL", () => {
+describe("n8n public routes: tenant derivado del token, no del header", () => {
   let app: express.Express;
-  let previousToken: string | undefined;
 
   beforeAll(() => {
-    previousToken = process.env.N8N_INTERNAL_TOKEN;
-    process.env.N8N_INTERNAL_TOKEN = INTERNAL_TOKEN;
-    // Solo el public_id conocido resuelve a un tenant; cualquier otro, no.
-    vi.spyOn(AppDataSource, "query").mockImplementation(
-      async (_sql: string, params?: unknown[]) => {
-        const publicId = Array.isArray(params) ? params[0] : undefined;
-        return publicId === TENANT_PUBLIC_ID ? [{ id: TENANT_INTERNAL_ID }] : [];
-      },
-    );
+    const tokenDao = {
+      findByTokenHash: vi.fn(async (hash: string) =>
+        hash === hashN8nToken(INTERNAL_TOKEN)
+          ? {
+              id: "1",
+              tenantId: TENANT_INTERNAL_ID,
+              tokenHash: hash,
+              purpose: "workflow",
+              expiresAt: null,
+              revokedAt: null,
+            }
+          : null,
+      ),
+      touchLastUsed: vi.fn().mockResolvedValue(undefined),
+    } as unknown as TenantN8nTokenDao;
+    const tenantRepository = {
+      findOneBy: vi.fn(async ({ publicId }: { publicId: string }) =>
+        publicId === TENANT_PUBLIC_ID
+          ? { id: TENANT_INTERNAL_ID, publicId }
+          : { id: "99", publicId },
+      ),
+    } as unknown as Repository<Tenant>;
+    const tokenService = new N8nTenantTokenService(tokenDao, tenantRepository, {
+      record: vi.fn(),
+    } as unknown as AuditLogService);
     app = express();
     app.use(express.json());
     app.use(
       "/n8n",
-      createN8nPublicRouter(messageTemplateDao, priceListDao, repairNoteDao, repairNoteDeviceDao),
+      createN8nPublicRouter(
+        messageTemplateDao,
+        priceListDao,
+        repairNoteDao,
+        repairNoteDeviceDao,
+        createRequireN8nTenantToken(tokenService),
+      ),
     );
-  });
-
-  afterAll(() => {
-    if (previousToken === undefined) delete process.env.N8N_INTERNAL_TOKEN;
-    else process.env.N8N_INTERNAL_TOKEN = previousToken;
-    vi.restoreAllMocks();
   });
 
   afterEach(() => {
@@ -96,7 +117,7 @@ describe("n8n public routes: tenant por header, no por URL", () => {
   const authed = (req: request.Test) =>
     req.set("X-Internal-Token", INTERNAL_TOKEN).set(TENANT_PUBLIC_ID_HEADER, TENANT_PUBLIC_ID);
 
-  it("sin secreto compartido rechaza con 401", async () => {
+  it("sin token rechaza con 401", async () => {
     const res = await request(app)
       .get("/n8n/message-templates/saludo")
       .set(TENANT_PUBLIC_ID_HEADER, TENANT_PUBLIC_ID);
@@ -104,15 +125,29 @@ describe("n8n public routes: tenant por header, no por URL", () => {
     expect(messageTemplateDao.findByKey).not.toHaveBeenCalled();
   });
 
-  it("con secreto pero sin header de tenant rechaza con 401", async () => {
+  it("con el token del taller y sin header entra: el tenant sale del token", async () => {
     const res = await request(app)
       .get("/n8n/message-templates/saludo")
       .set("X-Internal-Token", INTERNAL_TOKEN);
-    expect(res.status).toBe(401);
-    expect(messageTemplateDao.findByKey).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(capturedTenantId).toBe(TENANT_INTERNAL_ID);
   });
 
-  it("con header de tenant inexistente rechaza con 401", async () => {
+  it("el secreto global viejo sin bandera legacy rechaza con 401", async () => {
+    process.env.N8N_INTERNAL_TOKEN = "secreto-global-viejo";
+    try {
+      const res = await request(app)
+        .get("/n8n/message-templates/saludo")
+        .set("X-Internal-Token", "secreto-global-viejo")
+        .set(TENANT_PUBLIC_ID_HEADER, TENANT_PUBLIC_ID);
+      expect(res.status).toBe(401);
+      expect(messageTemplateDao.findByKey).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.N8N_INTERNAL_TOKEN;
+    }
+  });
+
+  it("con token de un taller y header de otro rechaza con 401", async () => {
     const res = await request(app)
       .get("/n8n/message-templates/saludo")
       .set("X-Internal-Token", INTERNAL_TOKEN)
@@ -130,7 +165,7 @@ describe("n8n public routes: tenant por header, no por URL", () => {
     expect(messageTemplateDao.findByKey).not.toHaveBeenCalled();
   });
 
-  it("con secreto y tenant válido resuelve el template y deja el tenant en contexto", async () => {
+  it("con token y header coincidente resuelve el template y deja el tenant en contexto", async () => {
     const res = await authed(request(app).get("/n8n/message-templates/saludo"));
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ key: "saludo", text: "Hola {{nombre}}" });
@@ -147,7 +182,7 @@ describe("n8n public routes: tenant por header, no por URL", () => {
     expect(res.status).toBe(400);
   });
 
-  it("GET /products/search devuelve los productos del tenant del header", async () => {
+  it("GET /products/search devuelve los productos del tenant del token", async () => {
     const res = await authed(request(app).get("/n8n/products/search").query({ model: "A52" }));
     expect(res.status).toBe(200);
     expect(res.body).toEqual([

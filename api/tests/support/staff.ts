@@ -1,8 +1,38 @@
-import jwt from "jsonwebtoken";
-import { requireJwtSecret } from "../../src/identity/auth/jwt-secret.js";
+import { signJwt } from "../../src/identity/auth/jwt-secret.js";
 import type { UserRole } from "../../src/identity/auth/entities/user.entity.js";
+import {
+  ROLE_PERMISSIONS,
+  SYSTEM_ROLE_KEYS,
+  SYSTEM_ROLE_SEED,
+} from "../../src/identity/authz/permissions.js";
 
 type Queryable = { query(sql: string, params?: unknown[]): Promise<any> };
+
+// Siembra los 4 roles del sistema de un tenant fixture con sus permisos, igual
+// que la migración/registro en producción. Devuelve id y publicId por clave.
+export async function ensureSystemRoles(
+  ds: Queryable,
+  tenantId: string,
+): Promise<Record<string, { id: string; publicId: string }>> {
+  const result: Record<string, { id: string; publicId: string }> = {};
+  for (const key of SYSTEM_ROLE_KEYS) {
+    const seed = SYSTEM_ROLE_SEED[key];
+    const [{ id, publicId }] = await ds.query(
+      `INSERT INTO roles (tenant_id, nombre, slug, descripcion, es_sistema, clave_sistema)
+       VALUES ($1, $2, $3, $4, true, $5)
+       ON CONFLICT (tenant_id, slug) DO UPDATE SET nombre = EXCLUDED.nombre
+       RETURNING id::text AS id, public_id::text AS "publicId"`,
+      [tenantId, seed.name, seed.slug, seed.description, key],
+    );
+    result[key] = { id, publicId };
+    await ds.query(
+      `INSERT INTO role_permissions (role_id, permission)
+       SELECT $1, unnest($2::text[]) ON CONFLICT (role_id, permission) DO NOTHING`,
+      [id, [...ROLE_PERMISSIONS[key]]],
+    );
+  }
+  return result;
+}
 
 // Para pruebas de rutas: crea (bajo un tenant fixture) una sucursal real y un usuario por rol
 // (cada uno con ese único rol en user_roles).
@@ -18,6 +48,7 @@ export async function setupStaff(
   tokens: Record<string, string>;
   userIds: Record<string, string>;
   userPublicIds: Record<string, string>;
+  rolePublicIds: Record<string, string>;
 }> {
   await ds.query(
     `INSERT INTO tenants (id, nombre, country, billing_provider, currency) VALUES ($1, 'test-fixture', 'MX', 'stripe', 'MXN') ON CONFLICT (id) DO NOTHING`,
@@ -27,6 +58,7 @@ export async function setupStaff(
     `SELECT public_id::text AS "publicId" FROM tenants WHERE id = $1`,
     [tenantId],
   );
+  const systemRoles = await ensureSystemRoles(ds, tenantId);
   const [{ id: branchId, publicId: branchPublicId }] = await ds.query(
     `INSERT INTO branches (tenant_id, nombre) VALUES ($1, 'Sucursal de prueba')
      RETURNING id::text AS id, public_id::text AS "publicId"`,
@@ -44,11 +76,10 @@ export async function setupStaff(
        VALUES ($1, 'Test', $2, $3, 'x', CURRENT_TIMESTAMP) RETURNING id::text AS id, public_id::text AS "publicId"`,
       [tenantId, role, `${role}.${tenantId}@test.local`],
     );
-    await ds.query(`INSERT INTO user_roles (tenant_id, user_id, role) VALUES ($1, $2, $3)`, [
-      tenantId,
-      id,
-      role,
-    ]);
+    await ds.query(
+      `INSERT INTO user_roles (tenant_id, user_id, role, role_id) VALUES ($1, $2, $3, $4)`,
+      [tenantId, id, role, systemRoles[role].id],
+    );
     if (role !== "owner") {
       await ds.query(
         `INSERT INTO user_branches (tenant_id, user_id, branch_id, is_primary) VALUES ($1, $2, $3, true)`,
@@ -57,10 +88,19 @@ export async function setupStaff(
     }
     userIds[role] = id;
     userPublicIds[role] = publicId;
-    tokens[role] = jwt.sign(
+    tokens[role] = signJwt(
       { id: publicId, email: `${role}@x.com`, tenantId: tenantPublicId },
-      requireJwtSecret(),
+      "15m",
     );
   }
-  return { branchId, branchPublicId, tokens, userIds, userPublicIds };
+  return {
+    branchId,
+    branchPublicId,
+    tokens,
+    userIds,
+    userPublicIds,
+    rolePublicIds: Object.fromEntries(
+      Object.entries(systemRoles).map(([key, role]) => [key, role.publicId]),
+    ),
+  };
 }

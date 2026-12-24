@@ -1,12 +1,7 @@
 import type { LucideIcon } from "lucide-react";
-import type { Permission, UserRole } from "@common/types/auth/permission";
+import type { Permission } from "@common/types/auth/permission";
 
 export type TenantPermission = Exclude<Permission, `platform.${string}`>;
-
-export interface RoleCatalogEntry {
-  role: UserRole;
-  permissions: TenantPermission[];
-}
 
 export interface PermissionGroup {
   key: string;

@@ -17,12 +17,12 @@ import { PresenceService } from "../services/presence.service.js";
 import { RegisterUserDto } from "../dtos/register-user.dto.js";
 import { LoginUserDto } from "../dtos/login-user.dto.js";
 import { VerifyEmailDto } from "../dtos/verify-email.dto.js";
+import { MfaVerifyLoginDto } from "../dtos/mfa-verify-login.dto.js";
 import { CreateEmployeeDto } from "../dtos/create-employee.dto.js";
 import { UpdateEmployeeDto } from "../dtos/update-employee.dto.js";
 import type { AuthenticatedRequest } from "../middlewares/auth.middleware.js";
 import { readCookie } from "../middlewares/auth.middleware.js";
 import { sendError } from "../../../core/http/error-response.js";
-import { requestHost } from "../../../core/http/request-host.js";
 
 // Escribe el par de sesión: access de 15 min + refresh de 7 días (ambos
 // httpOnly). El cliente renueva solo con POST /auth/refresh.
@@ -52,7 +52,7 @@ export class AuthController {
   register = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(RegisterUserDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
 
       if (errors.length > 0) {
         const messages = getValidationMessages(errors);
@@ -60,7 +60,11 @@ export class AuthController {
         return;
       }
 
-      const { owner, token, refreshToken } = await this.authService.register(dto, requestHost(req));
+      const { owner, token, refreshToken } = await this.authService.register(
+        dto,
+        req.ip,
+        req.get("host"),
+      );
 
       // Auto-login: el owner entra directo al onboarding de planes sin
       // pasar otra vez por /login (mismo mecanismo de cookie que login).
@@ -90,7 +94,7 @@ export class AuthController {
   createEmployee = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(CreateEmployeeDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
 
       if (errors.length > 0) {
         const messages = getValidationMessages(errors);
@@ -109,7 +113,7 @@ export class AuthController {
     try {
       const id = req.params["id"] as string;
       const dto = plainToInstance(UpdateEmployeeDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
 
       if (errors.length > 0) {
         const messages = getValidationMessages(errors);
@@ -141,8 +145,14 @@ export class AuthController {
     }
   };
 
-  listRoles = (_req: Request, res: Response): void => {
-    res.status(200).json(this.authService.listRoles());
+  // Roles del tenant (dinámicos) para poblar los checkboxes de roles en
+  // el front. La gestión (crear/editar/borrar) vive en GET /roles.
+  listRoles = async (_req: Request, res: Response): Promise<void> => {
+    try {
+      res.status(200).json(await this.authService.listRoles());
+    } catch (error) {
+      sendError(res, error, 500, "No se pudieron cargar los roles");
+    }
   };
 
   listEmployees = async (_req: Request, res: Response): Promise<void> => {
@@ -171,7 +181,7 @@ export class AuthController {
   login = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(LoginUserDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
 
       if (errors.length > 0) {
         const messages = getValidationMessages(errors);
@@ -179,18 +189,46 @@ export class AuthController {
         return;
       }
 
-      const { user, token, refreshToken } = await this.authService.login(dto);
+      const result = await this.authService.login(dto, req.ip);
+
+      // Con MFA enrolado todavía no hay sesión: el front pide el código y
+      // lo manda a /auth/mfa/verify-login con este token intermedio.
+      if ("mfaRequired" in result) {
+        res.status(200).json({ mfaRequired: true, challengeToken: result.challengeToken });
+        return;
+      }
 
       // httpOnly: el token nunca llega al JSON ni es legible por JS (OWASP
       // Session Management Cheat Sheet) -- viaja solo por Set-Cookie.
-      setSessionCookies(res, token, refreshToken);
+      setSessionCookies(res, result.token, result.refreshToken);
 
       res.status(200).json({
         message: AUTH_MESSAGES.LOGIN_SUCCESS,
-        user,
+        user: result.user,
       });
     } catch (error) {
       sendError(res, error, 401, AUTH_MESSAGES.LOGIN_ERROR);
+    }
+  };
+
+  // Segundo paso del login con MFA: token intermedio + código. Recién acá
+  // se escriben las cookies de sesión.
+  verifyMfaLogin = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const dto = plainToInstance(MfaVerifyLoginDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: getValidationMessages(errors) });
+        return;
+      }
+      const { user, token, refreshToken } = await this.authService.verifyMfaLogin(
+        dto.challengeToken,
+        dto.code,
+      );
+      setSessionCookies(res, token, refreshToken);
+      res.status(200).json({ message: AUTH_MESSAGES.LOGIN_SUCCESS, user });
+    } catch (error) {
+      sendError(res, error, 401, "El código no es válido.");
     }
   };
 
@@ -218,12 +256,12 @@ export class AuthController {
   verifyEmail = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(VerifyEmailDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: getValidationMessages(errors) });
         return;
       }
-      const user = await this.authService.verifyEmail(dto.code);
+      const user = await this.authService.verifyEmail(dto.email, dto.code);
       res.status(200).json({ message: "Correo verificado", user });
     } catch (error) {
       sendError(res, error, 400, "No se pudo verificar el correo");
@@ -232,7 +270,7 @@ export class AuthController {
 
   resendVerificationEmail = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
-      await this.authService.resendVerificationEmail(req.user!.id);
+      await this.authService.resendVerificationEmail(req.user!.id, req.get("host"));
       res.status(200).json({ message: "Correo de verificación reenviado" });
     } catch (error) {
       sendError(res, error, 400, "No se pudo reenviar el correo de verificación");

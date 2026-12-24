@@ -29,7 +29,7 @@ export const ThermalReceipt: FC<ThermalReceiptProps> = ({
   const advance = note.requiresAdvance ? Number(note.advanceValue ?? 0) : 0;
   const balance = total - advance;
 
-  const label: CSSProperties = { fontSize: s.label, letterSpacing: 1, fontWeight: 500 };
+  const label: CSSProperties = { fontSize: s.label, letterSpacing: 1, fontWeight: 600 };
   const rows: Array<[string, ReactNode, boolean]> = [
     ["CLIENTE", note.customerName, true],
     ...(note.contactNumber
@@ -56,7 +56,7 @@ export const ThermalReceipt: FC<ThermalReceiptProps> = ({
           {rows.map(([key, value, bold]) => (
             <div key={key} style={{ display: "contents" }}>
               <div style={label}>{key}</div>
-              <div style={{ fontWeight: bold ? 700 : 400 }}>{value}</div>
+              <div style={{ fontWeight: bold ? 700 : 600 }}>{value}</div>
             </div>
           ))}
         </div>
@@ -65,7 +65,7 @@ export const ThermalReceipt: FC<ThermalReceiptProps> = ({
           {rows.map(([key, value, bold]) => (
             <div key={key}>
               <div style={label}>{key}</div>
-              <div style={{ fontWeight: bold ? 700 : 400 }}>{value}</div>
+              <div style={{ fontWeight: bold ? 700 : 600 }}>{value}</div>
             </div>
           ))}
         </div>
@@ -78,7 +78,7 @@ export const ThermalReceipt: FC<ThermalReceiptProps> = ({
           padding: wide ? "5px 7px" : "4px 6px",
         }}
       >
-        <div style={{ fontSize: s.falla, letterSpacing: 1, fontWeight: 500 }}>FALLA REPORTADA</div>
+        <div style={{ fontSize: s.falla, letterSpacing: 1, fontWeight: 600 }}>FALLA REPORTADA</div>
         {note.devices.map((device, index) => (
           <div key={index} style={{ marginTop: 2 }}>
             {note.devices.length > 1 && <strong>{`${index + 1}. ${device.brand} ${device.model}: `}</strong>}
@@ -169,7 +169,7 @@ export const ThermalReceipt: FC<ThermalReceiptProps> = ({
                 marginTop: 7,
                 fontSize: wide ? 9 : 8,
                 letterSpacing: wide ? 2 : 1.5,
-                fontWeight: 500,
+                fontWeight: 600,
               }}
             >
               REF · {note.publicRef}

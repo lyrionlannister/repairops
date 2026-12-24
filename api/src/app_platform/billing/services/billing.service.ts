@@ -1,6 +1,11 @@
 import { singleton } from "tsyringe";
 import { runInTransaction } from "../../../core/database/transaction-context.js";
-import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
+import {
+  allowSystemScope,
+  getRequestActor,
+  runWithTenant,
+} from "../../../core/tenancy/tenant-context.js";
+import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import { PlanDao } from "../daos/plan.dao.js";
 import { SubscriptionDao } from "../daos/subscription.dao.js";
 import type { Plan, PlanKey } from "../entities/plan.entity.js";
@@ -71,6 +76,8 @@ export class BillingService {
     private subscriptionDao: SubscriptionDao,
     private planLimitService: PlanLimitService,
     private gatewayRegistry: BillingGatewayRegistry,
+    // Opcional como en Sale/Quote: best-effort, no rompe la facturación.
+    private auditLog?: AuditLogService,
   ) {}
 
   async startSubscription(
@@ -113,6 +120,7 @@ export class BillingService {
   async selectPlan(
     planKey: Exclude<PlanKey, "platform">,
     billingInterval: "month" | "year",
+    requestHost?: string,
   ): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
@@ -122,9 +130,16 @@ export class BillingService {
       subscription,
       planKey,
       billingInterval,
+      requestHost,
     );
 
     await this.subscriptionDao.update(subscription.id, { planId: plan.id, billingInterval });
+    await this.auditLog?.recordForCurrentActor({
+      action: AUDIT_ACTIONS.BILLING_PLAN_SELECTED,
+      entity: "subscription",
+      entityId: subscription.tenant!.publicId,
+      details: { planKey, billingInterval },
+    });
 
     return checkoutUrl;
   }
@@ -171,10 +186,10 @@ export class BillingService {
   }
 
   // Portal de la pasarela: cancelar, cambiar de plan o de método de pago.
-  async createCustomerPortalSession(): Promise<string> {
+  async createCustomerPortalSession(requestHost?: string): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
-    return this.gatewayOf(subscription).createCustomerPortalSession(subscription);
+    return this.gatewayOf(subscription).createCustomerPortalSession(subscription, requestHost);
   }
 
   // Precios reales de la pasarela (ya incluyen IVA) para las cards de paquetes
@@ -193,10 +208,17 @@ export class BillingService {
   }
 
   // Compra de paquete extra de mensajes de WhatsApp -- one-time, no acumulable.
-  async createWhatsappPackageCheckout(size: WhatsappPackageSize): Promise<string> {
+  async createWhatsappPackageCheckout(
+    size: WhatsappPackageSize,
+    requestHost?: string,
+  ): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
-    return this.gatewayOf(subscription).createWhatsappPackageCheckout(subscription, size);
+    return this.gatewayOf(subscription).createWhatsappPackageCheckout(
+      subscription,
+      size,
+      requestHost,
+    );
   }
 
   async listTenants(): Promise<TenantPlanSummary[]> {
@@ -220,8 +242,11 @@ export class BillingService {
     );
     if (!found) return null;
     const plan = await this.requirePlan(data.planKey);
+    // El actor se captura antes de entrar al tenant afectado (ese scope no
+    // lleva actor): la bitácora debe decir qué admin cambió el plan.
+    const actor = getRequestActor();
 
-    return runWithTenant(found.tenantId, () =>
+    const summary = await runWithTenant(found.tenantId, () =>
       runInTransaction(async () => {
         const current = await this.subscriptionDao.lockCurrent();
         if (!current) throw new MissingSubscriptionError();
@@ -270,6 +295,20 @@ export class BillingService {
         });
       }),
     );
+    await this.auditLog?.record({
+      tenantId: found.tenantId,
+      userId: actor?.userId ?? null,
+      action: AUDIT_ACTIONS.BILLING_PLAN_ASSIGNED,
+      entity: "subscription",
+      entityId: tenantPublicId,
+      details: {
+        planKey: data.planKey,
+        status: data.status ?? null,
+        extraUsers: data.extraUsers ?? null,
+        extraBranches: data.extraBranches ?? null,
+      },
+    });
+    return summary;
   }
 
   private gatewayOf(subscription: Subscription): BillingGateway {

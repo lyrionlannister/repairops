@@ -12,6 +12,7 @@ import type {
 
 const itemRef = (item: InventoryItem | undefined): InventoryTransferItemRef | null =>
   item ? { name: item.name, localId: item.localId } : null;
+import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
 
 @singleton()
 export class InventoryTransferDao extends TenantScopedDao<InventoryTransfer> {
@@ -41,6 +42,6 @@ export class InventoryTransferDao extends TenantScopedDao<InventoryTransfer> {
   }
 
   async findAllOrdered(): Promise<InventoryTransfer[]> {
-    return this.scoped().orderBy("entity.createdAt", "DESC").getMany();
+    return this.scoped().orderBy("entity.createdAt", "DESC").take(UNPAGED_LIST_LIMIT).getMany();
   }
 }

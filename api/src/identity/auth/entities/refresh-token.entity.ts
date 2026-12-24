@@ -29,6 +29,17 @@ export class RefreshToken extends BaseEntity {
   @Column({ type: "timestamp", nullable: false, name: "expires_at" })
   expiresAt!: Date;
 
+  // Login original de la familia de tokens (OWASP M2): la rotación lo
+  // conserva tal cual y la vida absoluta de la sesión (30 días) se mide
+  // desde aquí, no desde el último refresh.
+  @Column({
+    type: "timestamp",
+    nullable: false,
+    name: "session_started_at",
+    default: () => "CURRENT_TIMESTAMP",
+  })
+  sessionStartedAt!: Date;
+
   @Column({ type: "timestamp", nullable: true, name: "revoked_at" })
   revokedAt!: Date | null;
 

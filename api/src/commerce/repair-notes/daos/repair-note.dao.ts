@@ -14,6 +14,7 @@ import { can, currentUserId } from "../../../identity/authz/access.js";
 export function ownNotesOnly(): string | null {
   return !can("repair-notes.read") && can("repair-notes.read.own") ? currentUserId() : null;
 }
+import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
 
 @singleton()
 export class RepairNoteDao extends TenantScopedDao<RepairNote> {
@@ -49,6 +50,7 @@ export class RepairNoteDao extends TenantScopedDao<RepairNote> {
     return this.scoped()
       .andWhere(branchId ? "entity.localId = :branchId" : "1 = 1", { branchId })
       .orderBy("entity.controlNumber", "DESC")
+      .take(UNPAGED_LIST_LIMIT)
       .getMany();
   }
 

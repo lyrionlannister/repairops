@@ -1,9 +1,13 @@
 import { Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../../identity/auth/middlewares/auth.middleware.js";
-import type { UserRole } from "../../identity/auth/entities/user.entity.js";
-import { effectivePermissions } from "../../identity/authz/permissions.js";
+import {
+  effectivePermissionsFromSets,
+  isSystemRoleKey,
+  toPermissions,
+} from "../../identity/authz/permissions.js";
 import { runWithTenant, type BranchScope } from "./tenant-context.js";
-import AppDataSource from "../config/data-source.js";
+import { preparedQuery } from "../database/prepared-query.js";
+import { mfaRequiredForPrivileged } from "../config/env.js";
 import { container } from "tsyringe";
 import { PresenceService } from "../../identity/auth/services/presence.service.js";
 import { publicIdResponses } from "../http/public-id/public-id-response.js";
@@ -18,10 +22,20 @@ import { UUID } from "../http/public-id/public-id-metadata.js";
 export interface Access {
   id: string;
   tenantId: string;
-  roles: UserRole[];
+  // PublicIds de los roles del usuario en este tenant (roles por tenant).
+  roles: string[];
+  // Claves de sistema de esos roles (null en roles propios): lo que aún se
+  // decide por clave fija, como los topes de descuento por rol.
+  systemRoleKeys: string[];
+  // ¿Tiene el rol owner del tenant? Solo el owner ve todas las sucursales;
+  // un rol personalizado con los 57 permisos sigue limitado a su sucursal.
+  isOwner: boolean;
+  // Permisos ya resueltos: la unión de los permisos de sus roles en este tenant.
+  permissions: string[];
   isPlatformAdmin: boolean;
   subscriptionStatus: string | null;
   emailVerified: boolean;
+  mfaEnrolled: boolean;
 }
 
 // El JWT solo trae public_ids (usuario y tenant): aqui se resuelven a los ids internos,
@@ -32,14 +46,20 @@ export async function loadAccess(
   userPublicId: string,
 ): Promise<Access | null> {
   if (!UUID.test(userPublicId) || !UUID.test(tenantPublicId)) return null;
-  const rows: Access[] = await AppDataSource.query(
+  const rows = await preparedQuery<Access>(
     `SELECT u.id::text AS "id", u.tenant_id::text AS "tenantId", u.es_platform_admin AS "isPlatformAdmin",
             s.status AS "subscriptionStatus",
             (u.email_verificado_en IS NOT NULL) AS "emailVerified",
-            COALESCE(array_agg(ur.role::text) FILTER (WHERE ur.role IS NOT NULL), '{}') AS "roles"
+            EXISTS (SELECT 1 FROM user_mfa m WHERE m.user_id = u.id AND m.enrolled_at IS NOT NULL) AS "mfaEnrolled",
+            COALESCE(array_agg(DISTINCT r.public_id::text) FILTER (WHERE r.public_id IS NOT NULL), '{}') AS "roles",
+            COALESCE(array_agg(DISTINCT r.clave_sistema) FILTER (WHERE r.clave_sistema IS NOT NULL), '{}') AS "systemRoleKeys",
+            COALESCE(bool_or(r.clave_sistema = 'owner'), false) AS "isOwner",
+            COALESCE(array_agg(DISTINCT rp.permission) FILTER (WHERE rp.permission IS NOT NULL), '{}') AS "permissions"
      FROM usuarios u
      JOIN tenants t ON t.id = u.tenant_id
      LEFT JOIN user_roles ur ON ur.user_id = u.id AND ur.tenant_id = u.tenant_id
+     LEFT JOIN roles r ON r.id = ur.role_id AND r.tenant_id = u.tenant_id
+     LEFT JOIN role_permissions rp ON rp.role_id = r.id
      LEFT JOIN subscriptions s ON s.tenant_id = t.id
      WHERE u.public_id = $1 AND t.public_id = $2 AND u.activo = true
      GROUP BY u.id, s.status, u.email_verificado_en`,
@@ -59,6 +79,29 @@ const SUBSCRIPTION_RECOVERY_BASE_URLS = new Set(["/api/v1/auth", "/api/v1/billin
 // recuperación: el plan se elige después de verificar correo, no antes
 // (ver AuthService.register / issueEmailVerification).
 const EMAIL_VERIFICATION_RECOVERY_BASE_URLS = new Set(["/api/v1/auth"]);
+
+// Gate de enrolamiento MFA (OWASP A4): con la obligatoriedad activa, un
+// owner/platform-admin sin enrolar solo puede llegar a su perfil, a las
+// rutas de MFA y a cerrar sesión -- nada del resto de la app, ni siquiera
+// con una sesión emitida antes de desplegar esto o recién registrado. La
+// allowlist es por ruta exacta dentro de /api/v1/auth (req.path ya viene
+// sin el prefijo de montaje): el resto de /auth (empleados, roles) también
+// queda bloqueado hasta enrolar.
+const MFA_ENROLLMENT_ALLOWED_PATHS = new Set(["/users/me", "/logout", "/resend-verification"]);
+
+export function isMfaEnrollmentBlocked(
+  access: Pick<Access, "isOwner" | "isPlatformAdmin" | "mfaEnrolled">,
+  baseUrl: string,
+  path: string,
+): boolean {
+  if (!mfaRequiredForPrivileged()) return false;
+  if (!access.isOwner && !access.isPlatformAdmin) return false;
+  if (access.mfaEnrolled) return false;
+  if (baseUrl === "/api/v1/auth" && (MFA_ENROLLMENT_ALLOWED_PATHS.has(path) || path.startsWith("/mfa/"))) {
+    return false;
+  }
+  return true;
+}
 
 export function isEmailVerificationBlocked(emailVerified: boolean, baseUrl: string): boolean {
   return !emailVerified && !EMAIL_VERIFICATION_RECOVERY_BASE_URLS.has(baseUrl);
@@ -83,7 +126,7 @@ export function subscriptionBlockedMessage(status: string): string {
 // Sucursales del personal (no owner): se leen de la base en cada petición porque las
 // asignaciones cambian en caliente y el JWT no las lleva. Solo cuentan las activas.
 async function loadBranchScope(tenantId: string, userId: string): Promise<BranchScope> {
-  const rows: Array<{ branchId: string; isPrimary: boolean }> = await AppDataSource.query(
+  const rows = await preparedQuery<{ branchId: string; isPrimary: boolean }>(
     `SELECT ub.branch_id::text AS "branchId", ub.is_primary AS "isPrimary"
      FROM user_branches ub JOIN branches b ON b.id = ub.branch_id AND b.tenant_id = ub.tenant_id
      WHERE ub.tenant_id = $1 AND ub.user_id = $2 AND b.activa = true`,
@@ -126,6 +169,13 @@ export const tenantMiddleware = async (
       });
       return;
     }
+    if (isMfaEnrollmentBlocked(access, req.baseUrl, req.path)) {
+      res.status(403).json({
+        error: "Activa la verificación en dos pasos para continuar.",
+        code: "mfa_enrollment_required",
+      });
+      return;
+    }
     if (isSubscriptionBlocked(access.subscriptionStatus, req.baseUrl)) {
       res.status(402).json({
         error: subscriptionBlockedMessage(access.subscriptionStatus!),
@@ -134,14 +184,18 @@ export const tenantMiddleware = async (
       });
       return;
     }
-    const permissions = effectivePermissions(access.roles, access.isPlatformAdmin);
+    const permissions = effectivePermissionsFromSets(
+      [toPermissions(access.permissions)],
+      access.isPlatformAdmin,
+    );
     user.id = access.id;
     user.tenantId = access.tenantId;
     const tenantId = access.tenantId;
     user.roles = access.roles;
+    user.systemRoleKeys = access.systemRoleKeys.filter(isSystemRoleKey);
     user.isPlatformAdmin = access.isPlatformAdmin;
     user.permissions = permissions;
-    const branch = access.roles.includes("owner") ? null : await loadBranchScope(tenantId, user.id);
+    const branch = access.isOwner ? null : await loadBranchScope(tenantId, user.id);
     await runWithTenant(
       tenantId,
       async () => {
@@ -159,7 +213,13 @@ export const tenantMiddleware = async (
         publicIdResponses(req, res, next);
       },
       branch,
-      { userId: user.id, roles: access.roles, permissions },
+      {
+        userId: user.id,
+        roles: access.roles,
+        permissions,
+        isOwner: access.isOwner,
+        isPlatformAdmin: access.isPlatformAdmin,
+      },
     );
   } catch (error) {
     next(error);

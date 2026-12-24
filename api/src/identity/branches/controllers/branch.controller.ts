@@ -1,8 +1,16 @@
 import { singleton } from "tsyringe";
 import { Request, Response } from "express";
+import { plainToInstance } from "class-transformer";
+import { validate } from "class-validator";
 import { bodyOf } from "../../../core/http/request-body.js";
+import { CreateBranchDto } from "../dtos/create-branch.dto.js";
+import { UpdateBranchDto } from "../dtos/update-branch.dto.js";
+import { flattenValidationErrors as validationErrors } from "../../../core/common/utils/validation-errors.js";
 import { BranchService } from "../services/branch.service.js";
-import { BranchDiscountCapService, type DiscountCapInput } from "../services/branch-discount-cap.service.js";
+import {
+  BranchDiscountCapService,
+  type DiscountCapInput,
+} from "../services/branch-discount-cap.service.js";
 import { sendError } from "../../../core/http/error-response.js";
 
 @singleton()
@@ -35,7 +43,13 @@ export class BranchController {
 
   create = async (req: Request, res: Response): Promise<void> => {
     try {
-      const branch = await this.service.create(req.body);
+      const dto = plainToInstance(CreateBranchDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: validationErrors(errors) });
+        return;
+      }
+      const branch = await this.service.create(dto);
       res.status(201).json(branch);
     } catch (error) {
       sendError(res, error, 400);
@@ -45,7 +59,13 @@ export class BranchController {
   update = async (req: Request, res: Response): Promise<void> => {
     try {
       const id = req.params["id"] as string;
-      const branch = await this.service.update(id, req.body);
+      const dto = plainToInstance(UpdateBranchDto, req.body);
+      const errors = await validate(dto, { whitelist: true });
+      if (errors.length > 0) {
+        res.status(400).json({ error: validationErrors(errors) });
+        return;
+      }
+      const branch = await this.service.update(id, dto);
       if (!branch) {
         res.status(404).json({ error: "Sucursal no encontrada" });
         return;
@@ -74,7 +94,9 @@ export class BranchController {
   getDiscountCaps = async (req: Request, res: Response): Promise<void> => {
     try {
       const id = req.params["id"] as string;
-      const caps = (await this.service.getById(id)) ? await this.discountCapService.getForBranch(id) : null;
+      const caps = (await this.service.getById(id))
+        ? await this.discountCapService.getForBranch(id)
+        : null;
       if (!caps) {
         res.status(404).json({ error: "Sucursal no encontrada" });
         return;
@@ -92,7 +114,10 @@ export class BranchController {
         res.status(400).json({ error: "Los topes de descuento deben ser una lista" });
         return;
       }
-      const saved = await this.discountCapService.replaceForBranch(req.params["id"] as string, caps as DiscountCapInput[]);
+      const saved = await this.discountCapService.replaceForBranch(
+        req.params["id"] as string,
+        caps as DiscountCapInput[],
+      );
       if (!saved) {
         res.status(404).json({ error: "Sucursal no encontrada" });
         return;

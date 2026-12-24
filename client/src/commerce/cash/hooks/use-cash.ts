@@ -16,6 +16,7 @@ export const useCash = () => {
   const [movements, setMovements] = useState<CashMovementRecord[]>([]);
   const [summary, setSummary] = useState<CashSummary | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +35,7 @@ export const useCash = () => {
         return null;
       } finally {
         setLoading(false);
+        setSessionChecked(true);
       }
     },
     [apiClient],
@@ -175,6 +177,7 @@ export const useCash = () => {
     movements,
     summary,
     loading,
+    sessionChecked,
     saving,
     error,
     fetchOpenSession,

@@ -17,13 +17,14 @@ const SEED_SERVICE_TYPES = [
   "Software",
   "Sistema",
 ];
+import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
 
 @singleton()
 export class ServiceTypeService {
   constructor(private dao: ServiceTypeDao) {}
 
   async getAll(): Promise<ServiceType[]> {
-    return this.dao.findAllOrdered();
+    return this.dao.findAllOrdered(UNPAGED_LIST_LIMIT);
   }
 
   async create(name: string, basePrice?: Decimal.Value | null): Promise<ServiceType> {

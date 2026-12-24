@@ -1,5 +1,6 @@
 import { IsEmail, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, MinLength, IsArray, ArrayNotEmpty, ArrayUnique, ValidateIf } from "class-validator";
-import { PayCycle, USER_ROLES, UserRole } from "../entities/user.entity.js";
+import { PayCycle } from "../entities/user.entity.js";
+import { IsNotCommonPassword, MaxPasswordBytes, PASSWORD_MIN_LENGTH } from "../helpers/password.js";
 
 const PAY_CYCLES: PayCycle[] = ["weekly", "biweekly", "monthly"];
 
@@ -18,14 +19,20 @@ export class CreateEmployeeDto {
 
   @IsNotEmpty({ message: "Contraseña requerida" })
   @IsString({ message: "Contraseña debe ser texto" })
-  @MinLength(8, { message: "Contraseña debe tener al menos 8 caracteres" })
+  @MinLength(PASSWORD_MIN_LENGTH, {
+    message: `Contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres`,
+  })
+  @MaxPasswordBytes()
+  @IsNotCommonPassword()
   password!: string;
 
+  // PublicIds de los roles del tenant (GET /roles). La existencia y la
+  // regla "owner no se combina" se validan en RoleService.resolveRoles.
   @IsArray({ message: "Roles deben ser una lista" })
   @ArrayNotEmpty({ message: "Elige al menos un rol" })
   @ArrayUnique({ message: "Roles repetidos" })
-  @IsIn(USER_ROLES, { each: true, message: "Rol inválido" })
-  roles!: UserRole[];
+  @IsString({ each: true, message: "Rol inválido" })
+  roles!: string[];
 
   @IsOptional()
   @IsNumber({}, { message: "Salario debe ser numérico" })

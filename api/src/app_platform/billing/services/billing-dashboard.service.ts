@@ -6,7 +6,7 @@ import {
   StripeInvoicePaymentDao,
   type RevenueByPlanRow,
 } from "../daos/stripe-invoice-payment.dao.js";
-import { WhatsappOutboundMessageDao } from "../../../messaging/whatsapp-official/daos/whatsapp-outbound-message.dao.js";
+import { WhatsappOutboundMessageDao } from "../../../messaging/whatsapp/daos/whatsapp-outbound-message.dao.js";
 
 export const DASHBOARD_PERIOD_DAYS = [7, 30, 90] as const;
 export type DashboardPeriodDays = (typeof DASHBOARD_PERIOD_DAYS)[number];

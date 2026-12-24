@@ -1,11 +1,8 @@
 import { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
-import { requireJwtSecret } from "../jwt-secret.js";
+import { verifyJwt } from "../jwt-secret.js";
 import type { UserRole } from "../entities/user.entity.js";
 import type { Permission } from "../../authz/permissions.js";
 import { ACCESS_TOKEN_COOKIE } from "../constants/auth.constants.js";
-
-const { verify } = jwt;
 
 // El JWT solo prueba identidad (public_id del usuario y del tenant, email): ningun id
 // interno viaja en el token. id, tenantId, roles, permisos y el flag de plataforma los completa
@@ -17,7 +14,10 @@ export interface AuthenticatedRequest extends Request {
     email: string;
     tenantId: string;
     tenantPublicId: string;
-    roles?: UserRole[];
+    // PublicIds de los roles del tenant; systemRoleKeys solo trae las claves
+    // de los roles del sistema (owner/cashier/technician/employee) que tenga.
+    roles?: string[];
+    systemRoleKeys?: UserRole[];
     permissions?: ReadonlySet<Permission>;
     isPlatformAdmin?: boolean;
   };
@@ -49,8 +49,20 @@ export const authMiddleware = (
   }
 
   try {
-    const decoded = verify(token, requireJwtSecret());
-    const { id, email, tenantId } = decoded as { id: string; email: string; tenantId: string };
+    const decoded = verifyJwt(token);
+    const { id, email, tenantId, purpose } = decoded as {
+      id: string;
+      email: string;
+      tenantId: string;
+      purpose?: string;
+    };
+    // Un token con `purpose` (p. ej. el intermedio de MFA, emitido tras la
+    // contraseña y antes del código) no es un access token: solo sirve en
+    // el endpoint que lo emitió, nunca en rutas normales.
+    if (purpose) {
+      res.status(401).json({ error: "No autenticado" });
+      return;
+    }
     req.user = { id: "", publicId: id, email, tenantId: "", tenantPublicId: tenantId };
     next();
   } catch (error) {

@@ -1,7 +1,9 @@
 ---
 import SectionHeading from "./SectionHeading.astro";
 import PricingCard from "./PricingCard.astro";
-import { pricingPlans } from "../data/pricing";
+import { pricingPlans, extraPrices } from "../data/pricing";
+import { COUNTRY, CURRENCY } from "../lib/config";
+const extras = extraPrices[COUNTRY];
 ---
 
 <section id="precios" class="bg-gray-50 py-16 sm:py-20 lg:py-24">
@@ -33,8 +35,11 @@ import { pricingPlans } from "../data/pricing";
     </div>
 
     <p class="mt-8 text-center text-sm text-gray-500">
-      ¿Necesitas más usuarios o sucursales de las que incluye tu plan? Usuario extra desde $59
-      MXN/mes + IVA, sucursal extra desde $199 MXN/mes + IVA.
+      ¿Necesitas más usuarios o sucursales de las que incluye tu plan?{
+        extras
+          ? ` Usuario extra desde $${extras.user} ${CURRENCY}/mes + IVA, sucursal extra desde $${extras.branch} ${CURRENCY}/mes + IVA.`
+          : " Puedes agregar usuarios y sucursales extra a tu plan cuando tu taller crezca."
+      }
     </p>
   </div>
 </section>

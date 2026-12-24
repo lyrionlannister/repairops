@@ -1,7 +1,6 @@
 import { singleton } from "tsyringe";
 import { UserBranchDao } from "../daos/user-branch.dao.js";
 import { BranchDao } from "../daos/branch.dao.js";
-import type { UserRole } from "../../auth/entities/user.entity.js";
 
 export class BranchAssignmentError extends Error {}
 
@@ -22,11 +21,11 @@ export class UserBranchService {
   // Todo usuario que no es owner necesita al menos una sucursal, todas del tenant, y una
   // principal entre ellas (si no se indica, la primera). Devuelve la asignación ya normalizada.
   async normalize(
-    roles: readonly UserRole[],
+    isOwner: boolean,
     branchIds: string[] | undefined,
     primaryBranchId: string | undefined,
   ): Promise<BranchAssignment> {
-    if (roles.includes("owner")) return { branchIds: [], primaryBranchId: null };
+    if (isOwner) return { branchIds: [], primaryBranchId: null };
 
     const unique = [...new Set((branchIds ?? []).map(String))];
     if (unique.length === 0) throw new BranchAssignmentError("Elige al menos una sucursal para el usuario");

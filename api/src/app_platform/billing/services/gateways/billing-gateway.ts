@@ -23,11 +23,13 @@ export interface BillingGateway {
     subscription: Subscription,
     planKey: PublicPlanKey,
     billingInterval: BillingInterval,
+    requestHost?: string,
   ): Promise<string>;
-  createCustomerPortalSession(subscription: Subscription): Promise<string>;
+  createCustomerPortalSession(subscription: Subscription, requestHost?: string): Promise<string>;
   createWhatsappPackageCheckout(
     subscription: Subscription,
     size: WhatsappPackageSize,
+    requestHost?: string,
   ): Promise<string>;
   // Recibe la suscripción con las cantidades nuevas de extras; devuelve los
   // campos de la suscripción que la pasarela haya cambiado.

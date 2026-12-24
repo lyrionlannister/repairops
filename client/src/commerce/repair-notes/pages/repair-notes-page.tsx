@@ -4,6 +4,7 @@ import { useRepairNotes } from "../hooks/use-repair-notes";
 import { useRepairNotesPage } from "../hooks/use-repair-notes-page";
 import { Button } from "@ui/button/button";
 import { PageShell } from "@common/components/page-shell/page-shell";
+import { REPAIR_NOTES_PAGE_META } from "../utils/page-meta";
 import { ConfirmModal } from "@ui/modal/confirm-modal";
 import { usePermissions } from "@common/hooks/use-permissions";
 import { RepairNotesFilterBar } from "../components/repair-notes-filter-bar";
@@ -37,8 +38,7 @@ export const RepairNotesPage: React.FC = () => {
 
   return (
     <PageShell
-      title="Notas de Reparación"
-      description="Gestiona el taller de reparación de celulares."
+      {...REPAIR_NOTES_PAGE_META}
       action={
         canCreateNotes ? (
           <Button

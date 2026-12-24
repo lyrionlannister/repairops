@@ -1,9 +1,15 @@
-import type { FC } from "react";
+import { Children, isValidElement, type FC, type ReactNode } from "react";
 import { Button } from "../button/button";
+import { TableSkeleton } from "../skeleton/table-skeleton";
 import { EmptyState } from "./empty-state";
 import { ScrollTable } from "./scroll-table";
 import { TablePaginationFooter } from "./table-pagination-footer";
 import type { DataTableProps } from "../../../props/data-table-props";
+
+const MAX_SKELETON_ROWS = 10;
+
+const columnCount = (colgroup: ReactNode): number =>
+  isValidElement<{ children?: ReactNode }>(colgroup) ? Children.count(colgroup.props.children) : 4;
 
 export const DataTable: FC<DataTableProps> = ({
   loading = false,
@@ -29,10 +35,14 @@ export const DataTable: FC<DataTableProps> = ({
     >
       {toolbar}
       {initialLoading ? (
-        <div className="flex flex-col items-center justify-center gap-4 p-10 text-center">
-          <div className="size-10 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
-          <p className="text-sm text-gray-500 dark:text-gray-400">{loadingText}</p>
-        </div>
+        <>
+          <span className="sr-only">{loadingText}</span>
+          <TableSkeleton
+            {...table}
+            columns={columnCount(table.colgroup)}
+            rows={Math.min(pagination?.pageSize ?? 5, MAX_SKELETON_ROWS)}
+          />
+        </>
       ) : error ? (
         <div className="flex flex-col items-center justify-center gap-4 p-10 text-center">
           <p className="text-sm text-error-500">{error}</p>

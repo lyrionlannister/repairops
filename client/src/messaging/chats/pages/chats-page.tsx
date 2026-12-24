@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { ConversationListSkeleton } from "../components/conversation-list-skeleton";
+import { CHATS_PAGE_META } from "../utils/page-meta";
+import { Skeleton } from "@ui/skeleton/skeleton";
 import { Search, Bot, User, ArrowLeftRight, ArrowLeft } from "lucide-react";
 import { useConversations } from "../hooks/use-conversations";
 import { useMessages } from "../hooks/use-messages";
@@ -37,7 +40,7 @@ export const ChatsPage: React.FC = () => {
   const avatarColor = selectedConversation ? getAvatarColor(selectedConversation.sessionId) : "";
 
   return (
-    <PageShell title="Chats" description="Conversaciones de WhatsApp">
+    <PageShell {...CHATS_PAGE_META}>
       <div className="flex min-h-125 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-soft dark:border-gray-700 dark:bg-[#111B21]">
         <div className="flex flex-1 overflow-hidden">
           {/* Panel izquierdo -- en mobile es la pantalla completa hasta elegir un chat, luego se oculta */}
@@ -50,7 +53,9 @@ export const ChatsPage: React.FC = () => {
               <span className="text-base font-semibold text-gray-800 dark:text-white">
                 Conversaciones
               </span>
-              {!loadingConversations && (
+              {loadingConversations ? (
+                <Skeleton className="h-4 w-14" />
+              ) : (
                 <span className="text-xs text-gray-500 dark:text-gray-400">
                   {conversations.length} chats
                 </span>
@@ -72,17 +77,7 @@ export const ChatsPage: React.FC = () => {
 
             <div className="custom-scrollbar flex-1 overflow-y-auto">
               {loadingConversations ? (
-                <div className="flex flex-col py-2">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <div key={i} className="flex items-center gap-3 px-4 py-3 animate-pulse">
-                      <div className="h-12 w-12 shrink-0 rounded-full bg-gray-200 dark:bg-gray-700" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-3 w-3/4 rounded bg-gray-200 dark:bg-gray-700" />
-                        <div className="h-2.5 w-1/2 rounded bg-gray-200 dark:bg-gray-700" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <ConversationListSkeleton />
               ) : convError ? (
                 <p className="p-4 text-sm text-red-500">{convError}</p>
               ) : filtered.length === 0 ? (

@@ -1,12 +1,18 @@
 import { ObjectLiteral, Repository, SelectQueryBuilder } from "typeorm";
 import { BaseDao } from "./base.dao.js";
-import { BranchAccessError, getBranchScope, getCurrentTenantId } from "../tenancy/tenant-context.js";
+import {
+  BranchAccessError,
+  getBranchScope,
+  getCurrentTenantId,
+} from "../tenancy/tenant-context.js";
 import type { Page, PageRequest } from "../common/types/page.types.js";
 
 type TenantOwned = { tenantId: string };
 
 const idText = (value: unknown): string =>
-  typeof value === "string" || typeof value === "number" || typeof value === "bigint" ? String(value) : "";
+  typeof value === "string" || typeof value === "number" || typeof value === "bigint"
+    ? String(value)
+    : "";
 
 // Unico lugar donde un repository concreto construye una query sobre un
 // modelo con tenant: todo metodo propio de un Dao hijo debe partir de
@@ -17,9 +23,7 @@ const idText = (value: unknown): string =>
 // Las entidades con sucursal (columna `localId`) ademas se acotan a las sucursales del
 // usuario cuando el contexto trae un alcance (personal que no es owner): lecturas a su
 // sucursal principal, escrituras a las suyas. El owner no tiene alcance y ve todas.
-export abstract class TenantScopedDao<
-  T extends ObjectLiteral & TenantOwned,
-> extends BaseDao<T> {
+export abstract class TenantScopedDao<T extends ObjectLiteral & TenantOwned> extends BaseDao<T> {
   private readonly hasBranch: boolean;
 
   constructor(repository: Repository<T>) {
@@ -35,7 +39,10 @@ export abstract class TenantScopedDao<
     const branch = this.hasBranch ? getBranchScope() : null;
     if (branch) {
       if (branch.readIds.length === 0) query.andWhere("1 = 0");
-      else query.andWhere(`${alias}.localId IN (:...readBranchIds)`, { readBranchIds: branch.readIds });
+      else
+        query.andWhere(`${alias}.localId IN (:...readBranchIds)`, {
+          readBranchIds: branch.readIds,
+        });
     }
     return query;
   }
@@ -58,17 +65,26 @@ export abstract class TenantScopedDao<
     return !branch || branch.readIds.includes(idText((entity as { localId?: unknown }).localId));
   }
 
+  // tenantId sale siempre del contexto (JWT), nunca del input: un tenantId
+  // en el body no mueve la fila a otro taller (mass-assignment, OWASP A1).
+  // id/publicId los descarta BaseDao.
+  private withoutTenant(data: Partial<T>): Partial<T> {
+    const { tenantId: _tenantId, ...rest } = data;
+    return rest as Partial<T>;
+  }
+
   override async create(data: Partial<T>): Promise<T> {
     const tenantId = getCurrentTenantId();
     const branch = this.hasBranch ? getBranchScope() : null;
+    const fields = this.withoutTenant(data);
     if (branch) {
       const localId = idText((data as { localId?: unknown }).localId ?? branch.primaryId);
       if (!branch.writeIds.includes(localId)) {
         throw new BranchAccessError("No tienes acceso a esa sucursal");
       }
-      return super.create({ ...data, localId, tenantId });
+      return super.create({ ...fields, localId, tenantId });
     }
-    return super.create({ ...data, tenantId });
+    return super.create({ ...fields, tenantId });
   }
 
   override async findById(id: string | number): Promise<T | null> {
@@ -76,6 +92,13 @@ export abstract class TenantScopedDao<
     const entity = await super.findById(id);
     if (!entity || entity.tenantId !== tenantId || !this.canRead(entity)) return null;
     return entity;
+  }
+
+  async findByIds(ids: Array<string | number>): Promise<Map<string, T>> {
+    const unique = [...new Set(ids.map(idText))].filter((id) => id !== "");
+    if (unique.length === 0) return new Map();
+    const rows = await this.scoped().andWhere("entity.id IN (:...ids)", { ids: unique }).getMany();
+    return new Map(rows.map((row) => [idText((row as { id?: unknown }).id), row]));
   }
 
   override async findOne(where: Partial<T>): Promise<T | null> {
@@ -98,7 +121,7 @@ export abstract class TenantScopedDao<
     if (branch && newLocal !== undefined && !branch.writeIds.includes(idText(newLocal))) {
       throw new BranchAccessError("No tienes acceso a esa sucursal");
     }
-    return super.update(id, data);
+    return super.update(id, this.withoutTenant(data));
   }
 
   override async delete(id: string | number): Promise<boolean> {

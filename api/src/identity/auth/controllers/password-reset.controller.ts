@@ -15,12 +15,12 @@ export class PasswordResetController {
   requestReset = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(RequestPasswordResetDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: getValidationMessages(errors) });
         return;
       }
-      await this.passwordResetService.requestReset(dto.email);
+      await this.passwordResetService.requestReset(dto.email, req.get("host"));
       res.status(200).json({
         message: "Si el correo está registrado, te enviamos un enlace para cambiar tu contraseña.",
       });
@@ -32,7 +32,7 @@ export class PasswordResetController {
   resetPassword = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(ResetPasswordDto, req.body);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: getValidationMessages(errors) });
         return;

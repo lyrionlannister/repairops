@@ -2,6 +2,8 @@ import { useCallback, useState } from "react";
 import { useApiClient } from "@common/hooks/use-api-client";
 import type { SaleWithItems, SaleListItem, CreateReturnPayload, ReturnRecord } from "../types/returns";
 import { readApiError } from "@common/utils/api-error";
+import type { PageResponse } from "@common/types/server-list";
+import { MAX_PAGE_SIZE } from "@common/utils/server-list";
 
 // Metodos de reembolso = CashMovementMethod del backend (ReturnService), no
 // SalePaymentMethod -- "credito" existe para vender, nunca para reembolsar.
@@ -27,18 +29,15 @@ export const useReturns = () => {
     [apiClient],
   );
 
-  // No hay endpoint de busqueda por folio en el backend -- la lista de
-  // ventas de un taller es chica, filtrar del lado del cliente es la
-  // opcion mas simple (ver plan Fase 5, Tarea R5).
   const findSaleByNumber = useCallback(
     async (saleNumber: number): Promise<SaleWithItems | null> => {
       setSearching(true);
       setSearchError(null);
       try {
-        const listRes = await apiClient("/sales");
+        const listRes = await apiClient(`/sales?page=1&pageSize=1&saleNumber=${saleNumber}`);
         if (!listRes.ok) throw new Error(await readApiError(listRes, "Error al buscar la venta"));
-        const sales: Array<{ id: string; saleNumber: number }> = await listRes.json();
-        const match = sales.find((s) => s.saleNumber === saleNumber);
+        const { items }: PageResponse<SaleListItem> = await listRes.json();
+        const match = items[0];
         if (!match) {
           setSearchError(`No se encontró la venta con folio ${saleNumber}`);
           return null;
@@ -54,16 +53,14 @@ export const useReturns = () => {
     [apiClient, fetchSaleDetail],
   );
 
-  // Mismo endpoint /sales sin buscador dedicado -- filtra del lado del
-  // cliente por customerId, igual que findSaleByNumber filtra por folio.
   const listSalesByCustomer = useCallback(
     async (customerId: string): Promise<SaleListItem[]> => {
-      const res = await apiClient("/sales");
+      const res = await apiClient(
+        `/sales?page=1&pageSize=${MAX_PAGE_SIZE}&customerId=${encodeURIComponent(customerId)}`,
+      );
       if (!res.ok) return [];
-      const sales: SaleListItem[] = await res.json();
-      return sales
-        .filter((s) => s.customerId === customerId)
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      const { items }: PageResponse<SaleListItem> = await res.json();
+      return items;
     },
     [apiClient],
   );

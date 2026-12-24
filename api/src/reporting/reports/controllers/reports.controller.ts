@@ -23,7 +23,7 @@ export class ReportsController {
   getEmployeePerformance = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(EmployeePerformanceQueryDto, req.query);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
@@ -37,7 +37,7 @@ export class ReportsController {
   getAccessorySales = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(AccessorySalesQueryDto, req.query);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
@@ -51,7 +51,7 @@ export class ReportsController {
   getRepairNotesByType = async (req: Request, res: Response): Promise<void> => {
     try {
       const dto = plainToInstance(RepairNotesByTypeQueryDto, req.query);
-      const errors = await validate(dto);
+      const errors = await validate(dto, { whitelist: true });
       if (errors.length > 0) {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;

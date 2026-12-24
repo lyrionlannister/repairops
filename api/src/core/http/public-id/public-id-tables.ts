@@ -28,6 +28,7 @@ export const NOT_FOUND_LABELS: ReadonlyMap<string, string> = new Map([
   ["notifications", "la notificación"],
   ["whatsapp_template_catalog_entries", "la plantilla de WhatsApp"],
   ["whatsapp_accounts", "la cuenta de WhatsApp"],
+  ["whatsapp_template_usages", "el uso de la plantilla"],
 ]);
 
 // Nombre de la propiedad (en entidades, filas crudas y bodies) -> tabla a la que apunta.
@@ -55,6 +56,7 @@ export const REFERENCES_WITHOUT_FK: ReadonlyMap<string, string> = new Map([
   ["branchIds", "branches"],
   ["primaryBranchId", "branches"],
   ["missingReasonItemIds", "inventory_count_items"],
+  ["catalogEntryIds", "whatsapp_template_catalog_entries"],
 ]);
 
 export interface PolymorphicReference {

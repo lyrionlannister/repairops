@@ -102,8 +102,9 @@ export class ReturnService {
     }
 
     const saleItemsById = new Map<string, SaleItem>();
+    const saleItems = await this.saleItemDao.findByIds(data.items.map((item) => item.saleItemId));
     for (const item of data.items) {
-      const saleItem = await this.saleItemDao.findById(item.saleItemId);
+      const saleItem = saleItems.get(String(item.saleItemId));
       if (!saleItem || saleItem.saleId !== sale.id) {
         throw new BusinessError("Línea de venta no encontrada en esta venta");
       }

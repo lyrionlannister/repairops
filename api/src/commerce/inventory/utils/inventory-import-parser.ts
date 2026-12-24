@@ -1,6 +1,8 @@
 import { read, utils } from "xlsx";
 import { Decimal } from "decimal.js";
 import { toMoney } from "../../../core/common/utils/money.js";
+import { detectFileKind, isValidXlsx } from "../../../core/common/utils/file-content.js";
+import { BusinessError } from "../../../core/http/business-error.js";
 import type { InventoryItemKind } from "../entities/inventory-item.entity.js";
 
 export interface InventoryImportRow {
@@ -59,11 +61,70 @@ function parseMoney(value: unknown): Decimal | null {
   }
 }
 
-/** Lee un CSV o Excel (xlsx autodetecta el formato por el contenido del buffer). */
+// Límites de importación (OWASP M8). Un taller importa su catálogo, no un
+// millón de filas: 20.000 filas de datos y 64 columnas sobran para eso y
+// acotan la memoria que un archivo hostil puede expandir en el proceso que
+// atiende a todos los tenants. El xlsx además se acota por tamaño
+// descomprimido (zip bomb) antes de parsear. No hay timeout de parseo: es
+// síncrono y un timeout real exigiría un worker; con estos topes el trabajo
+// máximo está acotado por construcción.
+export const MAX_IMPORT_ROWS = 20_000;
+const MAX_IMPORT_COLUMNS = 64;
+const MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Lee un CSV o Excel validando primero el contenido real (magic bytes, no
+ * la extensión que manda el cliente): xlsx = zip con xl/workbook.xml,
+ * xls = OLE2, csv = texto UTF-8. Cualquier otra cosa se rechaza sin parsear.
+ */
 export function parseInventoryImportFile(buffer: Buffer): InventoryImportResult {
-  const workbook = read(buffer, { type: "buffer" });
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const kind = detectFileKind(buffer);
+  if (kind === "unknown" || kind === "pdf") {
+    throw new BusinessError("Formato no soportado: sube un CSV o un Excel (.xlsx, .xls)");
+  }
+  if (kind === "xlsx" && !isValidXlsx(buffer, MAX_XLSX_UNCOMPRESSED_BYTES)) {
+    throw new BusinessError(
+      "El archivo Excel no es válido o es demasiado grande al descomprimir",
+    );
+  }
+
+  // bookSheets primero para conocer la primera hoja y parsear SOLO esa:
+  // las demás hojas de un workbook hostil no se expanden en memoria.
+  // sheetRows acota lo que SheetJS materializa (encabezado + tope + 1 fila
+  // centinela para detectar el exceso y rechazar en vez de truncar).
+  const { SheetNames } = read(buffer, { type: "buffer", bookSheets: true });
+  const firstSheet = SheetNames[0];
+  if (!firstSheet) {
+    throw new BusinessError("El archivo no tiene hojas para importar");
+  }
+  const workbook = read(buffer, {
+    type: "buffer",
+    sheets: [firstSheet],
+    sheetRows: MAX_IMPORT_ROWS + 2,
+  });
+  const sheet = workbook.Sheets[firstSheet];
+  if (!sheet) {
+    throw new BusinessError("El archivo no tiene hojas para importar");
+  }
+
+  // El rango declarado delata hojas dispersas gigantes (ej. una celda en la
+  // fila un millón) antes de que sheet_to_json las materialice.
+  const rangeRef = sheet["!ref"];
+  if (rangeRef) {
+    const range = utils.decode_range(rangeRef);
+    if (range.e.c - range.s.c + 1 > MAX_IMPORT_COLUMNS) {
+      throw new BusinessError(
+        `El archivo tiene demasiadas columnas (máximo ${MAX_IMPORT_COLUMNS})`,
+      );
+    }
+  }
+
   const rawRows = utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+  if (rawRows.length > MAX_IMPORT_ROWS) {
+    throw new BusinessError(
+      `El archivo tiene demasiadas filas (máximo ${MAX_IMPORT_ROWS.toLocaleString("es")})`,
+    );
+  }
 
   const rows: InventoryImportRow[] = [];
   const errors: string[] = [];

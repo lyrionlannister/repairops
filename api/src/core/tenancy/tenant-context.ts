@@ -15,6 +15,11 @@ export interface RequestActor {
   userId: string;
   roles: readonly string[];
   permissions: ReadonlySet<string>;
+  // Ambito del actor para el techo de delegacion (OWASP A3): el owner tiene
+  // todos los permisos del tenant; el admin de plataforma solo los de su
+  // ambito (platform.*), eso no lo vuelve owner del taller.
+  isOwner: boolean;
+  isPlatformAdmin: boolean;
 }
 
 interface TenantScope {

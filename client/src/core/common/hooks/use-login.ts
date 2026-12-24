@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApiClient } from "./use-api-client";
-import type { LoginPayload, LoginResponse } from "../types/login";
+import type { LoginPayload, LoginResponse, LoginResult } from "../types/login";
 import { apiErrorText } from "@common/utils/api-error";
 
 export const useLogin = () => {
@@ -20,7 +20,7 @@ export const useLogin = () => {
     }
   };
 
-  const login = async (data: LoginPayload): Promise<LoginResponse | null> => {
+  const login = async (data: LoginPayload): Promise<LoginResult | null> => {
     setLoading(true);
     setError(null);
     setSuccess(false);
@@ -39,7 +39,14 @@ export const useLogin = () => {
         throw new Error(apiErrorText(errorData, "Error al iniciar sesión"));
       }
 
-      const result = await safeReadJson<LoginResponse>(response);
+      const result = await safeReadJson<LoginResult>(response);
+
+      // Segundo factor pendiente: sin sesión todavía, el formulario pide
+      // el código y llama a verifyMfa con el token intermedio.
+      if (result && "mfaRequired" in result) {
+        setLoading(false);
+        return result;
+      }
 
       if (!result?.user) {
         throw new Error("No pudimos iniciar sesión. Intenta de nuevo.");
@@ -63,11 +70,46 @@ export const useLogin = () => {
     }
   };
 
+  // Segundo paso del login con MFA: token intermedio + código TOTP o de
+  // recuperación. Recién acá la API escribe las cookies de sesión.
+  const verifyMfa = async (
+    challengeToken: string,
+    code: string,
+  ): Promise<LoginResponse | null> => {
+    setLoading(true);
+    setError(null);
+    setSuccess(false);
+    try {
+      const response = await apiClient("/auth/mfa/verify-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challengeToken, code }),
+      });
+      if (!response.ok) {
+        const errorData = await safeReadJson<{ error?: string }>(response);
+        throw new Error(apiErrorText(errorData, "El código no es válido."));
+      }
+      const result = await safeReadJson<LoginResponse>(response);
+      if (!result?.user) {
+        throw new Error("No pudimos iniciar sesión. Intenta de nuevo.");
+      }
+      sessionStorage.setItem("user", JSON.stringify(result.user));
+      setSuccess(true);
+      setLoading(false);
+      return result;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "El código no es válido.");
+      setLoading(false);
+      return null;
+    }
+  };
+
   const clearError = () => setError(null);
   const clearSuccess = () => setSuccess(false);
 
   return {
     login,
+    verifyMfa,
     loading,
     error,
     success,

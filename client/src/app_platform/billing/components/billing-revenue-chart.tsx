@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import Chart from "react-apexcharts";
+import { ApexChart } from "@ui/chart/apex-chart";
 import { buildRevenueByPlanOptions } from "../utils/chart-options";
 import { intervalLabel, planLabel } from "../utils/format";
 import type { BillingRevenueChartProps } from "../props/billing-revenue-chart-props";
@@ -28,7 +28,7 @@ export const BillingRevenueChart: FC<BillingRevenueChartProps> = ({ rows, days }
           Todavía no hay pagos cobrados en este periodo.
         </p>
       ) : (
-        <Chart
+        <ApexChart
           options={buildRevenueByPlanOptions(categories, MXN_FORMATTER)}
           series={[{ name: "Ingreso", data: series }]}
           type="bar"

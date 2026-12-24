@@ -24,7 +24,12 @@ export const ReturnPage: React.FC = () => {
     create,
   } = useReturns();
   const { workingBranchId } = useBranch();
-  const { session: cashSession, loading: loadingCashSession, fetchOpenSession } = useCash();
+  const {
+    session: cashSession,
+    loading: loadingCashSession,
+    sessionChecked,
+    fetchOpenSession,
+  } = useCash();
 
   const [saleNumberInput, setSaleNumberInput] = useState("");
   const [customerId, setCustomerId] = useState("");
@@ -131,7 +136,7 @@ export const ReturnPage: React.FC = () => {
       title="Devoluciones"
       description="Busca una venta por su folio para devolver una o más líneas. Nunca modifica la venta original."
     >
-      {!loadingCashSession && !cashSession && (
+      {sessionChecked && !loadingCashSession && !cashSession && (
         <Alert
           variant="warning"
           title="Sin sesión de caja"

@@ -55,7 +55,7 @@ export const ResetPasswordForm: FC = () => {
           <>
             <div className="mb-5 sm:mb-8">
               <h1 className={`${TITLE_CLASS} sm:text-title-md`}>Elige una nueva contraseña</h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Usa al menos 8 caracteres.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Usa al menos 12 caracteres.</p>
             </div>
             <form
               onSubmit={(e) => {
@@ -75,7 +75,7 @@ export const ResetPasswordForm: FC = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={sending}
                   error={tooShort}
-                  hint={tooShort ? "Debe tener al menos 8 caracteres" : undefined}
+                  hint={tooShort ? "Debe tener al menos 12 caracteres" : undefined}
                 />
               </div>
               <div>

@@ -135,11 +135,11 @@ describe("acceso por sucursal", () => {
   describe("sucursales de un usuario", () => {
     it("el personal necesita al menos una sucursal, del tenant, y una principal entre ellas", async () => {
       const run = <T>(fn: () => Promise<T>) => runWithTenant(tenantId, fn, ownerScope);
-      await expect(run(() => userBranchService.normalize("cashier", [], undefined))).rejects.toBeInstanceOf(BranchAssignmentError);
-      await expect(run(() => userBranchService.normalize("cashier", [foreignBranch], undefined))).rejects.toThrow("no existe");
-      await expect(run(() => userBranchService.normalize("cashier", [branchA], branchB))).rejects.toThrow("principal");
-      expect(await run(() => userBranchService.normalize("cashier", [branchA, branchB], undefined))).toEqual({ branchIds: [branchA, branchB], primaryBranchId: branchA });
-      expect(await run(() => userBranchService.normalize("owner", [branchA], branchA))).toEqual({ branchIds: [], primaryBranchId: null });
+      await expect(run(() => userBranchService.normalize(false, [], undefined))).rejects.toBeInstanceOf(BranchAssignmentError);
+      await expect(run(() => userBranchService.normalize(false, [foreignBranch], undefined))).rejects.toThrow("no existe");
+      await expect(run(() => userBranchService.normalize(false, [branchA], branchB))).rejects.toThrow("principal");
+      expect(await run(() => userBranchService.normalize(false, [branchA, branchB], undefined))).toEqual({ branchIds: [branchA, branchB], primaryBranchId: branchA });
+      expect(await run(() => userBranchService.normalize(true, [branchA], branchA))).toEqual({ branchIds: [], primaryBranchId: null });
     });
 
     it("reemplazar deja una sola principal y se lee de vuelta", async () => {
@@ -205,6 +205,7 @@ describe("acceso por sucursal", () => {
         tenantId: string;
         tenantPublicId: string;
         roles?: string[];
+        systemRoleKeys?: string[];
         isPlatformAdmin?: boolean;
       } = {
         ...(await jwtUser(cashierA)),
@@ -215,7 +216,11 @@ describe("acceso por sucursal", () => {
       await tenantMiddleware({ user, body: {}, query: {} } as never, fakeRes() as never, next);
       expect(next).toHaveBeenCalledOnce();
       expect(user.id).toBe(cashierA);
-      expect(user.roles).toEqual(["cashier"]);
+      // roles trae publicIds del tenant (no la clave del JWT) y la clave
+      // de sistema va aparte en systemRoleKeys.
+      expect(user.roles).toHaveLength(1);
+      expect(user.roles).not.toContain("owner");
+      expect(user.systemRoleKeys).toEqual(["cashier"]);
       expect(user.isPlatformAdmin).toBe(true);
       await AppDataSource.query(`UPDATE usuarios SET es_platform_admin = false WHERE id = $1`, [cashierA]);
     });

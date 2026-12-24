@@ -1,33 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import { useApiClient } from "@common/hooks/use-api-client";
-import type { UserRole } from "@common/types/auth/permission";
+import { useMemo } from "react";
+import { useTenantRoles } from "@identity/roles/hooks/use-tenant-roles";
 import { grantedPermissions, summarizePermissions } from "../utils/role-permissions";
-import type { RoleCatalogEntry } from "../types/role-permissions";
 
-export const useRolePermissions = (roles: readonly UserRole[]) => {
-  const { apiClient } = useApiClient();
-  const [catalog, setCatalog] = useState<RoleCatalogEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await apiClient("/auth/roles");
-        if (res.ok && !cancelled) setCatalog((await res.json()) as RoleCatalogEntry[]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [apiClient]);
+// Resumen de permisos de los roles elegidos, desde el catálogo dinámico del
+// tenant (GET /auth/roles): cada rol trae sus permisos, incluidos los propios.
+export const useRolePermissions = (roleIds: readonly string[]) => {
+  const { tenantRoles, loading } = useTenantRoles();
 
   const summary = useMemo(
-    () => summarizePermissions(grantedPermissions(roles, catalog)),
-    [roles, catalog],
+    () => summarizePermissions(grantedPermissions(roleIds, tenantRoles)),
+    [roleIds, tenantRoles],
   );
 
-  return { summary, loading };
+  return { summary, loading, tenantRoles };
 };

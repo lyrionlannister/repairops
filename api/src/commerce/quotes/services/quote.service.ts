@@ -33,27 +33,55 @@ export interface QuoteItemInput {
   unitPrice: Decimal.Value;
 }
 
-// tenantId se excluye: AppDataSource.transaction de create() lo agrega desde
-// el contexto (nunca lo manda el caller), igual criterio que InventoryService.
-type CreatePayload = Omit<
-  Quote,
-  | "id"
-  | "publicId"
-  | "tenantId"
-  | "quoteNumber"
-  | "totalValue"
-  | "status"
-  | "kind"
-  | "createdAt"
-  | "updatedAt"
-> &
-  Partial<Pick<Quote, "kind">>;
+// Solo los campos que el cliente puede fijar (los del DTO): tenantId,
+// quoteNumber, totalValue y status los pone el servidor, nunca el caller
+// (mass-assignment, OWASP A1). En edición tampoco se mueve de sucursal ni
+// cambia de tipo/estado: el estado va por setStatus.
+type CreatePayload = Pick<Quote, "localId" | "customerName"> &
+  Partial<
+    Pick<
+      Quote,
+      | "repairNoteId"
+      | "kind"
+      | "customerId"
+      | "contactNumber"
+      | "brand"
+      | "model"
+      | "reportedFailure"
+      | "validUntil"
+      | "createdByEmployeeId"
+    >
+  >;
 type UpdatePayload = Partial<
-  Omit<
+  Pick<
     Quote,
-    "id" | "publicId" | "tenantId" | "quoteNumber" | "totalValue" | "createdAt" | "updatedAt"
+    | "customerId"
+    | "customerName"
+    | "contactNumber"
+    | "brand"
+    | "model"
+    | "reportedFailure"
+    | "validUntil"
+    | "createdByEmployeeId"
   >
 >;
+
+// Payload campo a campo: lo que no está aquí no llega a la fila, aunque el
+// caller lo mande igual (p. ej. un tenantId en el body).
+function quoteFieldsOf(data: UpdatePayload): UpdatePayload {
+  return {
+    ...(data.customerId !== undefined && { customerId: data.customerId }),
+    ...(data.customerName !== undefined && { customerName: data.customerName }),
+    ...(data.contactNumber !== undefined && { contactNumber: data.contactNumber }),
+    ...(data.brand !== undefined && { brand: data.brand }),
+    ...(data.model !== undefined && { model: data.model }),
+    ...(data.reportedFailure !== undefined && { reportedFailure: data.reportedFailure }),
+    ...(data.validUntil !== undefined && { validUntil: data.validUntil }),
+    ...(data.createdByEmployeeId !== undefined && {
+      createdByEmployeeId: data.createdByEmployeeId,
+    }),
+  };
+}
 
 const sumItems = (items: QuoteItemInput[]): string =>
   toMoney(
@@ -96,7 +124,9 @@ export class QuoteService {
       const listItem = await this.priceListDao.findBySupplierAndModel(item.supplierId, item.name);
       if (listItem && price.equals(new Decimal(listItem.price))) return;
     }
-    throw new BusinessError("El precio no coincide con el precio de venta del producto. Recarga la página e intenta de nuevo.");
+    throw new BusinessError(
+      "El precio no coincide con el precio de venta del producto. Recarga la página e intenta de nuevo.",
+    );
   }
 
   // Revalida el precio de cada renglón en el servidor: el unitPrice del
@@ -105,9 +135,12 @@ export class QuoteService {
   // bitácora como precio fijado por un humano.
   private async validateItemPrices(items: QuoteItemInput[]): Promise<HumanPricedLine[]> {
     const humanPriced: HumanPricedLine[] = [];
+    const inventoryItems = await this.itemDao.findByIds(
+      items.flatMap((item) => (item.inventoryItemId ? [item.inventoryItemId] : [])),
+    );
     for (const item of items) {
       if (item.inventoryItemId) {
-        const inventoryItem = await this.itemDao.findById(item.inventoryItemId);
+        const inventoryItem = inventoryItems.get(String(item.inventoryItemId));
         if (!inventoryItem) throw new BusinessError("No encontramos el producto en el inventario");
         await this.assertInventoryPrice(inventoryItem, item.unitPrice);
       } else {
@@ -169,12 +202,11 @@ export class QuoteService {
   }
 
   async getServiceTypeNames(quoteId: string): Promise<string[]> {
-    const [links, types] = await Promise.all([
-      this.quoteServiceTypeDao.findByQuoteId(quoteId),
-      this.serviceTypeDao.findAllOrdered(),
-    ]);
-    const nameById = new Map(types.map((t) => [t.id, t.name]));
-    return links.map((l) => nameById.get(l.serviceTypeId)).filter((n): n is string => Boolean(n));
+    const links = await this.quoteServiceTypeDao.findByQuoteId(quoteId);
+    const types = await this.serviceTypeDao.findByIds(links.map((l) => l.serviceTypeId));
+    return links
+      .map((l) => types.get(String(l.serviceTypeId))?.name)
+      .filter((n): n is string => Boolean(n));
   }
 
   // totalValue nunca se recibe del cliente: siempre se recalcula a partir de
@@ -203,7 +235,11 @@ export class QuoteService {
       const quoteNumber = await this.localService.consumeFolio("quote", manager);
       const customerId = await resolveOrCreateCustomer(manager, tenantId, data);
       const quote = manager.create(Quote, {
-        ...data,
+        ...quoteFieldsOf(data),
+        localId: data.localId,
+        ...(data.repairNoteId !== undefined && { repairNoteId: data.repairNoteId }),
+        ...(data.kind !== undefined && { kind: data.kind }),
+        customerName: data.customerName,
         customerId,
         tenantId,
         quoteNumber,
@@ -246,8 +282,9 @@ export class QuoteService {
     items?: QuoteItemInput[],
     serviceTypeIds?: string[],
   ): Promise<Quote | null> {
+    const fields = quoteFieldsOf(data);
     if (items === undefined && serviceTypeIds === undefined) {
-      return this.quoteDao.update(id, data);
+      return this.quoteDao.update(id, fields);
     }
     if (items !== undefined && items.length === 0) {
       throw new BusinessError("La cotización debe tener al menos un producto");
@@ -262,22 +299,22 @@ export class QuoteService {
       if (!quote) return null;
 
       if (
-        data.customerId !== undefined ||
-        data.customerName !== undefined ||
-        data.contactNumber !== undefined
+        fields.customerId !== undefined ||
+        fields.customerName !== undefined ||
+        fields.contactNumber !== undefined
       ) {
-        data.customerId = await resolveOrCreateCustomer(manager, tenantId, {
-          customerId: data.customerId ?? quote.customerId,
-          customerName: data.customerName ?? quote.customerName,
-          contactNumber: data.contactNumber ?? quote.contactNumber,
+        fields.customerId = await resolveOrCreateCustomer(manager, tenantId, {
+          customerId: fields.customerId ?? quote.customerId,
+          customerName: fields.customerName ?? quote.customerName,
+          contactNumber: fields.contactNumber ?? quote.contactNumber,
         });
       }
 
       if (items !== undefined) {
         await manager.delete(QuoteItem, { quoteId: id, tenantId });
-        Object.assign(quote, data, { totalValue: sumItems(items) });
+        Object.assign(quote, fields, { totalValue: sumItems(items) });
       } else {
-        Object.assign(quote, data);
+        Object.assign(quote, fields);
       }
       const savedQuote = await manager.save(quote);
 
@@ -372,6 +409,16 @@ export class QuoteService {
   }
 
   async delete(id: string): Promise<boolean> {
-    return this.quoteDao.delete(id);
+    const quote = await this.quoteDao.findById(id);
+    if (!quote) return false;
+    const deleted = await this.quoteDao.delete(id);
+    if (deleted) {
+      await this.auditLog?.recordForCurrentActor({
+        action: AUDIT_ACTIONS.QUOTES_DELETED,
+        entity: "quote",
+        entityId: quote.publicId,
+      });
+    }
+    return deleted;
   }
 }

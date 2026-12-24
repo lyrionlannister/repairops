@@ -29,7 +29,7 @@ export const CashCutReceipt: FC<CashCutReceiptProps> = ({ detail, local, widthMm
   const label: CSSProperties = {
     fontSize: s.label,
     letterSpacing: 1,
-    fontWeight: 500,
+    fontWeight: 600,
     marginBottom: 3,
   };
 
@@ -117,7 +117,7 @@ export const CashCutReceipt: FC<CashCutReceiptProps> = ({ detail, local, widthMm
             padding: wide ? "5px 7px" : "4px 6px",
           }}
         >
-          <div style={{ fontSize: s.falla, letterSpacing: 1, fontWeight: 500 }}>MOTIVO</div>
+          <div style={{ fontSize: s.falla, letterSpacing: 1, fontWeight: 600 }}>MOTIVO</div>
           <div style={{ marginTop: 2 }}>{cut.varianceReason}</div>
         </div>
       )}

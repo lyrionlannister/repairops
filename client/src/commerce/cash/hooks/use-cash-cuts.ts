@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApiClient } from "@common/hooks/use-api-client";
 import { usePermissions } from "@common/hooks/use-permissions";
 import { useServerList } from "@common/hooks/use-server-list";
@@ -45,8 +45,16 @@ export const useCashCuts = (branchId: string | null, refreshKey: unknown) => {
 
   useEffect(() => {
     load();
+  }, [load, refreshKey]);
+
+  // useServerList ya carga el historial al montar y al cambiar de sucursal; aquí solo se
+  // vuelve a pedir cuando un corte nuevo cambia refreshKey.
+  const lastRefreshKey = useRef(refreshKey);
+  useEffect(() => {
+    if (lastRefreshKey.current === refreshKey) return;
+    lastRefreshKey.current = refreshKey;
     void refetchHistory();
-  }, [load, refetchHistory, refreshKey]);
+  }, [refreshKey, refetchHistory]);
 
   return { lastCut, history, stats, loading, canAudit };
 };

@@ -14,6 +14,7 @@ import type { BranchDiscountCapService } from "../../../../src/identity/branches
 import type { InventoryItemDao } from "../../../../src/commerce/inventory/daos/inventory-item.dao.js";
 import type { PriceListDao } from "../../../../src/commerce/price-list/daos/price-list.dao.js";
 import type { AuditLogService } from "../../../../src/core/audit/services/audit-log.service.js";
+import { findByIdsReturning } from "../../../support/find-by-ids.mock.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 
 // Transacción falsa instalada con spyOn sobre el AppDataSource real: ejecuta
@@ -39,7 +40,13 @@ const transactionSpy = vi.spyOn(AppDataSource, "transaction");
 transactionSpy.mockImplementation(async (fn) => fn(fakeManager));
 
 const TENANT_ID = "123";
-const ACTOR = { userId: "user-1", roles: ["owner"], permissions: new Set<string>() };
+const ACTOR = {
+  userId: "user-1",
+  roles: ["owner"],
+  permissions: new Set<string>(),
+  isOwner: true,
+  isPlatformAdmin: false,
+};
 
 function makeService(overrides: {
   serviceType?: Record<string, unknown> | null;
@@ -64,12 +71,12 @@ function makeService(overrides: {
       findById: vi.fn().mockResolvedValue({ localId: "local-1", status: "open" }),
     } as unknown as CashSessionDao,
     {
-      findById: vi.fn().mockResolvedValue(overrides.serviceType ?? null),
+      findByIds: findByIdsReturning(overrides.serviceType),
     } as unknown as ServiceTypeDao,
     {} as unknown as CustomerDao,
     { maxDiscountFor: vi.fn().mockResolvedValue(null) } as unknown as BranchDiscountCapService,
     {
-      findById: vi.fn().mockResolvedValue(overrides.inventoryItem ?? null),
+      findByIds: findByIdsReturning(overrides.inventoryItem),
     } as unknown as InventoryItemDao,
     {
       findBySupplierAndModel: vi.fn().mockResolvedValue(overrides.listPrice ?? null),

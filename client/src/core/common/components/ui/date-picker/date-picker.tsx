@@ -4,6 +4,7 @@ import type { Instance } from "flatpickr/dist/types/instance";
 import flatpickr from "flatpickr";
 import { Spanish } from "flatpickr/dist/l10n/es.js";
 import "flatpickr/dist/flatpickr.css";
+import "./date-picker.css";
 import { Calendar } from "lucide-react";
 import type { DatePickerProps } from "../../../props/date-picker-props";
 import { clearNativeValidity, handleNativeInvalid } from "../../../utils/native-validation";
