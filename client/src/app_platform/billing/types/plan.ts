@@ -7,6 +7,9 @@ export interface PlanSummary {
   billingProvider: "stripe" | "wompi";
   currency: BillingCurrency;
   currentPeriodEnd: string | null;
+  billingInterval: "month" | "year" | null;
+  pendingPlan: { key: PlanKey; name: string; billingInterval: "month" | "year" } | null;
+  cancelAtPeriodEnd: boolean;
   extraUsers: number;
   extraBranches: number;
   limits: { users: number | null; branches: number | null } | null;

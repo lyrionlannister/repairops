@@ -27,7 +27,7 @@ export const WompiPaymentMethodCard: FC<WompiPaymentMethodCardProps> = ({
       </div>
     </div>
     {canManage && (
-      <Button variant="outline" className="min-h-11 w-full md:w-auto" onClick={onEdit}>
+      <Button variant="outline" className="min-h-11 w-full md:min-h-11 md:w-auto" onClick={onEdit}>
         Cambiar tarjeta
       </Button>
     )}

@@ -6,12 +6,16 @@ import type { PlanSummary } from "../types/plan";
 import type { BillingPortalResponse } from "../types/whatsapp-package";
 import type {
   WompiAcceptance,
+  WompiCardAttempt,
   WompiCardForm,
   WompiPaymentSource,
   WompiPendingPayment,
 } from "../types/wompi";
 import { fullExpYear, tokenizeCard } from "../utils/wompi-tokenize";
+import { browserInfo } from "../utils/three-ds";
 import { returnNotice } from "../utils/subscription";
+import { useCardAttempt } from "./use-card-attempt";
+import { useWompiRenewal } from "./use-wompi-renewal";
 
 const EMPTY_CARD: WompiCardForm = {
   number: "",
@@ -43,7 +47,6 @@ export const useSubscriptionPage = () => {
   const [saving, setSaving] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   const loadWompi = useCallback(async () => {
     const [sourceRes, pendingRes] = await Promise.all([
@@ -61,23 +64,28 @@ export const useSubscriptionPage = () => {
       );
   }, [apiClient]);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
+  const load = useCallback(async () => {
+    try {
       const response = await apiClient("/billing/plan");
-      if (!active) return;
       const plan = response.ok ? ((await response.json()) as PlanSummary) : null;
       setSummary(plan);
       if (plan?.billingProvider === "wompi") await loadWompi();
-      if (active) setLoading(false);
-    })().catch(() => setLoading(false));
-    return () => {
-      active = false;
-    };
+    } catch {
+      setError("No se pudo cargar tu suscripción. Actualiza la página.");
+    } finally {
+      setLoading(false);
+    }
   }, [apiClient, loadWompi]);
 
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const { attempt, setAttempt } = useCardAttempt(load);
+  const renewal = useWompiRenewal(load);
+
   const isWompi = summary?.billingProvider === "wompi";
-  const showCardForm = isWompi && canManage && (editingCard || source === null);
+  const showCardForm = isWompi && canManage && !attempt && (editingCard || source === null);
 
   useEffect(() => {
     if (!showCardForm || acceptance) return;
@@ -101,7 +109,6 @@ export const useSubscriptionPage = () => {
     }
     setSaving(true);
     setError(null);
-    setSuccess(null);
     try {
       const token = await tokenizeCard(acceptance.apiUrl, acceptance.publicKey, card);
       const response = await apiClient("/billing/wompi/payment-source", {
@@ -110,6 +117,8 @@ export const useSubscriptionPage = () => {
         body: JSON.stringify({
           type: "CARD",
           token: token.id,
+          cardHolder: card.cardHolder.trim(),
+          browserInfo: browserInfo(),
           acceptanceToken: acceptance.acceptanceToken,
           acceptPersonalAuth: acceptance.personalDataAuthToken,
           brand: token.brand,
@@ -122,20 +131,27 @@ export const useSubscriptionPage = () => {
         setError(await errorOf(response, "No se pudo registrar la tarjeta"));
         return;
       }
-      setSource(((await response.json()) as { paymentSource: WompiPaymentSource }).paymentSource);
+      const created = (await response.json()) as WompiCardAttempt;
+      setAttempt(created);
       setCard(EMPTY_CARD);
       setEditingCard(false);
-      setAcceptance(null);
-      setAcceptedTerms(false);
-      setAcceptedPersonalData(false);
-      setSuccess("Tarjeta registrada.");
-      await loadWompi();
+      if (created.status !== "pending") await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo registrar la tarjeta");
     } finally {
+      // Wompi acepta cada token de aceptación una sola vez: otro intento,
+      // también tras un error, pide tokens nuevos y vuelve a mostrar los textos.
+      setAcceptance(null);
+      setAcceptedTerms(false);
+      setAcceptedPersonalData(false);
       setSaving(false);
     }
-  }, [acceptance, acceptedTerms, acceptedPersonalData, apiClient, card, loadWompi]);
+  }, [acceptance, acceptedTerms, acceptedPersonalData, apiClient, card, load, setAttempt]);
+
+  const closeAttempt = useCallback(() => {
+    if (attempt?.status !== "active") setEditingCard(true);
+    setAttempt(null);
+  }, [attempt, setAttempt]);
 
   const openStripePortal = useCallback(async () => {
     setPortalLoading(true);
@@ -170,12 +186,14 @@ export const useSubscriptionPage = () => {
     saving,
     portalLoading,
     error,
-    success,
+    attempt,
+    renewal,
     notice: returnNotice(searchParams),
     setCardField,
     setAcceptedTerms,
     setAcceptedPersonalData,
     registerCard,
+    closeAttempt,
     startEditCard: () => setEditingCard(true),
     cancelEditCard,
     openStripePortal,

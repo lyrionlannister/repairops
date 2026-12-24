@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApiClient } from "@common/hooks/use-api-client";
-import type { BillingInterval, PlanOption, SelectPlanResponse } from "../types/onboarding-plan";
+import type { BillingInterval, CurrentPlan, PlanOption, SelectPlanResponse } from "../types/onboarding-plan";
 
 export const useOnboardingPlans = () => {
   const { apiClient } = useApiClient();
   const [plans, setPlans] = useState<PlanOption[]>([]);
   const [interval, setInterval] = useState<BillingInterval>("month");
+  const [currentPlan, setCurrentPlan] = useState<CurrentPlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectingKey, setSelectingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -13,9 +14,13 @@ export const useOnboardingPlans = () => {
   useEffect(() => {
     let active = true;
     (async () => {
-      const response = await apiClient("/billing/public-plans");
+      const [response, currentRes] = await Promise.all([
+        apiClient("/billing/public-plans"),
+        apiClient("/billing/plan"),
+      ]);
       if (!active) return;
       if (response.ok) setPlans(await response.json());
+      if (currentRes.ok) setCurrentPlan(await currentRes.json());
       setLoading(false);
     })();
     return () => {
@@ -48,5 +53,8 @@ export const useOnboardingPlans = () => {
     [apiClient, interval],
   );
 
-  return { plans, interval, toggleInterval, loading, selectingKey, error, selectPlan };
+  // Solo Wompi tiene página propia de suscripción con pagos y cambio de plan.
+  const changingPlan = currentPlan?.billingProvider === "wompi" && currentPlan.plan !== null;
+
+  return { changingPlan, currentStatus: currentPlan?.status ?? null, plans, interval, toggleInterval, loading, selectingKey, error, selectPlan };
 };

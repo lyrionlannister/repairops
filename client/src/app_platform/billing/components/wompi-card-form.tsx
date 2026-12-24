@@ -115,7 +115,7 @@ export const WompiCardForm: FC<WompiCardFormProps> = ({
               href={acceptance.acceptancePermalink}
               target="_blank"
               rel="noreferrer"
-              className="ml-6 text-xs text-brand-500 hover:underline"
+              className="ml-6 inline-flex min-h-11 items-center self-start text-xs text-brand-500 hover:underline"
             >
               Leer términos
             </a>
@@ -130,7 +130,7 @@ export const WompiCardForm: FC<WompiCardFormProps> = ({
               href={acceptance.personalDataAuthPermalink}
               target="_blank"
               rel="noreferrer"
-              className="ml-6 text-xs text-brand-500 hover:underline"
+              className="ml-6 inline-flex min-h-11 items-center self-start text-xs text-brand-500 hover:underline"
             >
               Leer autorización
             </a>
@@ -150,7 +150,7 @@ export const WompiCardForm: FC<WompiCardFormProps> = ({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 w-full md:w-auto"
+            className="min-h-11 w-full md:min-h-11 md:w-auto"
             onClick={onCancel}
           >
             Cancelar
@@ -158,7 +158,7 @@ export const WompiCardForm: FC<WompiCardFormProps> = ({
         )}
         <Button
           type="submit"
-          className="min-h-11 w-full md:w-auto"
+          className="min-h-11 w-full md:min-h-11 md:w-auto"
           disabled={saving || !acceptance || !acceptedTerms || !acceptedPersonalData}
         >
           {saving ? "Registrando..." : "Registrar tarjeta"}

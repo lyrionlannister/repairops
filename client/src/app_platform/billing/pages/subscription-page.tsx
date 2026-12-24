@@ -2,9 +2,11 @@ import { PageShell } from "@common/components/page-shell/page-shell";
 import { Alert } from "@ui/alert/alert";
 import { PlanUsageCard } from "../components/plan-usage-card";
 import { SubscriptionPlanCard } from "../components/subscription-plan-card";
+import { ThreeDsVerification } from "../components/three-ds-verification";
 import { WompiCardForm } from "../components/wompi-card-form";
 import { WompiPaymentMethodCard } from "../components/wompi-payment-method-card";
 import { WompiPendingPaymentCard } from "../components/wompi-pending-payment-card";
+import { WompiRenewalCard } from "../components/wompi-renewal-card";
 import { useSubscriptionPage } from "../hooks/use-subscription-page";
 
 export const SubscriptionPage = () => {
@@ -23,7 +25,6 @@ export const SubscriptionPage = () => {
       <div className="flex flex-col gap-4 md:gap-6">
         {page.notice && <Alert {...page.notice} />}
         {page.error && <Alert variant="error" title="No se pudo completar" message={page.error} />}
-        {page.success && <Alert variant="success" title="Listo" message={page.success} />}
 
         {page.summary ? (
           <>
@@ -45,7 +46,25 @@ export const SubscriptionPage = () => {
 
         {page.pending && <WompiPendingPaymentCard pending={page.pending} />}
 
-        {page.isWompi && page.source && !page.showCardForm && (
+        {page.isWompi && page.canManage && page.summary && (
+          <WompiRenewalCard
+            summary={page.summary}
+            hasPendingPayment={page.pending !== null}
+            confirmingCancel={page.renewal.confirmingCancel}
+            working={page.renewal.working}
+            onPay={page.renewal.payOverdue}
+            onResume={page.renewal.resumeRenewal}
+            onAskCancel={page.renewal.askCancel}
+            onDismissCancel={page.renewal.dismissCancel}
+            onCancel={page.renewal.cancelRenewal}
+          />
+        )}
+
+        {page.attempt && (
+          <ThreeDsVerification attempt={page.attempt} onClose={page.closeAttempt} />
+        )}
+
+        {page.isWompi && page.source && !page.showCardForm && !page.attempt && (
           <WompiPaymentMethodCard
             source={page.source}
             canManage={page.canManage}

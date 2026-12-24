@@ -41,3 +41,27 @@ export interface WompiCardToken {
   expMonth: string;
   expYear: string;
 }
+
+export type ThreeDsFailure =
+  | "declined"
+  | "authentication_error"
+  | "not_supported"
+  | "expired"
+  | "superseded";
+
+export interface WompiCardAttempt {
+  id: string;
+  status: "pending" | "active" | "replaced" | "failed";
+  failureReason: ThreeDsFailure | null;
+  paymentSource: WompiPaymentSource;
+  challenge: { step: string | null; stepStatus: string | null; html: string | null } | null;
+}
+
+export interface BrowserInfo {
+  colorDepth: string;
+  screenHeight: string;
+  screenWidth: string;
+  language: string;
+  userAgent: string;
+  timezone: string;
+}

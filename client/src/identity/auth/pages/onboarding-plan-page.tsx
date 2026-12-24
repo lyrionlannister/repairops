@@ -1,12 +1,23 @@
+import { Link } from "react-router";
 import { Loader } from "@ui/loader/loader";
 import { PageMeta } from "../../../core/common/pages/page-meta";
 import { BrandMark } from "../../../core/common/components/brand-mark";
 import { useOnboardingPlans } from "../hooks/use-onboarding-plans";
+import { planPageText } from "../utils/plan-page-text";
 import { PlanCard } from "../components/plan-card";
 
 export const OnboardingPlanPage: React.FC = () => {
-  const { plans, interval, toggleInterval, loading, selectingKey, error, selectPlan } =
-    useOnboardingPlans();
+  const {
+    changingPlan,
+    currentStatus,
+    plans,
+    interval,
+    toggleInterval,
+    loading,
+    selectingKey,
+    error,
+    selectPlan,
+  } = useOnboardingPlans();
 
   return (
     <>
@@ -19,9 +30,16 @@ export const OnboardingPlanPage: React.FC = () => {
               Elige el plan de tu taller
             </h1>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              14 días de prueba, cancela cuando quieras. Se te pedirá tu tarjeta, pero no se cobra
-              nada hasta que termine el periodo de prueba.
+              {planPageText(changingPlan, currentStatus)}
             </p>
+            {changingPlan && (
+              <Link
+                to="/platform/subscription"
+                className="inline-flex min-h-11 items-center text-sm font-medium text-brand-500 hover:underline"
+              >
+                Ver mi suscripción y mis pagos
+              </Link>
+            )}
           </div>
 
           <div className="mb-8 flex justify-center">
@@ -29,7 +47,7 @@ export const OnboardingPlanPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => interval !== "month" && toggleInterval()}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                className={`min-h-11 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                   interval === "month"
                     ? "bg-white text-gray-800 shadow-theme-xs dark:bg-gray-800 dark:text-white/90"
                     : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white/90"
@@ -40,7 +58,7 @@ export const OnboardingPlanPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => interval !== "year" && toggleInterval()}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                className={`min-h-11 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                   interval === "year"
                     ? "bg-white text-gray-800 shadow-theme-xs dark:bg-gray-800 dark:text-white/90"
                     : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white/90"

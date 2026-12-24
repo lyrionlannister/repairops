@@ -46,6 +46,9 @@ const SILENT_SUCCESS_PREFIXES = [
   "/auth/forgot-password",
   "/auth/reset-password",
   "/auth/mfa/enroll/start",
+  "/billing/wompi/payment-source",
+  "/billing/wompi/pending-payment",
+  "/billing/select-plan",
 ];
 
 // Solo las rutas donde un 401 es un fallo real de credenciales. /auth/users/me
@@ -89,8 +92,12 @@ const SPECIFIC_TITLE: Array<[RegExp, string]> = [
   [/^\/repair-notes\/[^/]+\/cancel/, "Nota cancelada"],
   [/^\/sales(\?|$)/, "Venta registrada"],
   [/^\/returns(\?|$)/, "Devolución registrada"],
+  [/^\/billing\/wompi\/renewal\/cancel/, "Suscripción cancelada"],
+  [/^\/billing\/wompi\/renewal\/resume/, "Renovación reactivada"],
   [/^\/import-staging\/[^/]+\/commit/, "Importación confirmada"],
 ];
+
+const SUBSCRIPTION_PATH = "/platform/subscription";
 
 // Varias peticiones de una misma pantalla pueden fallar a la vez (API caida,
 // por ejemplo): el mismo toast no se repite dentro de la ventana.
@@ -187,12 +194,16 @@ export const useApiClient = () => {
             .clone()
             .json()
             .catch(() => ({}));
+          const blocked = (body as { code?: string }).code === "subscription_blocked";
+          // En la página de suscripción se paga lo vencido: sacarlo de ahí por
+          // una petición del menú le impediría recuperar el acceso.
+          if (blocked && window.location.pathname === SUBSCRIPTION_PATH) return response;
           const message = apiErrorText(body, "Algo salió mal. Intenta de nuevo.");
           showToast({ title: "No se pudo completar la acción", message, variant: "error" });
           // Suscripción vencida/cancelada: nada en la app sirve hasta que
           // elija plan de nuevo (ver tenant.middleware.ts), lo manda directo
           // ahí en vez de dejarlo varado en la pantalla que falló.
-          if ((body as { code?: string }).code === "subscription_blocked") {
+          if (blocked) {
             navigate("/identity/onboarding/plan", { replace: true });
           }
         } else if (response.status === 403) {

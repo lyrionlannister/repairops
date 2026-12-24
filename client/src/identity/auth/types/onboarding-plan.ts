@@ -13,6 +13,12 @@ export interface PlanOption {
   currency: BillingCurrency;
 }
 
+export interface CurrentPlan {
+  plan: { name: string } | null;
+  billingProvider: "stripe" | "wompi";
+  status: "incomplete" | "trialing" | "active" | "past_due" | "canceled";
+}
+
 export interface SelectPlanResponse {
   checkoutUrl: string;
 }

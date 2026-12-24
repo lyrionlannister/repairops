@@ -77,7 +77,7 @@ export const PlanCard: FC<PlanCardProps> = ({ plan, interval, highlighted, loadi
       </ul>
 
       {highlighted ? (
-        <Button variant="primary" className="w-full" disabled={loading} onClick={onSelect}>
+        <Button variant="primary" className="w-full md:min-h-11" disabled={loading} onClick={onSelect}>
           {loading ? "Redirigiendo..." : `Elegir ${plan.name}`}
         </Button>
       ) : (
@@ -89,7 +89,7 @@ export const PlanCard: FC<PlanCardProps> = ({ plan, interval, highlighted, loadi
           type="button"
           disabled={loading}
           onClick={onSelect}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
         >
           {loading ? "Redirigiendo..." : `Elegir ${plan.name}`}
         </button>

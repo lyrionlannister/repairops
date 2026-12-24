@@ -79,6 +79,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/cdn-cgi/")) return;
+  // La página del 3DS se abre en un iframe (también es "navigate"): el index de la app en su
+  // lugar rompería la verificación, y sin las cabeceras de nginx perdería el aislamiento.
+  if (url.pathname.startsWith("/three-ds/")) return;
   if (request.mode === "navigate") {
     event.respondWith(serveShell(event));
     return;
