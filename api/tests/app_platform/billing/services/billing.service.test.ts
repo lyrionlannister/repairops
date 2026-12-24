@@ -36,12 +36,6 @@ vi.mock(
   async () => (await import("../../../support/resend-client.mock.js")).resendClientMock,
 );
 
-// selectPlan/portal/paquetes no usan transacciones: no cargar AppDataSource
-// (data-source arrastra entidades de otros frentes en curso).
-vi.mock("../../../../src/core/database/transaction-context.js", () => ({
-  runInTransaction: async (fn: () => Promise<unknown>) => fn(),
-}));
-
 const makeSubscription = (overrides: Partial<Subscription> = {}): Subscription =>
   ({
     id: "sub-1",

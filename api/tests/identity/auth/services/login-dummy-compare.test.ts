@@ -13,10 +13,6 @@ vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
   async () => (await import("../../../support/resend-client.mock.js")).resendClientMock,
 );
-vi.mock("../../../../src/core/database/transaction-context.js", () => ({
-  runInTransaction: async (fn: () => Promise<unknown>) => fn(),
-  getTransactionManager: () => undefined,
-}));
 
 import { AuthService } from "../../../../src/identity/auth/services/auth.service.js";
 import { SessionService } from "../../../../src/identity/auth/services/session.service.js";
@@ -24,7 +20,10 @@ import type { TenantRegistrationService } from "../../../../src/identity/auth/se
 import type { EmployeeService } from "../../../../src/identity/auth/services/employee.service.js";
 import type { EmailVerificationService } from "../../../../src/identity/auth/services/email-verification.service.js";
 import { passwordCompare } from "../../../../src/identity/auth/helpers/password.js";
+import { runTransactionsInline } from "../../../support/inline-transactions.js";
 import type { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
+
+runTransactionsInline();
 
 function makeService(userDao: Partial<UserDao>): AuthService {
   const audit = { record: vi.fn().mockResolvedValue(undefined) };

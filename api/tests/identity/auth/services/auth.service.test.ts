@@ -46,12 +46,9 @@ vi.mock(
 );
 import { resendClientMock } from "../../../support/resend-client.mock.js";
 
-// updateEmployee/toggleUserStatus corren en transacción: en unitario se
-// ejecuta directo sin AppDataSource (mismo criterio que billing.service.test).
-vi.mock("../../../../src/core/database/transaction-context.js", () => ({
-  runInTransaction: async (fn: () => Promise<unknown>) => fn(),
-  getTransactionManager: () => undefined,
-}));
+import { runTransactionsInline } from "../../../support/inline-transactions.js";
+
+runTransactionsInline();
 
 function makeUserRoleDao(rolesByUser: Record<string, string[]> = {}): UserRoleDao {
   return {
