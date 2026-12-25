@@ -13,4 +13,7 @@ EXPOSE 6379
 # - Excepciones puntuales que BullMQ/ioredis necesitan para conectar y
 #   cargar sus scripts Lua: INFO (ready-check de ioredis), CLIENT
 #   SETNAME/SETINFO (nombre de conexion) y SCRIPT LOAD/EXISTS.
-CMD ["sh", "-c", "printf 'user %s on >%s ~repairops-bull:* ~import_staging:* ~buffer:* ~human_mode:* ~presence:* ~wa_binding:* ~dashboard:* ~repairops:ratelimit:* ~chat_retention_lock ~wompi_renewal_lock ~wompi_reconcile_lock &repairops-bull:* +@all -@dangerous -@admin +info +client|setname +client|setinfo +script|load +script|exists\\nuser default off\\n' \"$REDIS_USER\" \"$REDIS_PASSWORD\" > /tmp/users.acl && redis-server --appendonly yes --aclfile /tmp/users.acl"]
+# - default sigue off (nadie puede autenticarse con el), pero con permisos:
+#   Redis recarga el AOF como default y, sin ellos, descarta al arrancar
+#   toda transaccion MULTI/EXEC, incluidas las de las colas BullMQ.
+CMD ["sh", "-c", "printf 'user %s on >%s ~repairops-bull:* ~import_staging:* ~buffer:* ~human_mode:* ~presence:* ~wa_binding:* ~dashboard:* ~repairops:ratelimit:* ~chat_retention_lock ~wompi_renewal_lock ~wompi_reconcile_lock &repairops-bull:* +@all -@dangerous -@admin +info +client|setname +client|setinfo +script|load +script|exists\\nuser default off ~* &* +@all\\n' \"$REDIS_USER\" \"$REDIS_PASSWORD\" > /tmp/users.acl && redis-server --appendonly yes --aclfile /tmp/users.acl"]
