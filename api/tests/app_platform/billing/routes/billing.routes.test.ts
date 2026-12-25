@@ -22,6 +22,7 @@ import {
   createPlatformBillingRouter,
 } from "../../../../src/app_platform/billing/routes/billing.routes.js";
 import { setupStaff } from "../../../support/staff.js";
+import { billingGatewayRegistry } from "../../../support/billing-gateways.js";
 
 // Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
 // pool vmThreads el servicio queda ligado a la instancia del primer
@@ -31,6 +32,9 @@ import { setupStaff } from "../../../support/staff.js";
 vi.mock(
   "../../../../src/app_platform/billing/clients/stripe.client.js",
   async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
+);
+vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
+  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
 );
 vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
@@ -71,7 +75,12 @@ describe("billing routes", () => {
     const subscriptionDao = new SubscriptionDao(AppDataSource.getRepository(Subscription));
     const limits = new PlanLimitService(subscriptionDao, userDao, branchDao);
     const billingController = new BillingController(
-      new BillingService(new PlanDao(AppDataSource.getRepository(Plan)), subscriptionDao, limits),
+      new BillingService(
+        new PlanDao(AppDataSource.getRepository(Plan)),
+        subscriptionDao,
+        limits,
+        billingGatewayRegistry(AppDataSource),
+      ),
     );
 
     app = express();

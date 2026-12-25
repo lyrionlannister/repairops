@@ -8,6 +8,7 @@ import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
 import { ChatMessageDao } from "../../../../src/messaging/chats/daos/chat-message.dao.js";
 import { ChatStatsDao } from "../../../../src/messaging/chats/daos/chat-stats.dao.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
+import { regionForCountry } from "../../../../src/core/tenancy/tenant-region.js";
 
 // Integration test against a real Postgres, same pattern as
 // cash-session.dao.test.ts. chat_messages.tenant_id has a real FK, so the
@@ -24,8 +25,8 @@ describe("ChatMessageDao / ChatStatsDao tenant isolation", () => {
     messageDao = new ChatMessageDao(AppDataSource.getRepository(ChatMessage));
     statsDao = new ChatStatsDao(AppDataSource.getRepository(ChatDailyStat));
     const tenants = AppDataSource.getRepository(Tenant);
-    tenantA = (await tenants.save(tenants.create({ name: "chat-store-test-a" }))).id;
-    tenantB = (await tenants.save(tenants.create({ name: "chat-store-test-b" }))).id;
+    tenantA = (await tenants.save(tenants.create({ name: "chat-store-test-a", ...regionForCountry("MX") }))).id;
+    tenantB = (await tenants.save(tenants.create({ name: "chat-store-test-b", ...regionForCountry("MX") }))).id;
   });
 
   afterAll(async () => {

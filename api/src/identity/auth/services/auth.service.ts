@@ -41,8 +41,11 @@ export class AuthService {
     return this.tenantRegistrationService.register(data, remoteIp, requestHost);
   }
 
-  createTenantByAdmin(data: RegisterUserDto): Promise<{ owner: PublicUser; tenant: Tenant }> {
-    return this.tenantRegistrationService.createTenantByAdmin(data);
+  createTenantByAdmin(
+    data: RegisterUserDto,
+    requestHost?: string,
+  ): Promise<{ owner: PublicUser; tenant: Tenant }> {
+    return this.tenantRegistrationService.createTenantByAdmin(data, requestHost);
   }
 
   createInvitation(input: {

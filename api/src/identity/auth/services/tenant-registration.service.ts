@@ -19,6 +19,11 @@ import {
   getRequestActor,
   runWithTenant,
 } from "../../../core/tenancy/tenant-context.js";
+import {
+  regionForCountry,
+  resolveRegistrationRegion,
+  type TenantRegion,
+} from "../../../core/tenancy/tenant-region.js";
 import { ServiceTypeService } from "../../../commerce/service-types/services/service-type.service.js";
 import { BranchService } from "../../branches/services/branch.service.js";
 import { BillingService } from "../../../app_platform/billing/services/billing.service.js";
@@ -114,7 +119,13 @@ export class TenantRegistrationService {
         throw new BusinessError("Invitación inválida o expirada.", 403);
       }
     }
-    const { owner, tenant } = await this.createTenantWithOwner(data, false, false, true);
+    const { owner, tenant } = await this.createTenantWithOwner(
+      data,
+      false,
+      false,
+      resolveRegistrationRegion(requestHost),
+      true,
+    );
     await this.auditLogService.record({
       tenantId: tenant.id,
       userId: owner.id,
@@ -147,9 +158,17 @@ export class TenantRegistrationService {
   // que el registro público pero sin auto-login -- el owner entra con sus
   // credenciales y sigue el onboarding de planes normal. Correo verificado
   // de entrada: un admin de la plataforma ya vouches por este alta.
-  async createTenantByAdmin(data: RegisterUserDto): Promise<{ owner: PublicUser; tenant: Tenant }> {
+  async createTenantByAdmin(
+    data: RegisterUserDto,
+    requestHost?: string,
+  ): Promise<{ owner: PublicUser; tenant: Tenant }> {
     const actor = getRequestActor();
-    const { owner, tenant } = await this.createTenantWithOwner(data, false, true);
+    const { owner, tenant } = await this.createTenantWithOwner(
+      data,
+      false,
+      true,
+      resolveRegistrationRegion(requestHost),
+    );
     await this.auditLogService.record({
       tenantId: tenant.id,
       userId: actor?.userId ?? null,
@@ -205,7 +224,8 @@ export class TenantRegistrationService {
   }
 
   async registerPlatformAdmin(data: RegisterUserDto): Promise<User> {
-    const { owner } = await this.createTenantWithOwner(data, true, true);
+    // Plan platform, sin pasarela que cobre: la región no se usa para cobrar.
+    const { owner } = await this.createTenantWithOwner(data, true, true, regionForCountry("MX"));
     return owner;
   }
 
@@ -213,6 +233,7 @@ export class TenantRegistrationService {
     data: RegisterUserDto,
     isPlatformAdmin: boolean,
     autoVerifyEmail: boolean,
+    region: TenantRegion,
     // Solo el registro público: ahí el duplicado no se confirma (OWASP B3).
     // El alta por platform-admin sí lo dice, es un contexto administrativo.
     genericDuplicateEmail = false,
@@ -240,6 +261,9 @@ export class TenantRegistrationService {
       this.tenantRepository.save(
         this.tenantRepository.create({
           name: `${data.firstName} ${data.lastName}`.trim() || data.email,
+          country: region.country,
+          billingProvider: region.billingProvider,
+          currency: region.currency,
         }),
       ),
     );
@@ -252,11 +276,14 @@ export class TenantRegistrationService {
       if (isPlatformAdmin) {
         await this.billingService.startSubscription("platform", "active");
       } else {
-        const stripeCustomerId = await this.billingService.createCustomerForTenant({
-          email: data.email,
-          name: `${data.firstName} ${data.lastName}`,
-          tenantPublicId: tenant.publicId,
-        });
+        const stripeCustomerId = await this.billingService.createCustomerForTenant(
+          region.billingProvider,
+          {
+            email: data.email,
+            name: `${data.firstName} ${data.lastName}`,
+            tenantPublicId: tenant.publicId,
+          },
+        );
         await this.billingService.startSubscriptionWithoutPlan(stripeCustomerId);
       }
 

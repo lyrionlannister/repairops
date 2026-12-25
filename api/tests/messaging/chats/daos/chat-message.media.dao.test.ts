@@ -5,6 +5,7 @@ import { ChatMessage } from "../../../../src/messaging/chats/entities/chat-messa
 import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
 import { ChatMessageDao } from "../../../../src/messaging/chats/daos/chat-message.dao.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
+import { regionForCountry } from "../../../../src/core/tenancy/tenant-region.js";
 
 describe("ChatMessageDao archivos y ubicaciones", () => {
   let dao: ChatMessageDao;
@@ -16,8 +17,8 @@ describe("ChatMessageDao archivos y ubicaciones", () => {
     await AppDataSource.initialize();
     dao = new ChatMessageDao(AppDataSource.getRepository(ChatMessage));
     const tenants = AppDataSource.getRepository(Tenant);
-    tenantA = (await tenants.save(tenants.create({ name: "chat-media-test-a" }))).id;
-    tenantB = (await tenants.save(tenants.create({ name: "chat-media-test-b" }))).id;
+    tenantA = (await tenants.save(tenants.create({ name: "chat-media-test-a", ...regionForCountry("MX") }))).id;
+    tenantB = (await tenants.save(tenants.create({ name: "chat-media-test-b", ...regionForCountry("MX") }))).id;
   });
 
   afterAll(async () => {

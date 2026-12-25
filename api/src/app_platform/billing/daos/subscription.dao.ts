@@ -14,6 +14,7 @@ export class SubscriptionDao extends TenantScopedDao<Subscription> {
   async findCurrent(): Promise<Subscription | null> {
     return this.scoped("subscription")
       .leftJoinAndSelect("subscription.plan", "plan")
+      .leftJoinAndSelect("subscription.pendingPlan", "pendingPlan")
       .innerJoinAndSelect("subscription.tenant", "tenant")
       .getOne();
   }
@@ -34,6 +35,24 @@ export class SubscriptionDao extends TenantScopedDao<Subscription> {
       .leftJoinAndSelect("subscription.plan", "plan")
       .innerJoinAndSelect("subscription.tenant", "tenant")
       .orderBy("tenant.id", "ASC")
+      .getMany();
+  }
+
+  // Excepción deliberada al filtro de tenant, solo para el ciclo de cobro de
+  // Wompi y siempre dentro de allowSystemScope(): suscripciones de Colombia
+  // con plan cuyo periodo ya venció. `canceled` queda fuera: solo vuelve
+  // pagando su cobro pendiente.
+  async findDueWompiAcrossTenants(now: Date): Promise<Subscription[]> {
+    return this.repository
+      .createQueryBuilder("subscription")
+      .innerJoinAndSelect("subscription.plan", "plan")
+      .leftJoinAndSelect("subscription.pendingPlan", "pendingPlan")
+      .innerJoinAndSelect("subscription.tenant", "tenant")
+      .where("tenant.billingProvider = 'wompi'")
+      .andWhere("subscription.status IN ('trialing', 'active', 'past_due')")
+      .andWhere("subscription.billingInterval IS NOT NULL")
+      .andWhere("subscription.currentPeriodEnd <= :now", { now })
+      .orderBy("subscription.id", "ASC")
       .getMany();
   }
 

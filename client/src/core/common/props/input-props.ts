@@ -14,4 +14,7 @@ export interface InputProps {
   success?: boolean;
   error?: boolean;
   hint?: string;
+  autoComplete?: string;
+  inputMode?: "text" | "numeric";
+  maxLength?: number;
 }

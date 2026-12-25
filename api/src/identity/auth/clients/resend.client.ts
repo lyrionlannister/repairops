@@ -179,3 +179,82 @@ export async function sendPasswordResetEmail(input: SendPasswordResetEmailInput)
     console.error("[resend] No se pudo enviar el correo de recuperación:", error);
   }
 }
+
+export interface SendBillingNoticeEmailInput {
+  to: string;
+  firstName: string;
+  subject: string;
+  message: string;
+  action: { label: string; url: string } | null;
+}
+
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+function billingNoticeEmailHtml(input: SendBillingNoticeEmailInput): string {
+  const action = input.action
+    ? `
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 24px;">
+                  <tr>
+                    <td style="background-color:${BRAND_500}; border-radius:8px;">
+                      <a href="${escapeHtml(input.action.url)}" style="display:inline-block; padding:12px 28px; font-size:14px; font-weight:600; color:#FFFFFF; text-decoration:none; border-radius:8px; background-color:${BRAND_600};">
+                        ${escapeHtml(input.action.label)}
+                      </a>
+                    </td>
+                  </tr>
+                </table>`
+    : "";
+  return `
+<!DOCTYPE html>
+<html lang="es">
+  <body style="margin:0; padding:0; background-color:#F2F4F7; font-family:Helvetica,Arial,sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F2F4F7; padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px; background-color:#FFFFFF; border-radius:16px; overflow:hidden;">
+            <tr>
+              <td style="background-color:${GRAY_900}; padding:24px 32px;">
+                <span style="color:#FFFFFF; font-size:18px; font-weight:700;">RepairOps</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px;">
+                <p style="margin:0 0 16px; color:${GRAY_900}; font-size:16px;">Hola ${escapeHtml(input.firstName)},</p>
+                <p style="margin:0 0 24px; color:${GRAY_500}; font-size:14px; line-height:20px;">
+                  ${escapeHtml(input.message)}
+                </p>${action}
+                <p style="margin:0; color:${GRAY_500}; font-size:12px; line-height:18px; text-align:center; border-top:1px solid ${GRAY_200}; padding-top:16px;">
+                  Recibes este correo porque eres dueño de un taller en RepairOps.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+export async function sendBillingNoticeEmail(input: SendBillingNoticeEmailInput): Promise<void> {
+  const { error } = await resend().emails.send({
+    from: requiredEnv("RESEND_FROM_EMAIL"),
+    to: input.to,
+    subject: input.subject,
+    html: billingNoticeEmailHtml(input),
+    text: [
+      `Hola ${input.firstName},`,
+      "",
+      input.message,
+      ...(input.action ? ["", `${input.action.label}: ${input.action.url}`] : []),
+    ].join("\n"),
+  });
+  // No lanza: un aviso de cobro que no sale no debe frenar el ciclo de cobro.
+  if (error) {
+    console.error("[resend] No se pudo enviar el aviso de cobro:", error);
+  }
+}

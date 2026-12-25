@@ -1,7 +1,7 @@
 import type { FC } from "react";
 import { MessageSquarePlus, Settings } from "lucide-react";
 import { Button } from "@ui/button/button";
-import { formatMoney } from "../utils/format";
+import { formatBillingAmount } from "@/core/common/utils/billing-currency";
 import type { WhatsappPackagesSectionProps } from "../props/whatsapp-packages-section-props";
 
 export const WhatsappPackagesSection: FC<WhatsappPackagesSectionProps> = ({
@@ -42,7 +42,7 @@ export const WhatsappPackagesSection: FC<WhatsappPackagesSectionProps> = ({
               </span>
             </p>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              {pack.price ? `${formatMoney(pack.price)} por única vez` : "Precio no disponible"}
+              {pack.price ? `${formatBillingAmount(pack.price, pack.currency)} por única vez` : "Precio no disponible"}
             </p>
             <Button
               variant="primary"

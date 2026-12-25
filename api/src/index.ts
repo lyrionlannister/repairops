@@ -10,6 +10,7 @@ import { globalRateLimit, webhookRateLimit } from "./core/http/rate-limit.js";
 import { requestContextMiddleware } from "./core/http/request-context.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
+import { WompiRenewalService } from "./app_platform/billing/services/wompi-renewal.service.js";
 import { WhatsappInboundQueueService } from "./messaging/whatsapp/services/whatsapp-inbound-queue.service.js";
 import { WhatsappPlatformAccountService } from "./messaging/whatsapp/services/whatsapp-platform-account.service.js";
 import { WhatsappAutomationQueueService } from "./messaging/whatsapp/services/whatsapp-automation-queue.service.js";
@@ -86,6 +87,7 @@ AppDataSource.initialize()
       .catch((error) => console.error("No se pudo preparar la cuenta de WhatsApp de la plataforma", error));
     registerRoutes(app);
     container.resolve(ChatRetentionService).start();
+    container.resolve(WompiRenewalService).start();
 
     const queues = [
       container.resolve(WhatsappInboundQueueService),

@@ -51,6 +51,10 @@ const WhatsappPlatformTemplateEditorPage = lazyPage(
   "WhatsappPlatformTemplateEditorPage",
 );
 const LocalPage = lazyPage(() => import("../app_platform/local/pages/local-page"), "LocalPage");
+const SubscriptionPage = lazyPage(
+  () => import("../app_platform/billing/pages/subscription-page"),
+  "SubscriptionPage",
+);
 const TenantsPage = lazyPage(
   () => import("../app_platform/billing/pages/tenants-page"),
   "TenantsPage",
@@ -277,6 +281,10 @@ export const protectedRoutes = [
   {
     path: "/platform/local",
     element: <LocalPage />,
+  },
+  {
+    path: "/platform/subscription",
+    element: <SubscriptionPage />,
   },
   {
     path: "/platform/billing",

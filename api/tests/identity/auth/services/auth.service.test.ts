@@ -35,6 +35,9 @@ vi.mock(
   "../../../../src/app_platform/billing/clients/stripe.client.js",
   async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
 );
+vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
+  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
+);
 
 // Mismo motivo, para Resend (tests/support/resend-client.mock.ts).
 vi.mock(
@@ -43,12 +46,9 @@ vi.mock(
 );
 import { resendClientMock } from "../../../support/resend-client.mock.js";
 
-// updateEmployee/toggleUserStatus corren en transacción: en unitario se
-// ejecuta directo sin AppDataSource (mismo criterio que billing.service.test).
-vi.mock("../../../../src/core/database/transaction-context.js", () => ({
-  runInTransaction: async (fn: () => Promise<unknown>) => fn(),
-  getTransactionManager: () => undefined,
-}));
+import { runTransactionsInline } from "../../../support/inline-transactions.js";
+
+runTransactionsInline();
 
 function makeUserRoleDao(rolesByUser: Record<string, string[]> = {}): UserRoleDao {
   return {
@@ -267,6 +267,8 @@ function makeUser(overrides: Partial<User> = {}): User {
   } as User;
 }
 
+const MX_HOST = "app.kaltrafix.mx";
+
 function makeTenantRepository(): Repository<Tenant> {
   return {
     create: vi.fn((data: any) => data),
@@ -431,7 +433,7 @@ describe("AuthService.register", () => {
       lastName: "User",
       email: "new@example.com",
       password: "plain-text-password",
-    });
+    }, undefined, MX_HOST);
 
     expect(tenantRepository.save).toHaveBeenCalledOnce();
     const persisted = create.mock.calls[0][0];
@@ -440,6 +442,13 @@ describe("AuthService.register", () => {
     // El owner público nace sin verificar: solo lo levanta el enlace que
     // manda issueEmailVerification (ver AuthService.register).
     expect(persisted.emailVerifiedAt).toBeNull();
+    expect(tenantRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ country: "MX", billingProvider: "stripe", currency: "MXN" }),
+    );
+    expect(billingService.createCustomerForTenant).toHaveBeenCalledWith(
+      "stripe",
+      expect.objectContaining({ email: "new@example.com" }),
+    );
     expect(billingService.startSubscriptionWithoutPlan).toHaveBeenCalledWith("cus_test123");
     expect(persisted.password).not.toBe("plain-text-password");
     expect(result.token).toBeTruthy();
@@ -447,6 +456,37 @@ describe("AuthService.register", () => {
     expect(resendClientMock.sendVerificationEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: "new@example.com" }),
     );
+  });
+
+  it("un registro desde un host que no es .mx crea el taller en Colombia con Wompi", async () => {
+    const userDao = {
+      findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockImplementation((data) => Promise.resolve(makeUser(data))),
+    } as unknown as UserDao;
+    const tenantRepository = makeTenantRepository();
+    const billingService = makeBillingService();
+    vi.mocked(billingService.createCustomerForTenant).mockResolvedValueOnce(null);
+    const service = makeAuthService({ userDao, tenantRepository, billingService });
+
+    await service.register(
+      {
+        firstName: "Taller",
+        lastName: "Bogotá",
+        email: "co@example.com",
+        password: "plain-text-password",
+      },
+      undefined,
+      "app.kaltrafix.com.co",
+    );
+
+    expect(tenantRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ country: "CO", billingProvider: "wompi", currency: "COP" }),
+    );
+    expect(billingService.createCustomerForTenant).toHaveBeenCalledWith(
+      "wompi",
+      expect.objectContaining({ email: "co@example.com" }),
+    );
+    expect(billingService.startSubscriptionWithoutPlan).toHaveBeenCalledWith(null);
   });
 
   it("registerPlatformAdmin creates its own tenant with an owner flagged as platform admin", async () => {
@@ -496,7 +536,7 @@ describe("AuthService.register", () => {
         lastName: "User",
         email: "admin@example.com",
         password: "whatever123",
-      }),
+      }, undefined, MX_HOST),
     ).rejects.toThrow("No pudimos completar el registro con ese correo");
     expect(tenantRepository.save).not.toHaveBeenCalled();
   });
@@ -637,7 +677,7 @@ describe("AuthService.register modes", () => {
     const service = makeAuthService({
       userDao: { findByEmailAcrossTenants: vi.fn() } as unknown as UserDao,
     });
-    await expect(service.register(basePayload)).rejects.toThrow("El registro está cerrado");
+    await expect(service.register(basePayload, undefined, MX_HOST)).rejects.toThrow("El registro está cerrado");
   });
 
   it("allows public registration by default (open) with no env var set", async () => {
@@ -652,7 +692,7 @@ describe("AuthService.register modes", () => {
       userDao,
       billingService: makeBillingService(),
     });
-    const result = await service.register(basePayload);
+    const result = await service.register(basePayload, undefined, MX_HOST);
     expect(result.refreshToken).toEqual(expect.any(String));
     expect(create).toHaveBeenCalledOnce();
   });
@@ -662,7 +702,7 @@ describe("AuthService.register modes", () => {
     const service = makeAuthService({
       userDao: { findByEmailAcrossTenants: vi.fn() } as unknown as UserDao,
     });
-    await expect(service.register(basePayload)).rejects.toThrow(
+    await expect(service.register(basePayload, undefined, MX_HOST)).rejects.toThrow(
       "Se requiere un token de invitación",
     );
   });
@@ -680,7 +720,7 @@ describe("AuthService.register modes", () => {
         consume: vi.fn().mockResolvedValue(false),
       } as unknown as TenantInvitationDao,
     });
-    await expect(service.register({ ...basePayload, invitationToken: "nope" })).rejects.toThrow(
+    await expect(service.register({ ...basePayload, invitationToken: "nope" }, undefined, MX_HOST)).rejects.toThrow(
       "Invitación inválida o expirada",
     );
     expect(tenantRepository.save).not.toHaveBeenCalled();
@@ -702,7 +742,7 @@ describe("AuthService.register modes", () => {
       tenantInvitationDao,
       billingService: makeBillingService(),
     });
-    const result = await service.register({ ...basePayload, invitationToken: "tok123" });
+    const result = await service.register({ ...basePayload, invitationToken: "tok123" }, undefined, MX_HOST);
     expect(result.refreshToken).toEqual(expect.any(String));
     expect(consume).toHaveBeenCalledOnce();
   });

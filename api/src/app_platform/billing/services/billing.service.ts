@@ -1,6 +1,5 @@
 import { singleton } from "tsyringe";
 import { runInTransaction } from "../../../core/database/transaction-context.js";
-import { BusinessError } from "../../../core/http/business-error.js";
 import {
   allowSystemScope,
   getRequestActor,
@@ -9,33 +8,13 @@ import {
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import { PlanDao } from "../daos/plan.dao.js";
 import { SubscriptionDao } from "../daos/subscription.dao.js";
-import { StripePriceDao } from "../daos/stripe-price.dao.js";
 import type { Plan, PlanKey } from "../entities/plan.entity.js";
 import type { Subscription, SubscriptionStatus } from "../entities/subscription.entity.js";
 import type { AssignSubscriptionDto } from "../dtos/assign-subscription.dto.js";
-import {
-  createBillingPortalSession,
-  createCustomer,
-  createOneTimeCheckoutSession,
-  createSubscriptionCheckoutSession,
-  syncExtrasSubscription,
-} from "../clients/stripe.client.js";
-import {
-  EXTRA_BRANCH_PRICE_KEY,
-  EXTRA_USER_PRICE_KEY,
-  planPriceKey,
-  whatsappPackPriceKey,
-} from "../utils/price-keys.js";
-import {
-  portalReturnUrl,
-  signupCheckoutUrls,
-  whatsappPackageCheckoutUrls,
-} from "../utils/checkout-urls.js";
-import {
-  TRIAL_PERIOD_DAYS,
-  WHATSAPP_PACKAGE_SIZES,
-  type WhatsappPackageSize,
-} from "../constants.js";
+import type { BillingCurrency, BillingProvider } from "../../../core/tenancy/tenant-region.js";
+import { WHATSAPP_PACKAGE_SIZES, type WhatsappPackageSize } from "../constants.js";
+import type { BillingGateway, CreateBillingCustomerInput } from "./gateways/billing-gateway.js";
+import { BillingGatewayRegistry } from "./gateways/billing-gateway.registry.js";
 import {
   effectiveLimits,
   MissingSubscriptionError,
@@ -48,6 +27,13 @@ export interface PlanSummary {
   // null = onboarding: todavía sin elegir plan.
   plan: Pick<Plan, "key" | "name" | "maxUsers" | "maxBranches"> | null;
   status: SubscriptionStatus;
+  billingProvider: BillingProvider;
+  currency: BillingCurrency;
+  currentPeriodEnd: Date | null;
+  billingInterval: "month" | "year" | null;
+  // Plan elegido que se aplica en la próxima renovación (solo Wompi).
+  pendingPlan: { key: PlanKey; name: string; billingInterval: "month" | "year" } | null;
+  cancelAtPeriodEnd: boolean;
   extraUsers: number;
   extraBranches: number;
   limits: PlanLimits | null;
@@ -67,13 +53,15 @@ export interface PublicPlanOption {
   whatsappMonthlyQuota: number | null;
   monthlyPrice: string | null;
   yearlyPrice: string | null;
+  currency: BillingCurrency;
 }
 
 export interface WhatsappPackageOption {
   size: WhatsappPackageSize;
-  // null = price de Stripe sin configurar todavía; el cliente lo muestra como
-  // no disponible y el checkout rechaza igual en servidor.
+  // null = precio sin configurar todavía en la pasarela del taller; el cliente
+  // lo muestra como no disponible y el checkout rechaza igual en servidor.
   price: string | null;
+  currency: BillingCurrency;
 }
 
 export class PlanDowngradeError extends Error {}
@@ -91,7 +79,7 @@ export class BillingService {
     private planDao: PlanDao,
     private subscriptionDao: SubscriptionDao,
     private planLimitService: PlanLimitService,
-    private stripePriceDao: StripePriceDao,
+    private gatewayRegistry: BillingGatewayRegistry,
     // Opcional como en Sale/Quote: best-effort, no rompe la facturación.
     private auditLog?: AuditLogService,
   ) {}
@@ -110,21 +98,20 @@ export class BillingService {
     });
   }
 
-  // Registro público: crea el Customer de Stripe del taller. Único punto
-  // por el que AuthService toca Stripe al registrar (así los tests de auth
-  // mockean BillingService y nunca cargan el cliente real).
-  async createCustomerForTenant(input: {
-    email: string;
-    name: string;
-    tenantPublicId: string;
-  }): Promise<string> {
-    const customer = await createCustomer(input);
-    return customer.id;
+  // Registro público: crea el cliente del taller en la pasarela de su país.
+  // Único punto por el que AuthService toca una pasarela al registrar (así los
+  // tests de auth mockean BillingService y nunca cargan un cliente real).
+  async createCustomerForTenant(
+    provider: BillingProvider,
+    input: CreateBillingCustomerInput,
+  ): Promise<string | null> {
+    return this.gatewayRegistry.forProvider(provider).createCustomer(input);
   }
 
-  // Registro público: ya existe el Customer de Stripe, pero el owner todavía
-  // no elige plan (eso pasa después, en el onboarding -- ver selectPlan).
-  async startSubscriptionWithoutPlan(stripeCustomerId: string): Promise<Subscription> {
+  // Registro público: el owner todavía no elige plan (eso pasa después, en el
+  // onboarding -- ver selectPlan). stripeCustomerId null = pasarela sin
+  // cliente previo (Wompi).
+  async startSubscriptionWithoutPlan(stripeCustomerId: string | null): Promise<Subscription> {
     return this.subscriptionDao.create({
       planId: null,
       status: "incomplete",
@@ -133,7 +120,7 @@ export class BillingService {
   }
 
   // Paso de onboarding post-registro: el owner elige plan+ciclo desde las
-  // cards, esto recién ahí crea la Checkout Session de Stripe (con trial).
+  // cards, esto recién ahí crea el checkout en la pasarela del taller.
   async selectPlan(
     planKey: Exclude<PlanKey, "platform">,
     billingInterval: "month" | "year",
@@ -141,33 +128,18 @@ export class BillingService {
   ): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
-    if (!subscription.stripeCustomerId) {
-      throw new BusinessError("Falta el Customer de Stripe para este taller");
-    }
 
     const plan = await this.requirePlan(planKey);
-    const price = await this.stripePriceDao.findByKey(planPriceKey(planKey, billingInterval));
-    if (!price) {
-      throw new Error(`Price de Stripe no configurado para ${planKey}/${billingInterval}`);
+    const checkout = await this.gatewayOf(subscription).createPlanCheckout(
+      subscription,
+      planKey,
+      billingInterval,
+      requestHost,
+    );
+
+    if (checkout.applyPlan) {
+      await this.subscriptionDao.update(subscription.id, { planId: plan.id, billingInterval });
     }
-
-    const { successUrl, cancelUrl } = signupCheckoutUrls(requestHost);
-    // Un stripeSubscriptionId ya asignado significa que este taller ya tuvo un
-    // Checkout completado antes (trial consumido), sin importar si después se
-    // canceló o quedó con el pago rechazado -- un taller no recibe dos trials
-    // por reelegir plan. onSubscriptionDeleted nunca limpia este campo, queda
-    // como evidencia permanente de que sí hubo un trial.
-    const alreadyHadTrial = subscription.stripeSubscriptionId !== null;
-    const session = await createSubscriptionCheckoutSession({
-      stripeCustomerId: subscription.stripeCustomerId,
-      stripePriceId: price.stripePriceId,
-      tenantPublicId: subscription.tenant!.publicId,
-      trialPeriodDays: alreadyHadTrial ? undefined : TRIAL_PERIOD_DAYS,
-      successUrl,
-      cancelUrl,
-    });
-
-    await this.subscriptionDao.update(subscription.id, { planId: plan.id, billingInterval });
     await this.auditLog?.recordForCurrentActor({
       action: AUDIT_ACTIONS.BILLING_PLAN_SELECTED,
       entity: "subscription",
@@ -175,7 +147,7 @@ export class BillingService {
       details: { planKey, billingInterval },
     });
 
-    return session.url!;
+    return checkout.url;
   }
 
   async getCurrent(): Promise<PlanSummary> {
@@ -189,17 +161,21 @@ export class BillingService {
   }
 
   // Para las cards de onboarding post-registro: planes públicos con su precio
-  // real de Stripe (ya incluye IVA), sin exponer el catálogo interno completo.
+  // real en la pasarela del taller (ya incluye IVA), sin exponer el catálogo
+  // interno completo.
   async listPublicPlans(): Promise<PublicPlanOption[]> {
+    const subscription = await this.subscriptionDao.findCurrent();
+    if (!subscription) throw new MissingSubscriptionError();
+    const gateway = this.gatewayOf(subscription);
     const plans = await this.planDao.findAll();
     return Promise.all(
       plans
         .filter((plan) => plan.isPublic)
         .map(async (plan) => {
           const planKey = plan.key as Exclude<PlanKey, "platform">;
-          const [monthly, yearly] = await Promise.all([
-            this.stripePriceDao.findByKey(planPriceKey(planKey, "month")),
-            this.stripePriceDao.findByKey(planPriceKey(planKey, "year")),
+          const [monthlyPrice, yearlyPrice] = await Promise.all([
+            gateway.planPrice(planKey, "month"),
+            gateway.planPrice(planKey, "year"),
           ]);
           return {
             key: planKey,
@@ -207,67 +183,48 @@ export class BillingService {
             maxUsers: plan.maxUsers,
             maxBranches: plan.maxBranches,
             whatsappMonthlyQuota: plan.whatsappMonthlyQuota,
-            monthlyPrice: monthly?.amount ?? null,
-            yearlyPrice: yearly?.amount ?? null,
+            monthlyPrice,
+            yearlyPrice,
+            currency: subscription.tenant!.currency,
           };
         }),
     );
   }
 
-  // Portal del cliente de Stripe: cancelar, cambiar de plan o de método de
-  // pago. Sin Customer no hay nada que gestionar en Stripe.
+  // Portal de la pasarela: cancelar, cambiar de plan o de método de pago.
   async createCustomerPortalSession(requestHost?: string): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
-    if (!subscription.stripeCustomerId) {
-      throw new BusinessError("Este taller todavía no tiene una suscripción en Stripe");
-    }
-
-    const session = await createBillingPortalSession({
-      stripeCustomerId: subscription.stripeCustomerId,
-      returnUrl: portalReturnUrl(requestHost),
-    });
-    return session.url;
+    return this.gatewayOf(subscription).createCustomerPortalSession(subscription, requestHost);
   }
 
-  // Precios reales de Stripe (ya incluyen IVA) para las cards de paquetes --
-  // el cliente nunca hardcodea cifras, solo muestra lo que devuelve esto.
+  // Precios reales de la pasarela (ya incluyen IVA) para las cards de paquetes
+  // -- el cliente nunca hardcodea cifras, solo muestra lo que devuelve esto.
   async listWhatsappPackages(): Promise<WhatsappPackageOption[]> {
+    const subscription = await this.subscriptionDao.findCurrent();
+    if (!subscription) throw new MissingSubscriptionError();
+    const gateway = this.gatewayOf(subscription);
     return Promise.all(
-      WHATSAPP_PACKAGE_SIZES.map(async (size) => {
-        const price = await this.stripePriceDao.findByKey(whatsappPackPriceKey(size));
-        return { size, price: price?.amount ?? null };
-      }),
+      WHATSAPP_PACKAGE_SIZES.map(async (size) => ({
+        size,
+        price: await gateway.whatsappPackagePrice(size),
+        currency: subscription.tenant!.currency,
+      })),
     );
   }
 
-  // Compra de paquete extra de mensajes de WhatsApp -- one-time, no acumulable,
-  // el webhook (checkout.session.completed, mode=payment) la acredita al completarse.
+  // Compra de paquete extra de mensajes de WhatsApp -- one-time, no acumulable.
   async createWhatsappPackageCheckout(
     size: WhatsappPackageSize,
     requestHost?: string,
   ): Promise<string> {
     const subscription = await this.subscriptionDao.findCurrent();
     if (!subscription) throw new MissingSubscriptionError();
-    if (!subscription.stripeCustomerId) {
-      throw new BusinessError("Este taller todavía no tiene método de pago registrado en Stripe");
-    }
-
-    const priceKey = whatsappPackPriceKey(size);
-    const price = await this.stripePriceDao.findByKey(priceKey);
-    if (!price)
-      throw new Error(`Price de Stripe no configurado para el paquete de ${size} mensajes`);
-
-    const { successUrl, cancelUrl } = whatsappPackageCheckoutUrls(requestHost);
-    const session = await createOneTimeCheckoutSession({
-      stripeCustomerId: subscription.stripeCustomerId,
-      stripePriceId: price.stripePriceId,
-      tenantPublicId: subscription.tenant!.publicId,
-      stripePriceKey: priceKey,
-      successUrl,
-      cancelUrl,
-    });
-    return session.url!;
+    return this.gatewayOf(subscription).createWhatsappPackageCheckout(
+      subscription,
+      size,
+      requestHost,
+    );
   }
 
   async listTenants(): Promise<TenantPlanSummary[]> {
@@ -322,18 +279,28 @@ export class BillingService {
           extraUsers: next.extraUsers,
           extraBranches: next.extraBranches,
           status: data.status ?? current.status,
+          pendingPlanId: null,
+          pendingBillingInterval: null,
         });
 
-        // Sin Stripe (tenant platform, o dev sin Stripe todavía): queda como estaba.
         // next, no current: lleva las cantidades nuevas, no las que tenía antes de este assign.
-        const stripeExtrasSubscriptionId = next.stripeCustomerId
-          ? await this.syncExtrasWithStripe(next)
-          : current.stripeExtrasSubscriptionId;
+        const gatewayChanges = await this.gatewayRegistry
+          .forProvider(found.tenant!.billingProvider)
+          .syncExtras(next);
+        const stripeExtrasSubscriptionId =
+          gatewayChanges.stripeExtrasSubscriptionId === undefined
+            ? current.stripeExtrasSubscriptionId
+            : gatewayChanges.stripeExtrasSubscriptionId;
         if (stripeExtrasSubscriptionId !== current.stripeExtrasSubscriptionId) {
           await this.subscriptionDao.update(current.id, { stripeExtrasSubscriptionId });
         }
 
-        return this.summarize({ ...updated!, plan, stripeExtrasSubscriptionId });
+        return this.summarize({
+          ...updated!,
+          plan,
+          tenant: found.tenant,
+          stripeExtrasSubscriptionId,
+        });
       }),
     );
     await this.auditLog?.record({
@@ -352,25 +319,8 @@ export class BillingService {
     return summary;
   }
 
-  // Siempre mensual, en una Subscription de Stripe separada de la del plan
-  // base -- aunque el plan sea anual (decisión del negocio).
-  private async syncExtrasWithStripe(subscription: Subscription): Promise<string | null> {
-    const [extraUserPrice, extraBranchPrice] = await Promise.all([
-      this.stripePriceDao.findByKey(EXTRA_USER_PRICE_KEY),
-      this.stripePriceDao.findByKey(EXTRA_BRANCH_PRICE_KEY),
-    ]);
-    if (!extraUserPrice || !extraBranchPrice) {
-      throw new Error("Price de Stripe de extras no configurado");
-    }
-    const stripeSubscription = await syncExtrasSubscription({
-      stripeCustomerId: subscription.stripeCustomerId!,
-      existingStripeSubscriptionId: subscription.stripeExtrasSubscriptionId,
-      extraUserPriceId: extraUserPrice.stripePriceId,
-      extraBranchPriceId: extraBranchPrice.stripePriceId,
-      extraUsers: subscription.extraUsers,
-      extraBranches: subscription.extraBranches,
-    });
-    return stripeSubscription?.id ?? null;
+  private gatewayOf(subscription: Subscription): BillingGateway {
+    return this.gatewayRegistry.forProvider(subscription.tenant!.billingProvider);
   }
 
   private async requirePlan(key: PlanKey): Promise<Plan> {
@@ -383,6 +333,19 @@ export class BillingService {
     return {
       plan: subscription.plan ? toPlan(subscription.plan) : null,
       status: subscription.status,
+      billingProvider: subscription.tenant!.billingProvider,
+      currency: subscription.tenant!.currency,
+      currentPeriodEnd: subscription.currentPeriodEnd,
+      billingInterval: subscription.billingInterval,
+      pendingPlan:
+        subscription.pendingPlan && subscription.pendingBillingInterval
+          ? {
+              key: subscription.pendingPlan.key,
+              name: subscription.pendingPlan.name,
+              billingInterval: subscription.pendingBillingInterval,
+            }
+          : null,
+      cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? false,
       extraUsers: subscription.extraUsers,
       extraBranches: subscription.extraBranches,
       limits: subscription.plan ? effectiveLimits(subscription) : null,

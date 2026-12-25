@@ -17,6 +17,7 @@ import {
 import { BillingService } from "../../../../src/app_platform/billing/services/billing.service.js";
 import { PlanLimitReachedError } from "../../../../src/app_platform/billing/errors/plan-limit-reached.error.js";
 import { setupStaff } from "../../../support/staff.js";
+import { billingGatewayRegistry } from "../../../support/billing-gateways.js";
 
 // Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
 // pool vmThreads el servicio queda ligado a la instancia del primer
@@ -26,6 +27,9 @@ import { setupStaff } from "../../../support/staff.js";
 vi.mock(
   "../../../../src/app_platform/billing/clients/stripe.client.js",
   async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
+);
+vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
+  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
 );
 vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
@@ -77,6 +81,7 @@ describe("PlanLimitService", () => {
       new PlanDao(AppDataSource.getRepository(Plan)),
       subscriptionDao,
       limits,
+      billingGatewayRegistry(AppDataSource),
     );
   });
 

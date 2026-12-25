@@ -1,5 +1,6 @@
 import type { NavItem } from "./types/nav-item";
 import {
+  CreditCard,
   LayoutDashboard,
   ShieldCheck,
   MessagesSquare,
@@ -133,6 +134,14 @@ export const signInNavbarItems: NavItem[] = [
     icon: <Store className="w-5 h-5" />,
     path: "/platform/local",
     permissions: ["local.manage"],
+    group: "Administración",
+    new: false,
+  },
+  {
+    name: "Suscripción",
+    icon: <CreditCard className="w-5 h-5" />,
+    path: "/platform/subscription",
+    permissions: ["billing.read"],
     group: "Administración",
     new: false,
   },

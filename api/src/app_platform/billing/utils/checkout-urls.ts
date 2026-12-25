@@ -1,4 +1,4 @@
-import { resolveClientUrl } from "../../../core/config/client-url.js";
+import { colombiaClientUrl, resolveClientUrl } from "../../../core/config/client-url.js";
 
 // El Checkout se dispara desde BillingService.selectPlan (onboarding ya
 // logueado), nunca desde el registro -- al volver, la app ya resuelve sola a
@@ -31,4 +31,16 @@ export function whatsappPackageCheckoutUrls(requestHost?: string): {
 // subscriptionStatus (ver use-auth-guard.ts).
 export function portalReturnUrl(requestHost?: string): string {
   return `${resolveClientUrl(requestHost)}/home`;
+}
+
+export function wompiTrialStartedUrl(): string {
+  return `${colombiaClientUrl()}/platform/subscription?trial=started`;
+}
+
+export function wompiPlanScheduledUrl(): string {
+  return `${colombiaClientUrl()}/platform/subscription?plan=scheduled`;
+}
+
+export function wompiPaymentReturnUrl(): string {
+  return `${colombiaClientUrl()}/platform/subscription?payment=processing`;
 }

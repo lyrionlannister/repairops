@@ -28,6 +28,7 @@ export const NOT_FOUND_LABELS: ReadonlyMap<string, string> = new Map([
   ["notifications", "la notificación"],
   ["whatsapp_template_catalog_entries", "la plantilla de WhatsApp"],
   ["whatsapp_accounts", "la cuenta de WhatsApp"],
+  ["wompi_payment_sources", "la tarjeta"],
   ["whatsapp_template_usages", "el uso de la plantilla"],
 ]);
 
