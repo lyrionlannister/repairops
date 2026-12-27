@@ -1,3 +1,4 @@
+import { logger } from "../../logging/logger.js";
 import type { NextFunction, Request, Response } from "express";
 import AppDataSource from "../../config/data-source.js";
 import { preparedQuery } from "../../database/prepared-query.js";
@@ -132,7 +133,7 @@ function transform(value: unknown, found: PublicIdsByTable): unknown {
   const { isRow, foreignKeys } = keysOf(value);
   const output: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(holder)) {
-    if (isRow && key === "publicId") continue;
+    if (isRow && (key === "publicId" || key === "idempotencyHash")) continue;
     if (isRow && key === "id") {
       output[key] = holder["publicId"];
       continue;
@@ -194,7 +195,7 @@ export function publicIdResponses(_req: Request, res: Response, next: NextFuncti
     toPublicIds(body).then(
       (output) => send(output),
       (error: unknown) => {
-        console.error("No se pudo traducir la respuesta a ids publicos", error);
+        logger.error("No se pudo traducir la respuesta a ids publicos", error);
         res.status(500);
         send({ error: "Error interno del servidor" });
       },

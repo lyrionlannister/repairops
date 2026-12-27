@@ -1,5 +1,6 @@
 import { singleton } from "tsyringe";
-import { isUniqueViolation } from "../../../core/database/unique-violation.js";
+import { runIdempotent } from "../../../core/database/run-idempotent.js";
+import { lockOpenCashSession } from "../../cash/utils/lock-open-session.js";
 import { Decimal } from "decimal.js";
 import { toMoney } from "../../../core/common/utils/money.js";
 import { BusinessError } from "../../../core/http/business-error.js";
@@ -54,6 +55,7 @@ export class ReturnService {
   }
 
   async getItems(returnId: string): Promise<ReturnItem[]> {
+    if (!(await this.returnDao.findById(returnId))) return [];
     return this.returnItemDao.findByReturnId(returnId);
   }
 
@@ -83,6 +85,19 @@ export class ReturnService {
   // createdByEmployeeId es siempre el usuario autenticado: lo que manda el
   // cliente en el body se ignora.
   async create(data: CreateReturnPayload): Promise<Return> {
+    const { idempotencyKey, createdByEmployeeId: _ignored, ...payload } = data;
+    return runIdempotent(
+      idempotencyKey,
+      payload,
+      (key) => this.returnDao.findByIdempotencyKey(key),
+      (hash) => this.createOnce(data, hash),
+    );
+  }
+
+  private async createOnce(
+    data: CreateReturnPayload,
+    idempotencyHash: string | null,
+  ): Promise<Return> {
     if (data.items.length === 0) {
       throw new BusinessError("La devolución debe tener al menos un producto");
     }
@@ -94,11 +109,6 @@ export class ReturnService {
     if (!session) throw new BusinessError("Sesión de caja no encontrada");
     if (session.status !== "open") {
       throw new BusinessError("No se puede devolver: la sesión de caja está cerrada");
-    }
-
-    if (data.idempotencyKey) {
-      const existing = await this.returnDao.findByIdempotencyKey(data.idempotencyKey);
-      if (existing) return existing;
     }
 
     const saleItemsById = new Map<string, SaleItem>();
@@ -121,9 +131,10 @@ export class ReturnService {
     const tenantId = getCurrentTenantId();
     const createdByEmployeeId = currentUserId();
 
-    // Doble envío simultáneo con la misma clave: el segundo choca con el UNIQUE
-    // y recibe la devolución que ya quedó registrada, no un error.
     return AppDataSource.transaction(async (manager) => {
+      if (!(await lockOpenCashSession(manager, { id: session.id }))) {
+        throw new BusinessError("No se puede devolver: la sesión de caja está cerrada");
+      }
       const returnNumber = await this.localService.consumeReturnNumber(manager);
       // Tope total de la venta: lo ya reembolsado en devoluciones previas
       // más este reembolso no puede superar el total de la venta.
@@ -153,6 +164,7 @@ export class ReturnService {
         totalRefunded: toMoney(data.totalRefunded),
         createdByEmployeeId,
         idempotencyKey: data.idempotencyKey ?? null,
+        idempotencyHash,
       });
       const savedReturn = await manager.save(newReturn);
 
@@ -245,13 +257,6 @@ export class ReturnService {
       await manager.save(cashMovement);
 
       return savedReturn;
-    }).catch(async (error: unknown) => {
-      const replay =
-        isUniqueViolation(error) && data.idempotencyKey
-          ? await this.returnDao.findByIdempotencyKey(data.idempotencyKey)
-          : null;
-      if (replay) return replay;
-      throw error;
     });
   }
 }

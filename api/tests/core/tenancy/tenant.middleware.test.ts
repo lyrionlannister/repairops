@@ -14,7 +14,7 @@ describe("isSubscriptionBlocked", () => {
     expect(isSubscriptionBlocked(status, "/api/v1/repair-notes")).toBe(false);
   });
 
-  it.each(["/api/v1/auth", "/api/v1/billing"])(
+  it.each(["/api/v1/auth", "/api/v1/billing", "/api/v1/billing/wompi"])(
     "deja pasar un taller bloqueado por %s (arreglar pago o re-elegir plan)",
     (baseUrl) => {
       expect(isSubscriptionBlocked("past_due", baseUrl)).toBe(false);

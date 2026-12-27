@@ -8,6 +8,8 @@ import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 // sucursales como concepto abstracto. El caller (UI) resuelve el item destino
 // por SKU; el backend solo valida que no sean la misma fila/sucursal.
 @Entity("inventory_transfers")
+@Index("IDX_inventory_transfers_id_item_destino", ["toInventoryItemId"])
+@Index("IDX_inventory_transfers_id_item_origen", ["fromInventoryItemId"])
 @Index("IDX_inventory_transfers_tenant", ["tenantId"])
 @Index("IDX_inventory_transfers_tenant_created", ["tenantId", "createdAt"])
 export class InventoryTransfer extends BaseEntity {

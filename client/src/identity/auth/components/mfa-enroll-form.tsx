@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@ui/button/button";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { OtpInput } from "@ui/inputs/otp-input";
 import { useMfa } from "../hooks/use-mfa";
@@ -87,15 +88,15 @@ export const MfaEnrollForm: React.FC<MfaEnrollFormProps> = ({ onDone, doneLabel 
             </p>
           </div>
           <form onSubmit={handleConfirm} className="space-y-5">
-            <div>
+            <Field group>
               <Label className="text-gray-500">Código de tu app</Label>
               <OtpInput value={code} onChange={setCode} disabled={loading} error={failed} autoFocus />
               {failed && (
-                <p className="mt-2 text-center text-sm text-error-500">
+                <p role="alert" className="mt-2 text-center text-sm text-error-500">
                   El código no es válido. Espera a que cambie e intenta de nuevo.
                 </p>
               )}
-            </div>
+            </Field>
             <Button
               type="submit"
               variant="primary"

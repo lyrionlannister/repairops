@@ -24,6 +24,7 @@ import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 const created: Array<Record<string, unknown>> = [];
 const sums: string[] = [];
 const fakeManager = {
+  findOne: async () => ({ id: "session-1", status: "open" }),
   create: (_entity: unknown, data: Record<string, unknown>) => {
     created.push(data);
     return { ...data };

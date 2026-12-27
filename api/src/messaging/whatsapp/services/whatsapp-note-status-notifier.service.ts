@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { WhatsappTemplateTriggerService } from "./whatsapp-template-trigger.service.js";
 import { ChatsService } from "../../chats/services/chats.service.js";
@@ -42,7 +43,7 @@ export class WhatsappNoteStatusNotifier {
         repairNoteId: note.id,
       });
     } catch (error) {
-      console.error("No se pudo enviar el aviso de estado de la nota por WhatsApp:", error);
+      logger.error("No se pudo enviar el aviso de estado de la nota por WhatsApp", error);
     }
   }
 

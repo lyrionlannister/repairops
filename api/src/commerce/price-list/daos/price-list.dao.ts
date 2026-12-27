@@ -5,7 +5,7 @@ import { PriceListItem } from "../entities/price-list-item.entity.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 import type { PriceListItemInput } from "../types/price-list-item-input.types.js";
 import type { PriceListFilters } from "../types/price-list-page.types.js";
-import { containsPattern } from "../../../core/database/like-pattern.js";
+import { foldedPattern, foldedText } from "../../../core/database/folded-text.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
 
@@ -29,8 +29,8 @@ export class PriceListDao extends TenantScopedDao<PriceListItem> {
     if (filters.brand) builder.andWhere("entity.brand = :brand", { brand: filters.brand });
     if (filters.supplierId) builder.andWhere("entity.supplierId = :supplierId", { supplierId: filters.supplierId });
     if (filters.search) {
-      builder.andWhere("(entity.model ILIKE :like OR entity.brand ILIKE :like)", {
-        like: containsPattern(filters.search),
+      builder.andWhere(`(${foldedText("entity.model")} LIKE :folded OR ${foldedText("entity.brand")} LIKE :folded)`, {
+        folded: foldedPattern(filters.search),
       });
     }
     builder.orderBy("entity.brand", "ASC").addOrderBy("entity.model", "ASC").addOrderBy("entity.id", "ASC");
@@ -55,7 +55,7 @@ export class PriceListDao extends TenantScopedDao<PriceListItem> {
   async searchByModel(query: string): Promise<PriceListItem[]> {
     return this.scoped()
       .leftJoinAndSelect("entity.supplier", "supplier")
-      .andWhere("entity.model ILIKE :query", { query: containsPattern(query) })
+      .andWhere(`${foldedText("entity.model")} LIKE :query`, { query: foldedPattern(query) })
       .orderBy("entity.brand", "ASC")
       .addOrderBy("entity.model", "ASC")
       .take(20)
@@ -66,11 +66,18 @@ export class PriceListDao extends TenantScopedDao<PriceListItem> {
   // lista de precios no tiene FK al item (solo proveedor + marca/modelo), así
   // que el vínculo es proveedor del item + modelo igual al nombre del item.
   // Si no hay fila, no hay precio de lista aplicable y manda precio_venta.
-  async findBySupplierAndModel(supplierId: string, model: string): Promise<PriceListItem | null> {
+  async findPrices(
+    keys: Array<{ supplierId: string; model: string }>,
+  ): Promise<PriceListItem[]> {
+    if (keys.length === 0) return [];
     return this.scoped()
-      .andWhere("entity.supplierId = :supplierId", { supplierId })
-      .andWhere("entity.model = :model", { model })
-      .getOne();
+      .andWhere("entity.supplierId IN (:...supplierIds)", {
+        supplierIds: [...new Set(keys.map((key) => key.supplierId))],
+      })
+      .andWhere("entity.model IN (:...models)", {
+        models: [...new Set(keys.map((key) => key.model))],
+      })
+      .getMany();
   }
 
   async replaceForSupplier(supplierId: string, items: PriceListItemInput[]): Promise<void> {

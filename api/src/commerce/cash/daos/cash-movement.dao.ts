@@ -10,6 +10,10 @@ export class CashMovementDao extends TenantScopedDao<CashMovement> {
     super(repository);
   }
 
+  async findByIdempotencyKey(idempotencyKey: string): Promise<CashMovement | null> {
+    return this.findByKey(idempotencyKey);
+  }
+
   async findBySession(cashSessionId: string): Promise<CashMovement[]> {
     return this.scoped()
       .andWhere("entity.cashSessionId = :cashSessionId", { cashSessionId })

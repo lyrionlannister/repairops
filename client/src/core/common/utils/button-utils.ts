@@ -1,6 +1,6 @@
 export const sizeClasses = {
-  sm: "min-h-11 px-3.5 py-2 text-sm md:min-h-0",
-  md: "min-h-11 px-4 py-2.5 text-sm md:min-h-0",
+  sm: "min-h-11 px-3.5 py-2 text-sm lg:min-h-0",
+  md: "min-h-11 px-4 py-2.5 text-sm lg:min-h-0",
 };
 
 export const variantClasses = {

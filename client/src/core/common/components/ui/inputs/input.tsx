@@ -1,4 +1,6 @@
+import { useId } from "react";
 import type { FC } from "react";
+import { useFieldId } from "../../../hooks/use-field-id";
 import type { InputProps } from "../../../props/input-props";
 import { clearNativeValidity, handleNativeInvalid } from "../../../utils/native-validation";
 
@@ -21,7 +23,10 @@ export const Input: FC<InputProps> = ({
   autoComplete,
   inputMode,
   maxLength,
+  ariaLabel,
 }) => {
+  const inputId = useFieldId(id);
+  const hintId = useId();
   let inputClasses = `h-11 w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-800 shadow-theme-xs transition-colors duration-200 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-gray-500 ${className}`;
 
   if (disabled) {
@@ -38,7 +43,10 @@ export const Input: FC<InputProps> = ({
     <div className="relative">
       <input
         type={type}
-        id={id}
+        id={inputId}
+        aria-label={ariaLabel}
+        aria-invalid={error || undefined}
+        aria-describedby={hint ? hintId : undefined}
         name={name}
         placeholder={placeholder}
         value={value}
@@ -58,6 +66,8 @@ export const Input: FC<InputProps> = ({
 
       {hint && (
         <p
+          id={hintId}
+          role={error ? "alert" : undefined}
           className={`mt-1.5 text-xs ${
             error ? "text-error-500" : success ? "text-success-500" : "text-gray-500"
           }`}

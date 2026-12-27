@@ -13,7 +13,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onConfirm,
   onClose,
 }) => (
-  <Modal isOpen={isOpen} onClose={onClose} className="max-w-md p-6">
+  <Modal label={title} isOpen={isOpen} onClose={onClose} className="max-w-md p-6">
     <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">{title}</h3>
     <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{message}</p>
     <div className="mt-6 flex justify-end gap-2">

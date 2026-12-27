@@ -22,7 +22,7 @@ export const OnboardingPlanPage: React.FC = () => {
   return (
     <>
       <PageMeta title="Elige tu plan" description="Elige el plan de RepairOps para tu taller" />
-      <div className="min-h-screen bg-gray-50 px-4 py-10 dark:bg-gray-950 sm:px-6">
+      <main className="min-h-screen bg-gray-50 px-4 py-10 dark:bg-gray-950 sm:px-6">
         <div className="mx-auto max-w-5xl">
           <div className="mb-8 flex flex-col items-center gap-2 text-center">
             <BrandMark className="size-12 rounded-2xl" />
@@ -46,6 +46,7 @@ export const OnboardingPlanPage: React.FC = () => {
             <div className="inline-flex rounded-full bg-gray-100 p-1 dark:bg-white/5">
               <button
                 type="button"
+                aria-pressed={interval === "month"}
                 onClick={() => interval !== "month" && toggleInterval()}
                 className={`min-h-11 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                   interval === "month"
@@ -57,6 +58,7 @@ export const OnboardingPlanPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                aria-pressed={interval === "year"}
                 onClick={() => interval !== "year" && toggleInterval()}
                 className={`min-h-11 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                   interval === "year"
@@ -69,7 +71,7 @@ export const OnboardingPlanPage: React.FC = () => {
             </div>
           </div>
 
-          {error && <p className="mb-4 text-center text-sm text-error-500">{error}</p>}
+          {error && <p role="alert" className="mb-4 text-center text-sm text-error-500">{error}</p>}
 
           {loading ? (
             <div className="flex justify-center py-16">
@@ -90,7 +92,7 @@ export const OnboardingPlanPage: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
+      </main>
     </>
   );
 };

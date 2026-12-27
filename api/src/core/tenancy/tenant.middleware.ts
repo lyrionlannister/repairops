@@ -5,6 +5,9 @@ import {
   isSystemRoleKey,
   toPermissions,
 } from "../../identity/authz/permissions.js";
+import { identifyRequest } from "../http/request-context.js";
+import { logger } from "../logging/logger.js";
+import { rememberTenantPublicId } from "./tenant-public-ids.js";
 import { runWithTenant, type BranchScope } from "./tenant-context.js";
 import { preparedQuery } from "../database/prepared-query.js";
 import { mfaRequiredForPrivileged } from "../config/env.js";
@@ -73,7 +76,11 @@ export async function loadAccess(
 // pantalla de planes -- /billing/select-plan genera un Checkout nuevo
 // (BillingService.selectPlan) sin importar el estado actual de la suscripción.
 const BLOCKING_STATUSES = new Set(["past_due", "canceled"]);
-const SUBSCRIPTION_RECOVERY_BASE_URLS = new Set(["/api/v1/auth", "/api/v1/billing"]);
+const SUBSCRIPTION_RECOVERY_BASE_URLS = new Set([
+  "/api/v1/auth",
+  "/api/v1/billing",
+  "/api/v1/billing/wompi",
+]);
 
 // A diferencia del bloqueo de suscripción, acá /billing NO es ruta de
 // recuperación: el plan se elige después de verificar correo, no antes
@@ -162,6 +169,8 @@ export const tenantMiddleware = async (
       res.status(401).json({ error: "No autenticado" });
       return;
     }
+    rememberTenantPublicId(access.tenantId, user.tenantPublicId);
+    identifyRequest(user.tenantPublicId, user.publicId);
     if (isEmailVerificationBlocked(access.emailVerified, req.baseUrl)) {
       res.status(403).json({
         error: "Verifica tu correo para continuar.",
@@ -202,7 +211,7 @@ export const tenantMiddleware = async (
         container
           .resolve(PresenceService)
           .touch(user.id)
-          .catch(() => {});
+          .catch((error) => logger.debug("No se pudo actualizar la presencia", error));
         try {
           await resolveRequestPublicIds(req);
         } catch (error) {

@@ -5,6 +5,8 @@ import { RepairNote } from "../entities/repair-note.entity.js";
 import type { RepairNoteFilters, RepairNoteStats } from "../types/repair-note-page.types.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 import { containsPattern } from "../../../core/database/like-pattern.js";
+import { foldedPattern, foldedText } from "../../../core/database/folded-text.js";
+import { toStatusStats } from "../../../core/common/utils/status-stats.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import { can, currentUserId } from "../../../identity/authz/access.js";
 
@@ -20,6 +22,10 @@ import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js"
 export class RepairNoteDao extends TenantScopedDao<RepairNote> {
   constructor(@inject(repositoryToken(RepairNote)) repository: Repository<RepairNote>) {
     super(repository);
+  }
+
+  async findByIdempotencyKey(idempotencyKey: string): Promise<RepairNote | null> {
+    return this.findByKey(idempotencyKey);
   }
 
   protected override scoped(alias = "entity") {
@@ -61,24 +67,18 @@ export class RepairNoteDao extends TenantScopedDao<RepairNote> {
     } else if (filters.status) {
       builder.andWhere("entity.status = :status", { status: filters.status });
     }
-    if (filters.search) {
-      builder.andWhere(
-        `(entity.customerName ILIKE :like OR CAST(entity.controlNumber AS text) LIKE :like
-          OR EXISTS (SELECT 1 FROM repair_note_devices d
-            WHERE d.id_nota_reparacion = entity.id AND d.tenant_id = entity.tenant_id
-              AND (d.marca || ' ' || d.modelo) ILIKE :like))`,
-        { like: containsPattern(filters.search) },
-      );
-    }
     return this.paginate(builder.orderBy("entity.controlNumber", "DESC"), request);
   }
 
   async countStats(filters: RepairNoteFilters): Promise<RepairNoteStats> {
-    const row = await this.filtered(filters)
-      .select("COUNT(*)::int", "total")
-      .addSelect("COUNT(*) FILTER (WHERE entity.status NOT IN ('delivered', 'cancelled'))::int", "open")
-      .getRawOne<RepairNoteStats>();
-    return { total: Number(row?.total ?? 0), open: Number(row?.open ?? 0) };
+    const rows = await this.filtered(filters)
+      .select("entity.status", "status")
+      .addSelect("COUNT(*)::int", "count")
+      .groupBy("entity.status")
+      .getRawMany<{ status: string; count: number }>();
+    const stats = toStatusStats(rows);
+    const closed = (stats.byStatus["delivered"] ?? 0) + (stats.byStatus["cancelled"] ?? 0);
+    return { ...stats, open: stats.total - closed };
   }
 
   private filtered(filters: RepairNoteFilters) {
@@ -89,6 +89,17 @@ export class RepairNoteDao extends TenantScopedDao<RepairNote> {
       builder.andWhere("entity.assignedEmployeeId = :assignedEmployeeId", {
         assignedEmployeeId: filters.assignedEmployeeId,
       });
+    }
+    if (filters.search) {
+      builder.andWhere(
+        `(${foldedText("entity.customerName")} LIKE :folded
+          OR CAST(entity.controlNumber AS text) LIKE :like
+          OR entity.contactNumber LIKE :like
+          OR EXISTS (SELECT 1 FROM repair_note_devices d
+            WHERE d.id_nota_reparacion = entity.id AND d.tenant_id = entity.tenant_id
+              AND ${foldedText("d.marca || ' ' || d.modelo")} LIKE :folded))`,
+        { like: containsPattern(filters.search), folded: foldedPattern(filters.search) },
+      );
     }
     return builder;
   }

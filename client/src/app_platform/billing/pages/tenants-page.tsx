@@ -24,7 +24,7 @@ export const TenantsPage: React.FC = () => {
           </p>
         ) : error ? (
           <div className="flex flex-col items-center justify-center gap-4 p-10 text-center">
-            <p className="text-sm text-error-500">{error}</p>
+            <p role="alert" className="text-sm text-error-500">{error}</p>
             <Button variant="secondary" onClick={fetchAll}>
               Reintentar
             </Button>

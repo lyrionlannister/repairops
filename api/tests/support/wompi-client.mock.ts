@@ -15,6 +15,7 @@ export const wompiClientNetworkMock = {
     personalDataAuthToken: "auth_test",
     personalDataAuthPermalink: "https://wompi.test/datos.pdf",
   }),
+  getTokenizationKey: vi.fn().mockResolvedValue("llave-de-cifrado"),
   createPaymentSource: vi.fn().mockResolvedValue({ id: 3891, status: "AVAILABLE" }),
   getPaymentSource: vi.fn(),
   createSourceTransaction: vi.fn(),

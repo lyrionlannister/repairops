@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { logger } from "./core/logging/logger.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -7,7 +8,9 @@ import { corsAllowedOrigins, optionalEnvNumber } from "./core/config/env.js";
 import { registerRepositories } from "./core/di/register-repositories.js";
 import { registerRoutes } from "./core/http/register-routes.js";
 import { globalRateLimit, webhookRateLimit } from "./core/http/rate-limit.js";
-import { requestContextMiddleware } from "./core/http/request-context.js";
+import { REQUEST_ID_HEADER, requestContextMiddleware } from "./core/http/request-context.js";
+import { errorEnvelope } from "./core/http/error-envelope.js";
+import { loadTenantPublicIds } from "./core/tenancy/load-tenant-public-ids.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
 import { WompiRenewalService } from "./app_platform/billing/services/wompi-renewal.service.js";
@@ -36,6 +39,7 @@ app.set("trust proxy", 1);
 app.use(helmet());
 // IP/user-agent en contexto para la bitácora (OWASP B4).
 app.use(requestContextMiddleware);
+app.use(errorEnvelope);
 app.use(globalRateLimit);
 // Límite generoso propio para webhooks (OWASP B6), antes de parsear el cuerpo.
 app.use(
@@ -46,6 +50,7 @@ app.use(
   cors({
     origin: allowedOrigins,
     credentials: true,
+    exposedHeaders: [REQUEST_ID_HEADER],
   }),
 );
 // `verify` guarda el buffer crudo en req.rawBody -- lo necesita el webhook
@@ -65,26 +70,27 @@ app.use(
 // Desde Node 15 una promesa rechazada sin catch (p.ej. una notificacion lanzada
 // sin await) mata el proceso y con el a todos los tenants: se registra y se sigue.
 process.on("unhandledRejection", (reason) => {
-  console.error("Promesa rechazada sin manejar:", reason);
+  logger.error("Promesa rechazada sin manejar", reason);
 });
 
 AppDataSource.initialize()
   .then(async () => {
-    console.log("Base de datos conectada exitosamente");
+    logger.info("Base de datos conectada exitosamente");
 
     registerRepositories();
+    await loadTenantPublicIds();
     const platformAdmin = await container.resolve(PlatformAdminBootstrapService).ensureFromEnv();
     if (platformAdmin === "created")
-      console.log("Admin de plataforma creado desde PLATFORM_ADMIN_EMAIL");
+      logger.info("Admin de plataforma creado desde PLATFORM_ADMIN_EMAIL");
     if (platformAdmin === "conflict") {
-      console.warn(
+      logger.warn(
         "PLATFORM_ADMIN_EMAIL ya pertenece a un usuario que no es admin de plataforma: no se promueve",
       );
     }
     await container
       .resolve(WhatsappPlatformAccountService)
       .fillMissingSecretsFromEnv()
-      .catch((error) => console.error("No se pudo preparar la cuenta de WhatsApp de la plataforma", error));
+      .catch((error) => logger.error("No se pudo preparar la cuenta de WhatsApp de la plataforma", error));
     registerRoutes(app);
     container.resolve(ChatRetentionService).start();
     container.resolve(WompiRenewalService).start();
@@ -97,7 +103,7 @@ AppDataSource.initialize()
     // worker.close() espera a que terminen los jobs en curso; sin esto un
     // deploy los corta y quedan "stalled" hasta que otro worker los retome.
     const shutdown = async (signal: string) => {
-      console.log(`${signal} recibido, cerrando colas`);
+      logger.info(`${signal} recibido, cerrando colas`);
       await Promise.allSettled(queues.map((queue) => queue.stop()));
       process.exit(0);
     };
@@ -140,18 +146,18 @@ AppDataSource.initialize()
           res.status(413).json({ error: "La información enviada es demasiado grande." });
           return;
         }
-        console.error("Error no controlado:", error);
+        logger.error("Error no controlado", error);
         res.status(500).json({ error: "Ocurrió un error inesperado. Intenta de nuevo." });
       },
     );
 
     const server = app.listen(port, "0.0.0.0", () => {
-      console.log(`Servidor escuchando en el puerto ${port}`);
+      logger.info(`Servidor escuchando en el puerto ${port}`);
     });
     container.resolve(ChatRealtimeService).attach(server, allowedOrigins);
     container.resolve(MonitoringRealtimeService).attach(server, allowedOrigins);
   })
   .catch((error) => {
-    console.error("Error al conectar la base de datos:", error);
+    logger.error("Error al conectar la base de datos", error);
     process.exit(1);
   });

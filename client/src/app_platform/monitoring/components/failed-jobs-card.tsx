@@ -31,7 +31,7 @@ export const FailedJobsCard: FC<FailedJobsCardProps> = ({ queues, canRetry }) =>
         </div>
         {failed.options.length > 0 && (
           <div className="w-full sm:w-64">
-            <Select value={failed.queue} onChange={failed.selectQueue} options={failed.options} />
+            <Select label="Cola" value={failed.queue} onChange={failed.selectQueue} options={failed.options} />
           </div>
         )}
       </div>

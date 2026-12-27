@@ -1,3 +1,5 @@
+import { toMoney } from "../../core/common/utils/money.js";
+import { logger } from "../../core/logging/logger.js";
 import { Router, type RequestHandler } from "express";
 import { MessageTemplateDao } from "../message-templates/daos/message-template.dao.js";
 import { PriceListDao } from "../../commerce/price-list/daos/price-list.dao.js";
@@ -40,7 +42,7 @@ export const createN8nPublicRouter = (
       }
       res.status(200).json({ key: template.key, text: template.text });
     } catch (error) {
-      console.error("Error obteniendo template para n8n:", error);
+      logger.error("Error obteniendo template para n8n", error);
       res.status(500).json({ error: "Error interno" });
     }
   });
@@ -65,12 +67,14 @@ export const createN8nPublicRouter = (
         items.map((i) => ({
           brand: i.brand,
           model: i.model,
+          // Los flujos de n8n ya leen `price` como número; el importe exacto es `priceAmount`.
           price: Number(i.price),
+          priceAmount: toMoney(i.price),
           supplier: i.supplier.name,
         })),
       );
     } catch (error) {
-      console.error("Error buscando productos para n8n:", error);
+      logger.error("Error buscando productos para n8n", error);
       res.status(500).json({ error: "Error interno" });
     }
   });
@@ -125,7 +129,7 @@ export const createN8nPublicRouter = (
         devices: devices.map(({ brand, model }) => ({ brand, model })),
       });
     } catch (error) {
-      console.error("Error consultando nota para n8n:", error);
+      logger.error("Error consultando nota para n8n", error);
       res.status(500).json({ error: "Error interno" });
     }
   });

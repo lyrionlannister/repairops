@@ -3,7 +3,9 @@ import { useNavigate } from "react-router";
 import { Boxes, Pencil, Plus, Trash2, ArrowUpDown } from "lucide-react";
 import { Button } from "@ui/button/button";
 import { DataTable } from "@ui/table/data-table";
+import { isCriticalStock } from "../utils/stock";
 import { KIND_LABELS, formatMoney } from "../utils/format";
+import { toInventoryRecord } from "../utils/inventory-record";
 import type { InventoryTableProps } from "../props/inventory-table-props";
 
 export const InventoryTable: FC<InventoryTableProps> = ({
@@ -39,7 +41,7 @@ export const InventoryTable: FC<InventoryTableProps> = ({
         icon: <Boxes />,
         title: hasFilters ? "Sin resultados para la búsqueda." : "No hay productos registrados.",
         description: hasFilters
-          ? "Prueba con otro nombre, SKU o quita el filtro de stock crítico."
+          ? "Prueba con otro nombre, SKU o quita el filtro."
           : "Agrega el primero o importa un CSV/Excel.",
         action: canManage && !hasFilters && (
           <Button
@@ -60,6 +62,17 @@ export const InventoryTable: FC<InventoryTableProps> = ({
         onPageChange,
         onPageSizeChange,
       }}
+      records={pageItems.map((item) =>
+        toInventoryRecord(item, {
+          showCosts,
+          canManage,
+          canAdjust,
+          supplierName,
+          onOpenMovement,
+          onEdit: (id) => navigate(`/commerce/inventory/${id}/edit`),
+          onRequestDelete,
+        }),
+      )}
       className="min-w-225"
       colgroup={
         <colgroup>
@@ -137,8 +150,8 @@ export const InventoryTable: FC<InventoryTableProps> = ({
             <td className="px-4 py-4 text-right text-sm tabular-nums">
               <span
                 className={
-                  item.quantityOnHand <= 0
-                    ? "text-error-500 font-medium"
+                  isCriticalStock(item)
+                    ? "font-semibold text-error-600 dark:text-error-400"
                     : "text-gray-700 dark:text-gray-300"
                 }
               >
@@ -151,7 +164,7 @@ export const InventoryTable: FC<InventoryTableProps> = ({
                   <button
                     onClick={() => onOpenMovement(item)}
                     title="Registrar movimiento"
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30"
                   >
                     <ArrowUpDown className="size-4" />
                   </button>
@@ -160,13 +173,17 @@ export const InventoryTable: FC<InventoryTableProps> = ({
                   <>
                     <button
                       onClick={() => navigate(`/commerce/inventory/${item.id}/edit`)}
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30"
+                      title="Editar"
+                      aria-label="Editar"
+                      className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30"
                     >
                       <Pencil className="size-4" />
                     </button>
                     <button
                       onClick={() => onRequestDelete(item.id)}
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
+                      title="Eliminar"
+                      aria-label="Eliminar"
+                      className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
                     >
                       <Trash2 className="size-4" />
                     </button>

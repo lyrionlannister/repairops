@@ -35,6 +35,7 @@ export const RepairNoteItemLinesSection: FC<RepairNoteItemLinesSectionProps> = (
             <Input
               type="number"
               placeholder="Cant."
+              ariaLabel="Cantidad"
               value={line.quantity}
               onChange={(e) => onLineChange(index, { quantity: e.target.value })}
               disabled={saving}
@@ -44,6 +45,7 @@ export const RepairNoteItemLinesSection: FC<RepairNoteItemLinesSectionProps> = (
             <Input
               type="number"
               placeholder="Precio"
+              ariaLabel="Precio unitario"
               value={line.unitPrice}
               onChange={(e) => onLineChange(index, { unitPrice: e.target.value })}
               disabled={saving}
@@ -54,7 +56,7 @@ export const RepairNoteItemLinesSection: FC<RepairNoteItemLinesSectionProps> = (
             onClick={() => onRemoveLine(index)}
             disabled={saving}
             aria-label="Quitar producto"
-            className="p-2.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
           >
             <Trash2 className="size-4" />
           </button>

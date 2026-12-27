@@ -5,6 +5,7 @@ import { Customer } from "../entities/customer.entity.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 import { can, currentUserId } from "../../../identity/authz/access.js";
 import { containsPattern } from "../../../core/database/like-pattern.js";
+import { foldedPattern, foldedText } from "../../../core/database/folded-text.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import type { CustomerPageFilters } from "../types/customer-page.types.js";
 
@@ -63,8 +64,8 @@ export class CustomerDao extends TenantScopedDao<Customer> {
     const builder = this.scoped();
     if (search) {
       builder.andWhere(
-        "(entity.name ILIKE :like OR entity.phone ILIKE :like OR entity.email ILIKE :like)",
-        { like: containsPattern(search) },
+        `(${foldedText("entity.name")} LIKE :folded OR entity.phone ILIKE :like OR entity.email ILIKE :like)`,
+        { like: containsPattern(search), folded: foldedPattern(search) },
       );
     }
     return builder;

@@ -66,7 +66,7 @@ export const UsageChartCard: FC<UsageChartCardProps> = ({ history }) => {
               role="tab"
               aria-selected={metric === key}
               onClick={() => setMetric(key)}
-              className={`min-h-11 flex-1 rounded-md px-3 text-sm font-medium transition-colors sm:min-h-9 sm:flex-none ${
+              className={`min-h-11 flex-1 rounded-md px-3 text-sm font-medium transition-colors sm:flex-none lg:min-h-9 ${
                 metric === key
                   ? "bg-white text-gray-900 shadow-theme-xs dark:bg-gray-800 dark:text-white"
                   : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"

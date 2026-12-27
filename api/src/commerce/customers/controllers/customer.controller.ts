@@ -125,6 +125,7 @@ export class CustomerController {
         localId,
         amount: dto.amount,
         method: dto.method,
+        idempotencyKey: dto.idempotencyKey,
       });
       res.status(201).json(payment);
     } catch (error) {

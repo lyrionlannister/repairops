@@ -41,11 +41,9 @@ export class ServiceTypeService {
   }
 
   async seed(): Promise<void> {
+    const existing = new Set((await this.dao.findAllOrdered()).map((type) => type.name));
     for (const name of SEED_SERVICE_TYPES) {
-      const existing = await this.dao.findByName(name);
-      if (!existing) {
-        await this.dao.create({ name });
-      }
+      if (!existing.has(name)) await this.dao.create({ name });
     }
   }
 }

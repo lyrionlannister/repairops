@@ -5,6 +5,7 @@ import { InventoryItem } from "../../inventory/entities/inventory-item.entity.js
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 
 @Entity("layaway_items")
+@Index("IDX_layaway_items_id_item_inventario", ["inventoryItemId"])
 @Index("IDX_layaway_items_tenant", ["tenantId"])
 @Index("IDX_layaway_items_apartado", ["layawayId"])
 export class LayawayItem extends BaseEntity {

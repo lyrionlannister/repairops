@@ -2,6 +2,7 @@ import type { FC } from "react";
 
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Toggle } from "@ui/toggle/toggle";
 import type { SupplierFormProps } from "../props/supplier-form-props";
@@ -25,7 +26,7 @@ export const SupplierForm: FC<SupplierFormProps> = ({
     ].join(" ")}
   >
     <div className="grid gap-4 sm:grid-cols-2">
-      <div>
+      <Field>
         <Label className="text-gray-500">Nombre</Label>
         <Input
           name="name"
@@ -35,9 +36,9 @@ export const SupplierForm: FC<SupplierFormProps> = ({
           required
           disabled={loading}
         />
-      </div>
+      </Field>
 
-      <div>
+      <Field>
         <Label className="text-gray-500">Teléfono</Label>
         <Input
           name="phone"
@@ -46,9 +47,9 @@ export const SupplierForm: FC<SupplierFormProps> = ({
           placeholder="Ej. 3195083168"
           disabled={loading}
         />
-      </div>
+      </Field>
 
-      <div>
+      <Field>
         <Label className="text-gray-500">Email</Label>
         <Input
           type="email"
@@ -58,9 +59,9 @@ export const SupplierForm: FC<SupplierFormProps> = ({
           placeholder="Ej. contacto@tecnomax.com"
           disabled={loading}
         />
-      </div>
+      </Field>
 
-      <div>
+      <Field>
         <Label className="text-gray-500">Nombre de contacto</Label>
         <Input
           name="contactName"
@@ -69,9 +70,9 @@ export const SupplierForm: FC<SupplierFormProps> = ({
           placeholder="Ej. Juan Pérez"
           disabled={loading}
         />
-      </div>
+      </Field>
 
-      <div className="sm:col-span-2">
+      <Field className="sm:col-span-2">
         <Label className="text-gray-500">Dirección</Label>
         <Input
           name="address"
@@ -80,18 +81,18 @@ export const SupplierForm: FC<SupplierFormProps> = ({
           placeholder="Calle y número"
           disabled={loading}
         />
-      </div>
+      </Field>
     </div>
 
     {isEdit && supplier && (
       <div className="flex items-center justify-between rounded-xl border border-gray-200 p-3 dark:border-gray-700">
         <div>
-          <Label className="text-gray-500">Activo</Label>
+          <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Activo</p>
           <p className="text-xs text-gray-400">
             Un proveedor inactivo no aparece para elegir en productos nuevos.
           </p>
         </div>
-        <Toggle checked={supplier.isActive} onChange={onToggleActive} disabled={saving} />
+        <Toggle ariaLabel="Proveedor activo" checked={supplier.isActive} onChange={onToggleActive} disabled={saving} />
       </div>
     )}
 

@@ -9,6 +9,7 @@ import { Role } from "../../authz/entities/role.entity.js";
 // `role` (enum global) se conserva en la base como columna legacy nullable para
 // poder revertir la migración; la asignación viva es `roleId`.
 @Entity("user_roles")
+@Index("IDX_user_roles_role_id", ["roleId"])
 @Index("IDX_user_roles_tenant", ["tenantId"])
 @Index("UQ_user_roles_user_role_id", ["userId", "roleId"], { unique: true })
 export class UserRoleAssignment extends BaseEntity {

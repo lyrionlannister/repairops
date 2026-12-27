@@ -15,3 +15,5 @@ export interface MfaRecoveryCodesResponse {
   message: string;
   recoveryCodes: string[];
 }
+
+export type MfaSettingsMode = "idle" | "enroll" | "disable" | "regenerate" | "codes";

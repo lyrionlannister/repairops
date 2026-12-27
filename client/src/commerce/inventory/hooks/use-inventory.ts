@@ -132,6 +132,7 @@ export const useInventory = () => {
         quantity: number;
         reason?: string;
         createdByEmployeeId?: string;
+        idempotencyKey?: string;
       },
     ): Promise<boolean> => {
       setSaving(true);

@@ -14,7 +14,7 @@ export const QuotesPage: React.FC = () => {
   const navigate = useNavigate();
   const { can, canAny } = usePermissions();
   const { deleteQuote, setStatus } = useQuotes();
-  const { search, setSearch, statusFilter, setStatusFilter, deletingId, list, hasFilters, handleDelete, handleStatusChange } =
+  const { search, setSearch, statusFilter, setStatusFilter, statusOptions, deletingId, list, hasFilters, handleDelete, handleStatusChange } =
     useQuotesPage({ deleteQuote, setStatus });
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
@@ -36,6 +36,7 @@ export const QuotesPage: React.FC = () => {
         search={search}
         onSearchChange={setSearch}
         statusFilter={statusFilter}
+        statusOptions={statusOptions}
         onStatusFilterChange={setStatusFilter}
       />
 

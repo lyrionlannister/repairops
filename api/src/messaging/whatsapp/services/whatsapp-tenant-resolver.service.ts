@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton, inject } from "tsyringe";
 import { Repository } from "typeorm";
 import { WhatsappAccountDao } from "../daos/whatsapp-account.dao.js";
@@ -30,7 +31,7 @@ export class WhatsappTenantResolver {
   async resolve(phoneNumberId: string, from: string, text: string): Promise<ResolvedWhatsappContext | null> {
     const accounts = await this.accountsFor(phoneNumberId);
     if (accounts.length === 0) {
-      console.warn("Webhook de WhatsApp: phone_number_id sin cuenta asociada", { phoneNumberId });
+      logger.warn("Webhook de WhatsApp: phone_number_id sin cuenta asociada", { phoneNumberId });
       return null;
     }
 
@@ -61,7 +62,7 @@ export class WhatsappTenantResolver {
       return { channel: await this.whatsappChannelService.forAccount(boundAccount), note: null };
     }
 
-    console.warn("Webhook de WhatsApp: mensaje sin tenant atribuible en cuenta compartida, descartado", {
+    logger.warn("Webhook de WhatsApp: mensaje sin tenant atribuible en cuenta compartida, descartado", {
       phoneNumberId,
       from: maskPhone(from),
     });

@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { Upload } from "lucide-react";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { HEADER_ACCEPT, HEADER_KIND_OPTIONS, headerFileName } from "../utils/template-editor";
@@ -15,7 +16,7 @@ export const TemplateHeaderFields: FC<TemplateHeaderFieldsProps> = ({ form, setF
 
   return (
     <div className="space-y-3">
-      <div>
+      <Field>
         <Label>Encabezado</Label>
         <Select
           value={form.headerKind}
@@ -27,10 +28,10 @@ export const TemplateHeaderFields: FC<TemplateHeaderFieldsProps> = ({ form, setF
           options={HEADER_KIND_OPTIONS}
           disabled={disabled}
         />
-      </div>
+      </Field>
       {form.headerKind === "TEXT" && (
         <Input
-          value={form.headerText}
+          ariaLabel="Texto del encabezado" value={form.headerText}
           onChange={(event) => setField("headerText", event.target.value)}
           disabled={disabled}
           hint="Hasta 60 caracteres y una variable, ej. {{nombre}}"
@@ -57,10 +58,10 @@ export const TemplateHeaderFields: FC<TemplateHeaderFieldsProps> = ({ form, setF
       )}
       {form.headerKind === "LOCATION" && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Input type="number" step="any" placeholder="Latitud" value={form.location.latitude} onChange={(e) => setLocation("latitude", e.target.value)} disabled={disabled} required />
-          <Input type="number" step="any" placeholder="Longitud" value={form.location.longitude} onChange={(e) => setLocation("longitude", e.target.value)} disabled={disabled} required />
-          <Input placeholder="Nombre del lugar (opcional)" value={form.location.name} onChange={(e) => setLocation("name", e.target.value)} disabled={disabled} />
-          <Input placeholder="Dirección (opcional)" value={form.location.address} onChange={(e) => setLocation("address", e.target.value)} disabled={disabled} />
+          <Input type="number" step="any" ariaLabel="Latitud" placeholder="Latitud" value={form.location.latitude} onChange={(e) => setLocation("latitude", e.target.value)} disabled={disabled} required />
+          <Input type="number" step="any" ariaLabel="Longitud" placeholder="Longitud" value={form.location.longitude} onChange={(e) => setLocation("longitude", e.target.value)} disabled={disabled} required />
+          <Input ariaLabel="Nombre del lugar (opcional)" placeholder="Nombre del lugar (opcional)" value={form.location.name} onChange={(e) => setLocation("name", e.target.value)} disabled={disabled} />
+          <Input ariaLabel="Dirección (opcional)" placeholder="Dirección (opcional)" value={form.location.address} onChange={(e) => setLocation("address", e.target.value)} disabled={disabled} />
         </div>
       )}
     </div>

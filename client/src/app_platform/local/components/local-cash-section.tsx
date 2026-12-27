@@ -2,6 +2,7 @@ import type { FC } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { CashBoard } from "@commerce/cash/components/cash-board";
@@ -31,7 +32,7 @@ export const LocalCashSection: FC<LocalCashSectionProps> = ({
       onSubmit={onSubmit}
       className="grid gap-5 md:grid-cols-2 xl:grid-cols-4"
     >
-      <div>
+      <Field>
         <Label className="text-gray-500">Moneda</Label>
         <Select
           value={form.currency}
@@ -39,7 +40,7 @@ export const LocalCashSection: FC<LocalCashSectionProps> = ({
           options={CURRENCY_OPTIONS}
           disabled={saving}
         />
-      </div>
+      </Field>
       <div>
         <Label htmlFor="cashRoundingUnit" className="text-gray-500">
           Redondeo de efectivo

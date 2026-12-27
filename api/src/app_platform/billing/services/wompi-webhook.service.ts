@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
 import { WompiChargeDao } from "../daos/wompi-charge.dao.js";
@@ -23,7 +24,7 @@ export class WompiWebhookService {
       this.wompiChargeDao.findByReferenceAcrossTenants(transaction.reference),
     );
     if (!charge) {
-      console.warn("Evento de Wompi sin cobro local para la referencia recibida");
+      logger.warn("Evento de Wompi sin cobro local para la referencia recibida");
       return;
     }
     await runWithTenant(charge.tenantId, () =>

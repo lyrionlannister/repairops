@@ -16,6 +16,7 @@ export class RepairNoteDeviceInputDto {
 
   @IsNotEmpty({ message: "La falla reportada es obligatoria" })
   @IsString({ message: "La falla reportada debe ser texto" })
+  @MaxLength(5000, { message: "La falla reportada admite hasta 5000 caracteres" })
   reportedFailure!: string;
 
   @IsOptional()
@@ -25,5 +26,6 @@ export class RepairNoteDeviceInputDto {
   @IsOptional()
   @IsArray({ message: "Tipos de servicio deben ser una lista" })
   @IsString({ each: true, message: "Tipos de servicio contienen un valor inválido" })
+  @MaxLength(64, { each: true, message: "Tipos de servicio contienen un valor inválido" })
   serviceTypeIds?: string[];
 }

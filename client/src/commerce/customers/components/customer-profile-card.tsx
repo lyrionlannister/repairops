@@ -2,6 +2,7 @@ import type { FC } from "react";
 import { Mail, Pencil, Phone } from "lucide-react";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import type { CustomerProfileCardProps } from "../props/customer-profile-card-props";
 
@@ -34,7 +35,7 @@ export const CustomerProfileCard: FC<CustomerProfileCardProps> = ({
           onSave();
         }}
       >
-        <div>
+        <Field>
           <Label className="text-gray-500">Nombre</Label>
           <Input
             required
@@ -42,17 +43,17 @@ export const CustomerProfileCard: FC<CustomerProfileCardProps> = ({
             onChange={(e) => onDraftChange({ ...draft, name: e.target.value })}
             disabled={saving}
           />
-        </div>
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
+          <Field>
             <Label className="text-gray-500">Teléfono (opcional)</Label>
             <Input
               value={draft.phone}
               onChange={(e) => onDraftChange({ ...draft, phone: e.target.value })}
               disabled={saving}
             />
-          </div>
-          <div>
+          </Field>
+          <Field>
             <Label className="text-gray-500">Email (opcional)</Label>
             <Input
               type="email"
@@ -60,9 +61,9 @@ export const CustomerProfileCard: FC<CustomerProfileCardProps> = ({
               onChange={(e) => onDraftChange({ ...draft, email: e.target.value })}
               disabled={saving}
             />
-          </div>
+          </Field>
         </div>
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
             Cancelar

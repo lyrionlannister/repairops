@@ -1,14 +1,14 @@
-import { Plus, Search, Upload } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 
 import { useNavigate } from "react-router";
 import { useBranch } from "@common/hooks/use-branch";
 import { useInventory } from "../hooks/use-inventory";
 import { useInventoryPage } from "../hooks/use-inventory-page";
-import { CheckboxField } from "@ui/checkbox/checkbox-field";
 import { useSupplierName } from "../hooks/use-supplier-name";
 import { usePermissions } from "@common/hooks/use-permissions";
 import { Button } from "@ui/button/button";
-import { Input } from "@ui/inputs/input";
+import { FilterChips } from "@ui/list/filter-chips";
+import { ListToolbar } from "@ui/list/list-toolbar";
 import { ConfirmModal } from "@ui/modal/confirm-modal";
 import { PageShell } from "@common/components/page-shell/page-shell";
 import { InventoryTable } from "../components/inventory-table";
@@ -28,8 +28,9 @@ export const InventoryPage = () => {
     list,
     search,
     setSearch,
-    criticalOnly,
-    setCriticalOnly,
+    filter,
+    setFilter,
+    filterOptions,
     hasFilters,
     deleteConfirmId,
     setDeleteConfirmId,
@@ -59,7 +60,7 @@ export const InventoryPage = () => {
           <div className="flex shrink-0 gap-2">
             <Button variant="outline" onClick={() => setIsImportOpen(true)}>
               <Upload className="mr-1.5 size-4" />
-              Importar CSV/Excel
+              Importar
             </Button>
             <Button variant="primary" onClick={() => navigate("/commerce/inventory/new")}>
               <Plus className="mr-1.5 size-4" />
@@ -69,25 +70,16 @@ export const InventoryPage = () => {
         )
       }
     >
-      <div className="shrink-0 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-gray-400" />
-            <Input
-              name="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por nombre o SKU"
-              className="pl-9"
-            />
-          </div>
-          <CheckboxField
-            label="Solo stock crítico"
-            checked={criticalOnly}
-            onChange={setCriticalOnly}
-          />
-        </div>
-      </div>
+      <ListToolbar
+        search={{ value: search, onChange: setSearch, placeholder: "Buscar por nombre o SKU" }}
+      >
+        <FilterChips
+          label="Filtrar inventario"
+          options={filterOptions}
+          value={filter}
+          onChange={setFilter}
+        />
+      </ListToolbar>
 
       <InventoryTable
         error={list.items.length === 0 ? list.error : null}

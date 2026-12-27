@@ -3,6 +3,7 @@ import { EmployeeSelect } from "@common/components/employee-select";
 import { Modal } from "@ui/modal/modal";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import type { InventoryMovementModalProps } from "../props/inventory-movement-modal-props";
@@ -15,14 +16,14 @@ export const InventoryMovementModal: FC<InventoryMovementModalProps> = ({
   onFormChange,
   onSubmit,
 }) => (
-  <Modal isOpen={movementItem !== null} onClose={onClose} className="max-w-md p-6 sm:p-8 mx-4">
+  <Modal label="Registrar movimiento" isOpen={movementItem !== null} onClose={onClose} className="max-w-md p-6 sm:p-8 mx-4">
     <h2 className="mb-1 text-lg font-semibold text-gray-800 dark:text-gray-100">
       Registrar movimiento
     </h2>
     <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">{movementItem?.name}</p>
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <div>
+        <Field>
           <Label className="text-gray-500">Tipo</Label>
           <Select
             value={movementForm.type}
@@ -36,8 +37,8 @@ export const InventoryMovementModal: FC<InventoryMovementModalProps> = ({
               { value: "adjustment", label: "Ajuste (+/-)" },
             ]}
           />
-        </div>
-        <div>
+        </Field>
+        <Field>
           <Label className="text-gray-500">Cantidad</Label>
           <Input
             type="number"
@@ -49,9 +50,9 @@ export const InventoryMovementModal: FC<InventoryMovementModalProps> = ({
             required
             disabled={saving}
           />
-        </div>
+        </Field>
       </div>
-      <div>
+      <Field>
         <Label className="text-gray-500">Motivo</Label>
         <Input
           placeholder="Opcional"
@@ -59,8 +60,8 @@ export const InventoryMovementModal: FC<InventoryMovementModalProps> = ({
           onChange={(event) => onFormChange((prev) => ({ ...prev, reason: event.target.value }))}
           disabled={saving}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Empleado</Label>
         <EmployeeSelect
           value={movementForm.createdByEmployeeId}
@@ -69,7 +70,7 @@ export const InventoryMovementModal: FC<InventoryMovementModalProps> = ({
           }
           disabled={saving}
         />
-      </div>
+      </Field>
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
           Cancelar

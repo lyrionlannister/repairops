@@ -9,6 +9,7 @@ export type WhatsappAccountStatus = "connected" | "disconnected";
 // plataforma (WhatsappPlatformAccount) y esta fila no guarda credenciales;
 // sin él, guarda las de su propia cuenta de Meta.
 @Entity("whatsapp_accounts")
+@Check("CHK_whatsapp_accounts_status", `"status" IN ('connected', 'disconnected')`)
 @Index("IDX_whatsapp_accounts_waba_id", ["wabaId"])
 @Index("IDX_whatsapp_accounts_webhook_verify_token_hash", ["webhookVerifyTokenHash"])
 @Check(

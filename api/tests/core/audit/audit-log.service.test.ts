@@ -70,10 +70,7 @@ describe("AuditLogService (OWASP B4)", () => {
           actorEmail: "ana@example.com",
         }),
       );
-      expect(errorSpy).toHaveBeenCalledWith(
-        expect.stringContaining("ALERTA"),
-        expect.stringContaining('"failures":5'),
-      );
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringMatching(/ALERTA.*"failures":5/));
     } finally {
       errorSpy.mockRestore();
     }
@@ -86,10 +83,7 @@ describe("AuditLogService (OWASP B4)", () => {
         create: vi.fn().mockRejectedValue(new Error("db caída")),
       });
       await expect(service.record({ action: "x.y", entity: "z" })).resolves.toBeUndefined();
-      expect(errorSpy).toHaveBeenCalledWith(
-        expect.stringContaining("[audit]"),
-        expect.any(Error),
-      );
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringMatching(/\[audit\].*"name":"Error"/));
     } finally {
       errorSpy.mockRestore();
     }

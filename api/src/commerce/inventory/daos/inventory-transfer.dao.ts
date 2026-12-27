@@ -1,9 +1,11 @@
-import { Repository } from "typeorm";
+import { Repository, type SelectQueryBuilder } from "typeorm";
 import { singleton, inject } from "tsyringe";
 import { repositoryToken } from "../../../core/di/repository-token.js";
 import { InventoryTransfer } from "../entities/inventory-transfer.entity.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 import { InventoryItem } from "../entities/inventory-item.entity.js";
+import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
+import { getBranchScope } from "../../../core/tenancy/tenant-context.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import type {
   InventoryTransferItemRef,
@@ -12,7 +14,6 @@ import type {
 
 const itemRef = (item: InventoryItem | undefined): InventoryTransferItemRef | null =>
   item ? { name: item.name, localId: item.localId } : null;
-import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
 
 @singleton()
 export class InventoryTransferDao extends TenantScopedDao<InventoryTransfer> {
@@ -23,9 +24,8 @@ export class InventoryTransferDao extends TenantScopedDao<InventoryTransfer> {
   // Nombre y sucursal de cada producto viajan con la fila: la pantalla ya no necesita
   // descargar el inventario completo solo para etiquetar el historial.
   async findPage(request: PageRequest): Promise<Page<InventoryTransferListRow>> {
-    const builder = this.scoped()
-      .leftJoinAndSelect("entity.fromItem", "fromItem", "fromItem.tenantId = entity.tenantId")
-      .leftJoinAndSelect("entity.toItem", "toItem", "toItem.tenantId = entity.tenantId")
+    const builder = this.visible()
+      .addSelect(["fromItem", "toItem"])
       .orderBy("entity.createdAt", "DESC")
       .addOrderBy("entity.id", "DESC");
     const page = await this.paginate(builder, request);
@@ -42,6 +42,21 @@ export class InventoryTransferDao extends TenantScopedDao<InventoryTransfer> {
   }
 
   async findAllOrdered(): Promise<InventoryTransfer[]> {
-    return this.scoped().orderBy("entity.createdAt", "DESC").take(UNPAGED_LIST_LIMIT).getMany();
+    return this.visible().orderBy("entity.createdAt", "DESC").take(UNPAGED_LIST_LIMIT).getMany();
+  }
+
+  // Un traspaso no tiene sucursal propia, tiene dos: el personal ve los que salen o llegan
+  // a la suya.
+  private visible(): SelectQueryBuilder<InventoryTransfer> {
+    const builder = this.scoped()
+      .leftJoin("entity.fromItem", "fromItem", "fromItem.tenantId = entity.tenantId")
+      .leftJoin("entity.toItem", "toItem", "toItem.tenantId = entity.tenantId");
+    const branch = getBranchScope();
+    if (!branch) return builder;
+    if (branch.readIds.length === 0) return builder.andWhere("1 = 0");
+    return builder.andWhere(
+      "(fromItem.localId IN (:...visibleBranches) OR toItem.localId IN (:...visibleBranches))",
+      { visibleBranches: branch.readIds },
+    );
   }
 }

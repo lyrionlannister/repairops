@@ -11,6 +11,9 @@ export class InventoryCountItemDao extends TenantScopedDao<InventoryCountItem> {
   }
 
   async findByCountId(countId: string): Promise<InventoryCountItem[]> {
-    return this.scoped().andWhere("entity.countId = :countId", { countId }).getMany();
+    return this.scoped()
+      .andWhere("entity.countId = :countId", { countId })
+      .orderBy("entity.id", "ASC")
+      .getMany();
   }
 }

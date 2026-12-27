@@ -1,5 +1,6 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
-import { isUniqueViolation } from "../../../core/database/unique-violation.js";
+import { runIdempotent } from "../../../core/database/run-idempotent.js";
 import { Decimal } from "decimal.js";
 import AppDataSource from "../../../core/config/data-source.js";
 import { BusinessError } from "../../../core/http/business-error.js";
@@ -12,7 +13,6 @@ import { CashSessionDao } from "../../cash/daos/cash-session.dao.js";
 import { ServiceTypeDao } from "../../service-types/daos/service-type.dao.js";
 import { InventoryItemDao } from "../daos/inventory-item.dao.js";
 import { PriceListDao } from "../../price-list/daos/price-list.dao.js";
-import { InventoryItem } from "../entities/inventory-item.entity.js";
 import { SaleDao } from "../daos/sale.dao.js";
 import { SaleItemDao } from "../daos/sale-item.dao.js";
 import { Sale, SaleOrigin } from "../entities/sale.entity.js";
@@ -21,12 +21,16 @@ import { SalePayment, SalePaymentMethod } from "../../payments/entities/sale-pay
 import { SalePaymentDao } from "../../payments/daos/sale-payment.dao.js";
 import { CashMovement } from "../../cash/entities/cash-movement.entity.js";
 import { CustomerDao } from "../../customers/daos/customer.dao.js";
+import { assertCreditAvailable } from "../../customers/utils/assert-credit-available.js";
+import { lockOpenCashSession } from "../../cash/utils/lock-open-session.js";
 import { resolveCreditDueDate } from "../../customers/utils/credit-due-date.js";
 import { calculateSaleTotals } from "../../pricing/calculate-sale-totals.js";
+import { lockInventoryItems } from "../utils/lock-inventory-items.js";
+import { assertInventoryPrices } from "../../pricing/assert-inventory-prices.js";
 import { toMoney } from "../../../core/common/utils/money.js";
 import type { UserRole } from "../../../identity/auth/entities/user.entity.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
-import type { SaleFilters, SaleStats } from "../types/sale-page.types.js";
+import type { SaleFilters, SaleStats, SalePeriod } from "../types/sale-page.types.js";
 import { BranchDiscountCapService } from "../../../identity/branches/services/branch-discount-cap.service.js";
 
 export interface SaleItemInput {
@@ -90,14 +94,18 @@ export class SaleService {
     return this.saleDao.findAllOrdered(branchId, customerId);
   }
 
-  async getPage(filters: SaleFilters, request: PageRequest): Promise<Page<Sale>> {
-    return this.saleDao.findPage(filters, request);
+  async getPage(filters: SaleFilters, request: PageRequest, period?: SalePeriod): Promise<Page<Sale>> {
+    return this.saleDao.findPage(await this.withPeriod(filters, period), request);
   }
 
-  async getStats(filters: SaleFilters, currentMonthOnly: boolean): Promise<SaleStats> {
-    if (!currentMonthOnly) return this.saleDao.stats(filters);
+  async getStats(filters: SaleFilters, period?: SalePeriod): Promise<SaleStats> {
+    return this.saleDao.stats(await this.withPeriod(filters, period));
+  }
+
+  private async withPeriod(filters: SaleFilters, period?: SalePeriod): Promise<SaleFilters> {
+    if (!period) return filters;
     const { timeZone } = await this.localService.getConfig();
-    return this.saleDao.stats({ ...filters, currentMonthIn: timeZone });
+    return { ...filters, since: { unit: period === "today" ? "day" : period, timeZone } };
   }
 
   async getById(id: string): Promise<Sale | null> {
@@ -120,50 +128,37 @@ export class SaleService {
     return this.salePaymentDao.findBySaleId(saleId);
   }
 
-  // Precio de inventario: debe ser igual a precio_venta del item o al precio
-  // de la lista de precios aplicable del tenant (proveedor + modelo). Si no
-  // coincide con ninguno, el cliente está intentando fijar el precio.
-  private async assertInventoryPrice(item: InventoryItem, unitPrice: Decimal.Value): Promise<void> {
-    const price = new Decimal(unitPrice);
-    if (price.equals(new Decimal(item.salePrice))) return;
-    if (item.supplierId) {
-      const listItem = await this.priceListDao.findBySupplierAndModel(item.supplierId, item.name);
-      if (listItem && price.equals(new Decimal(listItem.price))) return;
-    }
-    throw new BusinessError("El precio no coincide con el precio de venta del producto. Recarga la página e intenta de nuevo.");
-  }
-
   // Revalida el precio de cada renglón en el servidor, antes de crear la
   // venta: el unitPrice del cliente nunca se acepta tal cual. Devuelve los
   // renglones con precio fijado por un humano, para dejarlos en bitácora.
   private async validateLinePrices(items: SaleItemInput[]): Promise<HumanPricedLine[]> {
     const humanPriced: HumanPricedLine[] = [];
     const isService = (item: SaleItemInput) => item.lineType === "service_type";
-    const [serviceTypes, inventoryItems] = await Promise.all([
+    const [serviceTypes] = await Promise.all([
       this.serviceTypeDao.findByIds(items.filter(isService).map((item) => item.referenceId)),
-      this.itemDao.findByIds(items.filter((item) => !isService(item)).map((item) => item.referenceId)),
+      assertInventoryPrices(
+        this.itemDao,
+        this.priceListDao,
+        items
+          .filter((item) => !isService(item))
+          .map((item) => ({ inventoryItemId: item.referenceId, unitPrice: item.unitPrice })),
+      ),
     ]);
-    for (const item of items) {
-      if (isService(item)) {
-        const serviceType = serviceTypes.get(String(item.referenceId));
-        if (!serviceType) throw new BusinessError("Tipo de servicio no encontrado");
-        const price = new Decimal(item.unitPrice);
-        if (serviceType.basePrice !== null && serviceType.basePrice !== undefined) {
-          if (!price.equals(new Decimal(serviceType.basePrice))) {
-            throw new BusinessError(
-              "El precio del servicio no coincide con su precio base configurado",
-            );
-          }
-        } else {
-          if (price.lessThanOrEqualTo(0)) {
-            throw new BusinessError("El precio del servicio debe ser mayor a 0");
-          }
-          humanPriced.push({ lineKind: "service_type", unitPrice: toMoney(price) });
+    for (const item of items.filter(isService)) {
+      const serviceType = serviceTypes.get(String(item.referenceId));
+      if (!serviceType) throw new BusinessError("Tipo de servicio no encontrado");
+      const price = new Decimal(item.unitPrice);
+      if (serviceType.basePrice !== null && serviceType.basePrice !== undefined) {
+        if (!price.equals(new Decimal(serviceType.basePrice))) {
+          throw new BusinessError(
+            "El precio del servicio no coincide con su precio base configurado",
+          );
         }
       } else {
-        const inventoryItem = inventoryItems.get(String(item.referenceId));
-        if (!inventoryItem) throw new BusinessError("No encontramos el producto en el inventario");
-        await this.assertInventoryPrice(inventoryItem, item.unitPrice);
+        if (price.lessThanOrEqualTo(0)) {
+          throw new BusinessError("El precio del servicio debe ser mayor a 0");
+        }
+        humanPriced.push({ lineKind: "service_type", unitPrice: toMoney(price) });
       }
     }
     return humanPriced;
@@ -186,7 +181,7 @@ export class SaleService {
           details: { lineKind: line.lineKind, unitPrice: line.unitPrice },
         });
       } catch (error) {
-        console.error("No se pudo registrar el precio fijado en bitácora", error);
+        logger.error("No se pudo registrar el precio fijado en bitácora", error);
       }
     }
   }
@@ -203,6 +198,20 @@ export class SaleService {
   // createdByEmployeeId es siempre el usuario autenticado: lo que manda el
   // cliente en el body se ignora (un empleado no puede atribuir ventas a otro).
   async create(data: CreateSalePayload, requestingRoles: readonly UserRole[]): Promise<Sale> {
+    const { idempotencyKey, createdByEmployeeId: _ignored, ...payload } = data;
+    return runIdempotent(
+      idempotencyKey,
+      payload,
+      (key) => this.saleDao.findByIdempotencyKey(key),
+      (hash) => this.createOnce(data, requestingRoles, hash),
+    );
+  }
+
+  private async createOnce(
+    data: CreateSalePayload,
+    requestingRoles: readonly UserRole[],
+    idempotencyHash: string | null,
+  ): Promise<Sale> {
     if (data.items.length === 0) {
       throw new BusinessError("La venta debe tener al menos un producto");
     }
@@ -216,11 +225,6 @@ export class SaleService {
     }
     if (session.status !== "open") {
       throw new BusinessError("No se puede cobrar: la sesión de caja está cerrada");
-    }
-
-    if (data.idempotencyKey) {
-      const existing = await this.saleDao.findByIdempotencyKey(data.idempotencyKey);
-      if (existing) return existing;
     }
 
     const humanPricedLines = await this.validateLinePrices(data.items);
@@ -255,30 +259,26 @@ export class SaleService {
     const dueDates = data.payments.map((p) => resolveCreditDueDate(p.method, p.dueDate, today));
 
     // Sexta precondicion (Fase 5, Rama Cliente): credito exige cliente y
-    // respeta su limite. El saldo se recalcula aqui mismo, nunca se confia
-    // en un valor cacheado -- dos ventas a credito seguidas del mismo
-    // cliente deben ver el saldo que la anterior ya dejo.
+    // respeta su limite, revisado dentro de la transaccion con el cliente bloqueado.
     const creditoAmount = data.payments
       .filter((p) => p.method === "credito")
       .reduce((sum, p) => sum.plus(p.amount), new Decimal(0));
-    if (creditoAmount.greaterThan(0)) {
-      if (!data.customerId) {
-        throw new BusinessError("Una venta a crédito requiere un cliente");
-      }
-      const customer = await this.customerDao.findById(data.customerId);
-      if (!customer) throw new BusinessError("Cliente no encontrado");
-      const currentBalance = await this.salePaymentDao.sumCreditoForCustomer(data.customerId);
-      const limit = new Decimal(customer.creditLimit);
-      if (new Decimal(currentBalance).plus(creditoAmount).greaterThan(limit)) {
-        throw new BusinessError(
-          `La venta a crédito supera el límite disponible del cliente (límite: ${limit.toFixed(2)}, saldo actual: ${currentBalance})`,
-        );
-      }
+    if (creditoAmount.greaterThan(0) && !data.customerId) {
+      throw new BusinessError("Una venta a crédito requiere un cliente");
+    }
+    // El id del cliente llega en el body: se resuelve contra el taller aunque no haya crédito.
+    if (data.customerId && !(await this.customerDao.findById(data.customerId))) {
+      throw new BusinessError("Cliente no encontrado");
     }
 
     const tenantId = getCurrentTenantId();
-    const replay = { hit: false };
     const savedSale = await AppDataSource.transaction(async (manager) => {
+      if (creditoAmount.greaterThan(0) && data.customerId) {
+        await assertCreditAvailable(manager, data.customerId, creditoAmount, "La venta a crédito");
+      }
+      if (!(await lockOpenCashSession(manager, { id: session.id }))) {
+        throw new BusinessError("No se puede cobrar: la sesión de caja está cerrada");
+      }
       const saleNumber = await this.localService.consumeSaleNumber(manager);
       const sale = manager.create(Sale, {
         tenantId,
@@ -290,6 +290,7 @@ export class SaleService {
         origin: data.origin ?? "counter",
         createdByEmployeeId,
         idempotencyKey: data.idempotencyKey ?? null,
+        idempotencyHash,
         subtotal: totals.subtotal,
         discountAmount: totals.discountAmount,
         taxAmount: totals.taxAmount,
@@ -327,6 +328,10 @@ export class SaleService {
         }
       }
 
+      await lockInventoryItems(
+        manager,
+        data.items.filter((i) => i.lineType === "inventory_item").map((i) => i.referenceId),
+      );
       for (const [index, item] of data.items.entries()) {
         const line = totals.lines[index];
 
@@ -359,19 +364,7 @@ export class SaleService {
       }
 
       return savedSale;
-    }).catch(async (error: unknown) => {
-      // Doble envío simultáneo con la misma clave: el segundo recibe la venta ya registrada.
-      const existing =
-        isUniqueViolation(error) && data.idempotencyKey
-          ? await this.saleDao.findByIdempotencyKey(data.idempotencyKey)
-          : null;
-      if (existing) {
-        replay.hit = true;
-        return existing;
-      }
-      throw error;
     });
-    if (replay.hit) return savedSale;
 
     await this.recordHumanPrices(savedSale.id, humanPricedLines);
     return savedSale;

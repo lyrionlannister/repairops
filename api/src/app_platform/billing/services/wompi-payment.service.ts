@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { runInTransaction } from "../../../core/database/transaction-context.js";
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
@@ -16,6 +17,7 @@ import type { RegisterWompiPaymentSourceDto } from "../dtos/register-wompi-payme
 import {
   apiUrl,
   getAcceptanceTokens,
+  getTokenizationKey,
   wompiPublicKey,
   type WompiAcceptanceTokens,
 } from "../clients/wompi.client.js";
@@ -90,9 +92,15 @@ export class WompiPaymentService {
 
   // apiUrl: el navegador tokeniza la tarjeta directo contra Wompi (sandbox o
   // producción según la configuración); el número nunca pasa por este API.
-  async acceptance(): Promise<WompiAcceptanceTokens & { publicKey: string; apiUrl: string }> {
+  async acceptance(): Promise<
+    WompiAcceptanceTokens & { publicKey: string; apiUrl: string; tokenizationKey: string }
+  > {
     await this.requireWompiSubscription();
-    return { publicKey: wompiPublicKey(), apiUrl: apiUrl(), ...(await getAcceptanceTokens()) };
+    const [tokens, tokenizationKey] = await Promise.all([
+      getAcceptanceTokens(),
+      getTokenizationKey(),
+    ]);
+    return { publicKey: wompiPublicKey(), apiUrl: apiUrl(), tokenizationKey, ...tokens };
   }
 
   async activeSource(): Promise<WompiPaymentSourceSummary | null> {
@@ -123,7 +131,7 @@ export class WompiPaymentService {
     } catch (error) {
       // El navegador consulta cada pocos segundos: una falla pasajera de Wompi
       // no termina la verificación.
-      console.error(`No se pudo consultar la tarjeta ${source.id} en Wompi:`, error);
+      logger.error(`No se pudo consultar la tarjeta ${source.publicId} en Wompi`, error);
       return toAttempt({ source, challenge: null, activated: false });
     }
   }
@@ -204,7 +212,7 @@ export class WompiPaymentService {
     try {
       await this.wompiRenewalService.payDueWithSource(source);
     } catch (error) {
-      console.error(`No se pudo cobrar lo vencido con la tarjeta ${source.id}:`, error);
+      logger.error(`No se pudo cobrar lo vencido con la tarjeta ${source.publicId}`, error);
     }
   }
 

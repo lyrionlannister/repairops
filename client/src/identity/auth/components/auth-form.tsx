@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLogin } from "../../../core/common/hooks/use-login";
 import { Input } from "../../../core/common/components/ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "../../../core/common/components/ui/inputs/label";
 import { Button } from "../../../core/common/components/ui/button/button";
 import { OtpInput } from "../../../core/common/components/ui/inputs/otp-input";
-import { EyeCloseIcon, EyeIcon } from "../../../core/common/icons";
+import { PasswordToggle } from "@ui/inputs/password-toggle";
 import { AUTH_REDIRECT_DELAY_MS, INITIAL_AUTH_FORM_DATA } from "../constants/auth.constants";
 import { updateAuthFormField } from "../helpers/auth-form.helpers";
 import type { LoginPayload } from "../../../core/common/types/login";
@@ -101,7 +102,7 @@ export const AuthForm: React.FC = () => {
           <form onSubmit={handleMfaSubmit}>
             <div className="space-y-6">
               {useRecoveryCode ? (
-                <div>
+                <Field>
                   <Label className="text-gray-500">Código de recuperación</Label>
                   <Input
                     type="text"
@@ -110,7 +111,7 @@ export const AuthForm: React.FC = () => {
                     onChange={(e) => setMfaCode(e.target.value)}
                     disabled={loading}
                   />
-                </div>
+                </Field>
               ) : (
                 <OtpInput
                   value={mfaCode}
@@ -120,7 +121,7 @@ export const AuthForm: React.FC = () => {
                   autoFocus
                 />
               )}
-              {error && <p className="text-center text-sm text-error-500">{error}</p>}
+              {error && <p role="alert" className="text-center text-sm text-error-500">{error}</p>}
               <Button
                 type="submit"
                 disabled={loading || mfaCode.trim().length < 6}
@@ -173,7 +174,7 @@ export const AuthForm: React.FC = () => {
           <div>
             <form onSubmit={handleSubmit}>
               <div className="space-y-6">
-                <div>
+                <Field>
                   <Label className="text-gray-500">
                     Email <span className="text-error-500">*</span>
                   </Label>
@@ -185,8 +186,8 @@ export const AuthForm: React.FC = () => {
                     onChange={handleChange}
                     disabled={loading}
                   />
-                </div>
-                <div>
+                </Field>
+                <Field>
                   <Label className="text-gray-500">
                     Contraseña <span className="text-error-500">*</span>
                   </Label>
@@ -199,18 +200,7 @@ export const AuthForm: React.FC = () => {
                       onChange={handleChange}
                       disabled={loading}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                      className="absolute z-30 -translate-y-1/2 cursor-pointer right-4 top-1/2"
-                    >
-                      {showPassword ? (
-                        <EyeIcon className="fill-gray-500 dark:fill-gray-400 size-5" />
-                      ) : (
-                        <EyeCloseIcon className="fill-gray-500 dark:fill-gray-400 size-5" />
-                      )}
-                    </button>
+                    <PasswordToggle visible={showPassword} onToggle={() => setShowPassword(!showPassword)} />
                   </div>
                   <div className="mt-2 text-right">
                     <Link
@@ -220,11 +210,11 @@ export const AuthForm: React.FC = () => {
                       ¿Olvidaste tu contraseña?
                     </Link>
                   </div>
-                </div>
+                </Field>
                 {TURNSTILE_SITE_KEY && (
                   <TurnstileWidget key={captchaKey} action="login" onTokenChange={setCaptchaToken} />
                 )}
-                {error && <p className="text-center text-sm text-error-500">{error}</p>}
+                {error && <p role="alert" className="text-center text-sm text-error-500">{error}</p>}
                 <div>
                   <Button
                     type="submit"

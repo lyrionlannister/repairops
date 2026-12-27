@@ -196,6 +196,50 @@
   --z-index-999999: 999999;
 }
 
+/* Color de texto aparte del de fondo y borde: los tonos medios de la paleta no llegan a
+   contraste AA como texto, y el mismo tono no sirve en claro y en oscuro. */
+:root {
+  --ink-gray-400: #5d6779;
+  --ink-gray-500: #525c6e;
+  --ink-brand-500: #3641f5;
+  --ink-error-500: #b42318;
+  --ink-error-600: #b42318;
+  --ink-red-500: #b42318;
+  --ink-success-500: #027a48;
+  --ink-success-600: #027a48;
+  --ink-orange-600: #c4320a;
+  --ink-warning-600: #b54708;
+  --ink-blue-light-500: #026aa2;
+}
+
+.dark {
+  --ink-gray-400: #98a2b3;
+  --ink-gray-500: #8a94a6;
+  --ink-brand-500: #7592ff;
+  --ink-error-500: #f97066;
+  --ink-error-600: #f97066;
+  --ink-red-500: #f97066;
+  --ink-success-500: #32d583;
+  --ink-success-600: #32d583;
+  --ink-orange-600: #fd853a;
+  --ink-warning-600: #fdb022;
+  --ink-blue-light-500: #0ba5ec;
+}
+
+@theme inline {
+  --text-color-gray-400: var(--ink-gray-400);
+  --text-color-gray-500: var(--ink-gray-500);
+  --text-color-brand-500: var(--ink-brand-500);
+  --text-color-error-500: var(--ink-error-500);
+  --text-color-error-600: var(--ink-error-600);
+  --text-color-red-500: var(--ink-red-500);
+  --text-color-success-500: var(--ink-success-500);
+  --text-color-success-600: var(--ink-success-600);
+  --text-color-orange-600: var(--ink-orange-600);
+  --text-color-warning-600: var(--ink-warning-600);
+  --text-color-blue-light-500: var(--ink-blue-light-500);
+}
+
 /*
   The default border color has changed to `currentColor` in Tailwind CSS v4,
   so we've added these compatibility styles to make sure everything still
@@ -359,6 +403,10 @@
   .stack-table td > .flex,
   .ui-table td > .flex {
     justify-content: center;
+  }
+  .stack-table td {
+    height: 3rem;
+    padding-block: 0.375rem;
   }
 }
 

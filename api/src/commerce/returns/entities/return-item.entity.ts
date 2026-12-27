@@ -10,6 +10,7 @@ import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 // de esa invariante vive en ReturnService (lock pesimista + suma agregada
 // dentro de la transaccion), no en una constraint de DB.
 @Entity("return_items")
+@Index("IDX_return_items_id_item_venta", ["saleItemId"])
 @Index("IDX_return_items_tenant", ["tenantId"])
 @Index("IDX_return_items_devolucion", ["returnId"])
 export class ReturnItem extends BaseEntity {

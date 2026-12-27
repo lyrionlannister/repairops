@@ -40,14 +40,17 @@ export class UpdateLocalDto {
 
   @IsOptional()
   @IsString({ message: "La cláusula de garantía debe ser texto" })
+  @MaxLength(5000, { message: "La cláusula de garantía admite hasta 5000 caracteres" })
   warrantyClause?: string;
 
   @ValidateIf((dto: UpdateLocalDto) => dto.brandColor !== null && dto.brandColor !== undefined)
   @IsString({ message: "El color de marca debe ser texto" })
+  @MaxLength(7, { message: "El color de marca admite hasta 7 caracteres" })
   brandColor?: string | null;
 
   @IsOptional()
   @IsString({ message: "La zona horaria debe ser texto" })
+  @MaxLength(64, { message: "La zona horaria debe ser texto" })
   timeZone?: string;
 
   @IsOptional()

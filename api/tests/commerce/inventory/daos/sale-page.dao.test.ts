@@ -17,7 +17,7 @@ describe("SaleDao.findPage / stats", () => {
     customerName: string | null,
     total: string,
     employee: string | null,
-    createdAt: Date,
+    createdAt?: Date,
   ) => ({
     tenantId,
     localId: "1",
@@ -33,12 +33,11 @@ describe("SaleDao.findPage / stats", () => {
   beforeAll(async () => {
     await AppDataSource.initialize();
     dao = new SaleDao(AppDataSource.getRepository(Sale));
-    const now = new Date();
     await AppDataSource.getRepository(Sale).save([
       sale(tenantA, 1, "Ana", "0.10", "7", new Date("2020-01-15T12:00:00Z")),
-      sale(tenantA, 2, null, "0.20", "7", now),
-      sale(tenantA, 3, "Beto", "100.00", "8", now),
-      sale(tenantB, 1, "Ana", "500.00", "7", now),
+      sale(tenantA, 2, null, "0.20", "7"),
+      sale(tenantA, 3, "Beto", "100.00", "8"),
+      sale(tenantB, 1, "Ana", "500.00", "7"),
     ]);
   });
 
@@ -71,9 +70,19 @@ describe("SaleDao.findPage / stats", () => {
     });
     expect(
       await runWithTenant(tenantA, () =>
-        dao.stats({ branchId: null, currentMonthIn: "America/Mexico_City" }),
+        dao.stats({ branchId: null, since: { unit: "month", timeZone: "America/Mexico_City" } }),
       ),
     ).toEqual({ count: 2, total: "100.20" });
+  });
+
+  it("limits the page to the period in the shop's time zone", async () => {
+    const today = await runWithTenant(tenantA, () =>
+      dao.findPage(
+        { branchId: null, since: { unit: "day", timeZone: "America/Mexico_City" } },
+        { page: 1, pageSize: 10 },
+      ),
+    );
+    expect(today.items.map((s) => s.saleNumber).sort()).toEqual([2, 3]);
   });
 
   it("never mixes another tenant's sales", async () => {

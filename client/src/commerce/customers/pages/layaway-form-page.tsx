@@ -1,3 +1,4 @@
+import { useIdempotencyKey } from "@common/hooks/use-idempotency-key";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useLayaways } from "../hooks/use-layaways";
@@ -14,7 +15,7 @@ import type { LayawayMethod } from "../types/layaways";
 export const LayawayFormPage: React.FC = () => {
   const navigate = useNavigate();
   const { saving, error, open } = useLayaways();
-  const { workingBranchId } = useBranch();
+  const { workingBranchId, workingBranchName } = useBranch();
   const {
     session: cashSession,
     loading: loadingCashSession,
@@ -22,6 +23,7 @@ export const LayawayFormPage: React.FC = () => {
     fetchOpenSession,
   } = useCash();
 
+  const { idempotencyKey } = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [customerId, setCustomerId] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
@@ -53,6 +55,7 @@ export const LayawayFormPage: React.FC = () => {
       depositMethod,
       expiresAt,
       items,
+      idempotencyKey,
     });
 
     if (created) navigate("/commerce/layaways");
@@ -97,7 +100,7 @@ export const LayawayFormPage: React.FC = () => {
         <Alert
           variant="warning"
           title="Sin sesión de caja"
-          message="Abre una sesión de caja en Caja antes de apartar."
+          message={`Abre una sesión de caja de ${workingBranchName} en Caja antes de apartar.`}
         />
       )}
 

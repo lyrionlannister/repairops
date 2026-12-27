@@ -20,7 +20,7 @@ export const Stepper: FC<StepperProps> = ({ steps, current, onStepClick }) => (
             onClick={() => onStepClick(index)}
             disabled={!done}
             aria-current={active ? "step" : undefined}
-            className="flex flex-col items-center gap-2 disabled:cursor-default sm:flex-row"
+            className="flex min-h-11 min-w-11 flex-col items-center gap-2 disabled:cursor-default sm:flex-row"
           >
             <span
               className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors ${

@@ -13,6 +13,7 @@ import {
   Max,
   Min,
   ValidateNested,
+  MaxLength,
 } from "class-validator";
 import { SaleOrigin } from "../entities/sale.entity.js";
 import { SaleItemLineType } from "../entities/sale-item.entity.js";
@@ -28,6 +29,7 @@ export class SaleItemInputDto {
 
   @IsNotEmpty({ message: "Referencia requerida" })
   @IsString({ message: "Referencia inválida" })
+  @MaxLength(64, { message: "Referencia inválida" })
   referenceId!: string;
 
   @IsNumber({}, { message: "Cantidad debe ser numérica" })
@@ -57,10 +59,12 @@ export class PaymentInputDto {
   // llamada a ningún proveedor de pago (ver SPEC-fase3-pos-dinero.md).
   @IsOptional()
   @IsString({ message: "Referencia del proveedor debe ser texto" })
+  @MaxLength(255, { message: "Referencia del proveedor admite hasta 255 caracteres" })
   providerReference?: string;
 
   @IsOptional()
   @IsString({ message: "Código de autorización debe ser texto" })
+  @MaxLength(100, { message: "Código de autorización admite hasta 100 caracteres" })
   providerAuthorizationCode?: string;
 
   @IsOptional()
@@ -71,18 +75,22 @@ export class PaymentInputDto {
 export class CreateSaleDto {
   @IsNotEmpty({ message: "Sucursal requerida" })
   @IsString({ message: "Sucursal inválida" })
+  @MaxLength(64, { message: "Sucursal inválida" })
   localId!: string;
 
   @IsNotEmpty({ message: "Sesión de caja requerida: no se puede cobrar sin una sesión de caja abierta" })
   @IsString({ message: "Sesión de caja inválida" })
+  @MaxLength(64, { message: "Sesión de caja inválida" })
   cashSessionId!: string;
 
   @IsOptional()
   @IsString({ message: "Cliente inválido" })
+  @MaxLength(64, { message: "Cliente inválido" })
   customerId?: string;
 
   @IsOptional()
   @IsString({ message: "Nombre del cliente debe ser texto" })
+  @MaxLength(255, { message: "Nombre del cliente admite hasta 255 caracteres" })
   customerName?: string;
 
   @IsOptional()
@@ -97,10 +105,12 @@ export class CreateSaleDto {
 
   @IsOptional()
   @IsString({ message: "Empleado que registra inválido" })
+  @MaxLength(64, { message: "Empleado que registra inválido" })
   createdByEmployeeId?: string;
 
   @IsOptional()
   @IsString({ message: "Clave de idempotencia debe ser texto" })
+  @MaxLength(100, { message: "Clave de idempotencia admite hasta 100 caracteres" })
   idempotencyKey?: string;
 
   // El IVA no se asume: solo se cobra el taxRatePercent del local si se pide.

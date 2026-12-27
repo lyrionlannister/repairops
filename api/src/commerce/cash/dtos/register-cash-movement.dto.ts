@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { IsIn, IsNumber, IsOptional, IsString, Min } from "class-validator";
+import { IsIn, IsNumber, IsOptional, IsString, Min, MaxLength } from "class-validator";
 import type { CashMovementMethod, CashMovementRelatedEntityType, CashMovementType } from "../entities/cash-movement.entity.js";
 
 const TYPES: CashMovementType[] = ["income", "expense"];
@@ -19,6 +19,7 @@ export class RegisterCashMovementDto {
 
   @IsOptional()
   @IsString({ message: "Nota debe ser texto" })
+  @MaxLength(5000, { message: "Nota admite hasta 5000 caracteres" })
   note?: string;
 
   @IsOptional()
@@ -27,5 +28,11 @@ export class RegisterCashMovementDto {
 
   @IsOptional()
   @IsString({ message: "Entidad relacionada inválida" })
+  @MaxLength(64, { message: "Entidad relacionada inválida" })
   relatedEntityId?: string;
+
+  @IsOptional()
+  @IsString({ message: "Clave de idempotencia debe ser texto" })
+  @MaxLength(100, { message: "Clave de idempotencia admite hasta 100 caracteres" })
+  idempotencyKey?: string;
 }

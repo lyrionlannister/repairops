@@ -5,11 +5,14 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      "@modules": path.resolve(__dirname, "./src/modules"),
-      "@common": path.resolve(__dirname, "./src/modules/common"),
-      "@ui": path.resolve(__dirname, "./src/modules/common/components/ui"),
-      "@hooks": path.resolve(__dirname, "./src/modules/common/hooks"),
-      "@contexts": path.resolve(__dirname, "./src/modules/common/contexts"),
+      "@common": path.resolve(__dirname, "./src/core/common"),
+      "@identity": path.resolve(__dirname, "./src/identity"),
+      "@commerce": path.resolve(__dirname, "./src/commerce"),
+      "@messaging": path.resolve(__dirname, "./src/messaging"),
+      "@app-platform": path.resolve(__dirname, "./src/app_platform"),
+      "@ui": path.resolve(__dirname, "./src/core/common/components/ui"),
+      "@hooks": path.resolve(__dirname, "./src/core/common/hooks"),
+      "@contexts": path.resolve(__dirname, "./src/core/common/contexts"),
     },
   },
   test: {

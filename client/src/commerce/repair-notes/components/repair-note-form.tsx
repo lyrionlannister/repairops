@@ -23,6 +23,7 @@ export const RepairNoteForm: FC<RepairNoteFormProps> = ({
   note,
   saving,
   isEdit,
+  canDeliver,
   showCustomerHistory,
   knownBrands,
   onCustomerChange,
@@ -141,13 +142,13 @@ export const RepairNoteForm: FC<RepairNoteFormProps> = ({
         onExtendedWarrantyDaysChange={onExtendedWarrantyDaysChange}
       />
 
-      {isEdit && (
-        <RepairNoteStatusSection
-          status={form.status}
-          saving={saving}
-          onStatusChange={onStatusChange}
-        />
-      )}
+      <RepairNoteStatusSection
+        status={form.status}
+        saving={saving}
+        isEdit={isEdit}
+        canDeliver={canDeliver}
+        onStatusChange={onStatusChange}
+      />
     </Step>
 
     <div className="flex justify-between gap-3">

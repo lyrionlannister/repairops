@@ -1,4 +1,4 @@
-import { Entity, Column, CreateDateColumn, ManyToOne, JoinColumn, Index } from "typeorm";
+import { Entity, Column, CreateDateColumn, ManyToOne, JoinColumn, Index, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { Branch } from "../../../identity/branches/entities/branch.entity.js";
@@ -14,11 +14,23 @@ import type { CashMovementMethod } from "../../cash/entities/cash-movement.entit
 // metodo reutiliza CashMovementMethod (varchar + union de TS, mismo criterio
 // que el resto del proyecto: sin tipo ENUM nativo, por consistencia).
 @Entity("customer_payments")
+@Check("CHK_customer_payments_metodo", `"metodo" IN ('efectivo', 'tarjeta', 'transferencia')`)
+@Index("IDX_customer_payments_local_id", ["localId"])
 @Index("IDX_customer_payments_tenant", ["tenantId"])
 @Index("IDX_customer_payments_cliente", ["customerId"])
+@Index("UQ_customer_payments_idempotency", ["tenantId", "idempotencyKey"], {
+  unique: true,
+  where: "idempotency_key IS NOT NULL",
+})
 export class CustomerPayment extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;
+
+  @Column({ type: "varchar", length: 100, nullable: true, name: "idempotency_key" })
+  idempotencyKey?: string | null;
+
+  @Column({ type: "varchar", length: 64, nullable: true, name: "idempotency_hash" })
+  idempotencyHash?: string | null;
 
   @ManyToOne(() => Tenant, { onDelete: "CASCADE" })
   @JoinColumn({ name: "tenant_id", foreignKeyConstraintName: "FK_customer_payments_tenant" })

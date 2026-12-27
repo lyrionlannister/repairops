@@ -1,3 +1,4 @@
+import { useIdempotencyKey } from "@common/hooks/use-idempotency-key";
 import { useEffect, useState } from "react";
 import type {
   CashMovementMethod,
@@ -61,10 +62,12 @@ export const useCashPage = ({
       method: CashMovementMethod;
       amount: number;
       note?: string;
+      idempotencyKey?: string;
     },
   ) => Promise<boolean>;
   clearError: () => void;
 }) => {
+  const { idempotencyKey, renewIdempotencyKey } = useIdempotencyKey();
   const [openingBalance, setOpeningBalance] = useState("0");
   const [isMovementOpen, setIsMovementOpen] = useState(false);
   const [movementForm, setMovementForm] = useState<CashMovementForm>(emptyCashMovementForm);
@@ -105,9 +108,11 @@ export const useCashPage = ({
       method: movementForm.method,
       amount: Number(movementForm.amount) || 0,
       note: movementForm.note || undefined,
+      idempotencyKey,
     });
 
     if (ok) {
+      renewIdempotencyKey();
       setIsMovementOpen(false);
       setMovementForm(emptyCashMovementForm);
     }

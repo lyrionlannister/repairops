@@ -13,7 +13,7 @@ export const DashboardRevenueCards: FC<DashboardRevenueCardsProps> = ({
   todayDelta,
   loading = false,
 }) => (
-  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4 md:gap-6">
+  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 3xl:grid-cols-4">
     <StatCard
       icon={<Banknote />}
       iconTone="bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"

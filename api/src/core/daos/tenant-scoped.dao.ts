@@ -20,15 +20,22 @@ const idText = (value: unknown): string =>
 // directo, asi el filtro de tenant no depende de que cada autor se acuerde
 // de ponerlo. Los metodos heredados de BaseDao ya quedan cubiertos aqui.
 //
-// Las entidades con sucursal (columna `localId`) ademas se acotan a las sucursales del
+// Las entidades con sucursal (columna `localId`, u otra que declare el Dao hijo) ademas se acotan a las sucursales del
 // usuario cuando el contexto trae un alcance (personal que no es owner): lecturas a su
 // sucursal principal, escrituras a las suyas. El owner no tiene alcance y ve todas.
 export abstract class TenantScopedDao<T extends ObjectLiteral & TenantOwned> extends BaseDao<T> {
   private readonly hasBranch: boolean;
 
-  constructor(repository: Repository<T>) {
+  constructor(
+    repository: Repository<T>,
+    private readonly branchKey = "localId",
+  ) {
     super(repository);
-    this.hasBranch = repository.metadata.hasColumnWithPropertyPath("localId");
+    this.hasBranch = repository.metadata.hasColumnWithPropertyPath(branchKey);
+  }
+
+  private branchOf(data: object): unknown {
+    return (data as Record<string, unknown>)[this.branchKey];
   }
 
   protected scoped(alias = "entity"): SelectQueryBuilder<T> {
@@ -40,7 +47,7 @@ export abstract class TenantScopedDao<T extends ObjectLiteral & TenantOwned> ext
     if (branch) {
       if (branch.readIds.length === 0) query.andWhere("1 = 0");
       else
-        query.andWhere(`${alias}.localId IN (:...readBranchIds)`, {
+        query.andWhere(`${alias}.${this.branchKey} IN (:...readBranchIds)`, {
           readBranchIds: branch.readIds,
         });
     }
@@ -62,7 +69,7 @@ export abstract class TenantScopedDao<T extends ObjectLiteral & TenantOwned> ext
 
   private canRead(entity: T): boolean {
     const branch = this.hasBranch ? getBranchScope() : null;
-    return !branch || branch.readIds.includes(idText((entity as { localId?: unknown }).localId));
+    return !branch || branch.readIds.includes(idText(this.branchOf(entity)));
   }
 
   // tenantId sale siempre del contexto (JWT), nunca del input: un tenantId
@@ -78,11 +85,11 @@ export abstract class TenantScopedDao<T extends ObjectLiteral & TenantOwned> ext
     const branch = this.hasBranch ? getBranchScope() : null;
     const fields = this.withoutTenant(data);
     if (branch) {
-      const localId = idText((data as { localId?: unknown }).localId ?? branch.primaryId);
-      if (!branch.writeIds.includes(localId)) {
+      const branchId = idText(this.branchOf(data) ?? branch.primaryId);
+      if (!branch.writeIds.includes(branchId)) {
         throw new BranchAccessError("No tienes acceso a esa sucursal");
       }
-      return super.create({ ...fields, localId, tenantId });
+      return super.create({ ...fields, [this.branchKey]: branchId, tenantId });
     }
     return super.create({ ...fields, tenantId });
   }
@@ -107,6 +114,12 @@ export abstract class TenantScopedDao<T extends ObjectLiteral & TenantOwned> ext
     return entity && this.canRead(entity) ? entity : null;
   }
 
+  protected async findByKey(idempotencyKey: string): Promise<T | null> {
+    return this.scoped()
+      .andWhere("entity.idempotencyKey = :idempotencyKey", { idempotencyKey })
+      .getOne();
+  }
+
   override async findAll(): Promise<T[]> {
     if (this.hasBranch) return this.scoped().getMany();
     const tenantId = getCurrentTenantId();
@@ -117,8 +130,8 @@ export abstract class TenantScopedDao<T extends ObjectLiteral & TenantOwned> ext
     const existing = await this.findById(id);
     if (!existing) return null;
     const branch = this.hasBranch ? getBranchScope() : null;
-    const newLocal = (data as { localId?: unknown }).localId;
-    if (branch && newLocal !== undefined && !branch.writeIds.includes(idText(newLocal))) {
+    const newBranch = this.branchOf(data);
+    if (branch && newBranch !== undefined && !branch.writeIds.includes(idText(newBranch))) {
       throw new BranchAccessError("No tienes acceso a esa sucursal");
     }
     return super.update(id, this.withoutTenant(data));

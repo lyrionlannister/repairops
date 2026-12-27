@@ -20,14 +20,18 @@ export const Pagination: FC<PaginationProps> = ({ currentPage, totalPages, onPag
         type="button"
         onClick={() => goTo(currentPage - 1)}
         disabled={currentPage === 1}
-        className="flex h-10 items-center gap-2 rounded-lg border border-gray-300 bg-white p-2 text-gray-700 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/3 dark:hover:text-gray-200"
+        aria-label="Página anterior"
+        className="flex size-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/3 dark:hover:text-gray-200"
       >
         <ChevronLeft className="size-4" />
       </button>
-      <ul className="flex items-center gap-1">
+      <span className="text-sm text-gray-600 tabular-nums sm:hidden dark:text-gray-300">
+        Página {currentPage} de {totalPages}
+      </span>
+      <ul className="hidden items-center gap-1 sm:flex">
         {startPage > 1 && (
           <li>
-            <span className="flex h-10 w-10 items-center justify-center text-sm text-gray-700 dark:text-gray-400">…</span>
+            <span className="flex size-11 items-center justify-center text-sm text-gray-700 dark:text-gray-400">…</span>
           </li>
         )}
         {pages.map((page) => (
@@ -35,7 +39,8 @@ export const Pagination: FC<PaginationProps> = ({ currentPage, totalPages, onPag
             <button
               type="button"
               onClick={() => goTo(page)}
-              className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-medium hover:bg-brand-500/8 hover:text-brand-500 ${
+              aria-current={currentPage === page ? "page" : undefined}
+              className={`flex size-11 items-center justify-center rounded-lg text-sm font-medium hover:bg-brand-500/8 hover:text-brand-500 ${
                 currentPage === page ? "bg-brand-500 text-white" : "text-gray-700 dark:text-gray-400"
               }`}
             >
@@ -45,7 +50,7 @@ export const Pagination: FC<PaginationProps> = ({ currentPage, totalPages, onPag
         ))}
         {endPage < totalPages && (
           <li>
-            <span className="flex h-10 w-10 items-center justify-center text-sm text-gray-700 dark:text-gray-400">…</span>
+            <span className="flex size-11 items-center justify-center text-sm text-gray-700 dark:text-gray-400">…</span>
           </li>
         )}
       </ul>
@@ -53,7 +58,8 @@ export const Pagination: FC<PaginationProps> = ({ currentPage, totalPages, onPag
         type="button"
         onClick={() => goTo(currentPage + 1)}
         disabled={currentPage === totalPages}
-        className="flex h-10 items-center gap-2 rounded-lg border border-gray-300 bg-white p-2 text-gray-700 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/3 dark:hover:text-gray-200"
+        aria-label="Página siguiente"
+        className="flex size-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/3 dark:hover:text-gray-200"
       >
         <ChevronRight className="size-4" />
       </button>

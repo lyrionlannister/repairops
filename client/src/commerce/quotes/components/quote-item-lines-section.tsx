@@ -34,6 +34,7 @@ export const QuoteItemLinesSection: FC<QuoteItemLinesSectionProps> = ({
           <div className="flex-1">
             <Input
               placeholder="Descripción"
+              ariaLabel="Descripción"
               value={line.description}
               onChange={(e) => onLineChange(index, { description: e.target.value })}
               disabled={saving}
@@ -43,6 +44,7 @@ export const QuoteItemLinesSection: FC<QuoteItemLinesSectionProps> = ({
             <Input
               type="number"
               placeholder="Cant."
+              ariaLabel="Cantidad"
               value={line.quantity}
               onChange={(e) => onLineChange(index, { quantity: e.target.value })}
               disabled={saving}
@@ -52,6 +54,7 @@ export const QuoteItemLinesSection: FC<QuoteItemLinesSectionProps> = ({
             <Input
               type="number"
               placeholder="Precio"
+              ariaLabel="Precio unitario"
               value={line.unitPrice}
               onChange={(e) => onLineChange(index, { unitPrice: e.target.value })}
               disabled={saving}
@@ -60,8 +63,9 @@ export const QuoteItemLinesSection: FC<QuoteItemLinesSectionProps> = ({
           <button
             type="button"
             onClick={() => onRemoveLine(index)}
+            aria-label="Quitar producto"
             disabled={saving}
-            className="p-2.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
           >
             <Trash2 className="size-4" />
           </button>

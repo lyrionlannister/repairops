@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { redisClient } from "../../../core/config/redis-client.js";
 import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
@@ -234,7 +235,7 @@ export class WompiRenewalService {
     try {
       await run();
     } catch (error) {
-      console.error(`Ciclo Wompi: no se pudo ${task}:`, error);
+      logger.error(`Ciclo Wompi: no se pudo ${task}`, error);
     }
   }
 

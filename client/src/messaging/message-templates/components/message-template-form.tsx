@@ -2,6 +2,7 @@ import type { FC } from "react";
 
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { TextArea } from "@ui/textarea/textarea";
 import type { MessageTemplateFormProps } from "../props/message-template-form-props";
@@ -19,7 +20,7 @@ export const MessageTemplateForm: FC<MessageTemplateFormProps> = ({
     onSubmit={onSubmit}
     className="max-w-lg space-y-4 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
   >
-    <div>
+    <Field>
       <Label className="text-gray-500">Clave única</Label>
       <Input
         name="key"
@@ -34,9 +35,9 @@ export const MessageTemplateForm: FC<MessageTemplateFormProps> = ({
           Identificador en snake_case, no se puede cambiar después.
         </p>
       )}
-    </div>
+    </Field>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">Descripción</Label>
       <Input
         name="description"
@@ -45,9 +46,9 @@ export const MessageTemplateForm: FC<MessageTemplateFormProps> = ({
         onChange={onChange}
         disabled={loading}
       />
-    </div>
+    </Field>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">Mensaje</Label>
       <TextArea
         name="text"
@@ -59,7 +60,7 @@ export const MessageTemplateForm: FC<MessageTemplateFormProps> = ({
         placeholder="Escribe el mensaje que enviará el agente..."
         className="resize-none"
       />
-    </div>
+    </Field>
 
     <div className="flex justify-end gap-2 pt-1">
       <Button type="button" variant="outline" onClick={onCancel}>

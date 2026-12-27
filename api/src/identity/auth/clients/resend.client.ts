@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { Resend } from "resend";
 import { requiredEnv } from "../../../core/config/env.js";
 
@@ -107,7 +108,7 @@ export async function sendVerificationEmail(input: SendVerificationEmailInput): 
   // registro ya terminó y el owner puede pedir el correo de nuevo con
   // POST /auth/resend-verification. Solo queda en el log del servidor.
   if (error) {
-    console.error("[resend] No se pudo enviar el correo de verificación:", error);
+    logger.error("[resend] No se pudo enviar el correo de verificación", error);
   }
 }
 
@@ -176,7 +177,7 @@ export async function sendPasswordResetEmail(input: SendPasswordResetEmailInput)
   // No lanza: la respuesta al usuario es la misma exista o no el correo,
   // así que un fallo de Resend solo queda en el log del servidor.
   if (error) {
-    console.error("[resend] No se pudo enviar el correo de recuperación:", error);
+    logger.error("[resend] No se pudo enviar el correo de recuperación", error);
   }
 }
 
@@ -255,6 +256,6 @@ export async function sendBillingNoticeEmail(input: SendBillingNoticeEmailInput)
   });
   // No lanza: un aviso de cobro que no sale no debe frenar el ciclo de cobro.
   if (error) {
-    console.error("[resend] No se pudo enviar el aviso de cobro:", error);
+    logger.error("[resend] No se pudo enviar el aviso de cobro", error);
   }
 }

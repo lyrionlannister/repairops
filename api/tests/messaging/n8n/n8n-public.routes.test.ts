@@ -186,7 +186,7 @@ describe("n8n public routes: tenant derivado del token, no del header", () => {
     const res = await authed(request(app).get("/n8n/products/search").query({ model: "A52" }));
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
-      { brand: "Samsung", model: "A52", price: 1500, supplier: "Proveedor Uno" },
+      { brand: "Samsung", model: "A52", price: 1500, priceAmount: "1500.00", supplier: "Proveedor Uno" },
     ]);
   });
 

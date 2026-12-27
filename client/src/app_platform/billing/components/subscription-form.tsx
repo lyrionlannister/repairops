@@ -2,6 +2,7 @@ import type { FC } from "react";
 
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { planOptionLabel, STATUS_LABELS } from "../utils/format";
@@ -20,7 +21,7 @@ export const SubscriptionForm: FC<SubscriptionFormProps> = ({
     className="space-y-4 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
   >
     <div className="grid gap-4 md:grid-cols-2">
-      <div>
+      <Field>
         <Label className="text-gray-500">Plan</Label>
         <Select
           value={form.planKey}
@@ -31,8 +32,8 @@ export const SubscriptionForm: FC<SubscriptionFormProps> = ({
             label: planOptionLabel(plan),
           }))}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Estado</Label>
         <Select
           value={form.status}
@@ -40,8 +41,8 @@ export const SubscriptionForm: FC<SubscriptionFormProps> = ({
           disabled={disabled}
           options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Usuarios extra</Label>
         <Input
           type="number"
@@ -52,8 +53,8 @@ export const SubscriptionForm: FC<SubscriptionFormProps> = ({
           onChange={(event) => onChange("extraUsers", event.target.value)}
           disabled={disabled}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Sucursales extra</Label>
         <Input
           type="number"
@@ -64,7 +65,7 @@ export const SubscriptionForm: FC<SubscriptionFormProps> = ({
           onChange={(event) => onChange("extraBranches", event.target.value)}
           disabled={disabled}
         />
-      </div>
+      </Field>
     </div>
 
     <p className="text-xs text-gray-500 dark:text-gray-400">

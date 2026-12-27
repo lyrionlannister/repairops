@@ -7,6 +7,7 @@ export interface LayawayItemRecord {
 
 export interface LayawayRecord {
   id: string;
+  localId: string;
   customerId: string;
   customerName?: string | null;
   status: LayawayStatus;
@@ -31,6 +32,7 @@ export interface OpenLayawayPayload {
   depositMethod: LayawayMethod;
   expiresAt: string;
   items: OpenLayawayItemInput[];
+  idempotencyKey?: string;
 }
 
 export type LayawayStatus = "open" | "completed" | "cancelled" | "expired";

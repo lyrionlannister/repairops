@@ -40,12 +40,12 @@ export const ChatsPage: React.FC = () => {
   const avatarColor = selectedConversation ? getAvatarColor(selectedConversation.sessionId) : "";
 
   return (
-    <PageShell {...CHATS_PAGE_META}>
-      <div className="flex min-h-125 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-soft dark:border-gray-700 dark:bg-[#111B21]">
-        <div className="flex flex-1 overflow-hidden">
+    <PageShell {...CHATS_PAGE_META} fillHeight>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-soft dark:border-gray-700 dark:bg-[#111B21]">
+        <div className="flex min-h-0 flex-1 overflow-hidden">
           {/* Panel izquierdo -- en mobile es la pantalla completa hasta elegir un chat, luego se oculta */}
           <div
-            className={`w-full shrink-0 flex-col border-r border-gray-200 dark:border-gray-700 md:flex md:w-85 ${
+            className={`min-h-0 w-full shrink-0 flex-col border-r border-gray-200 dark:border-gray-700 md:flex md:w-85 ${
               selectedSessionId ? "hidden" : "flex"
             }`}
           >
@@ -63,23 +63,24 @@ export const ChatsPage: React.FC = () => {
             </div>
 
             <div className="bg-white px-3 py-2 dark:bg-[#111B21]">
-              <div className="flex items-center gap-2 rounded-lg bg-[#f0f2f5] px-3 py-1.5 dark:bg-[#202C33]">
+              <div className="flex items-center gap-2 rounded-lg bg-[#f0f2f5] px-3 focus-within:ring-2 focus-within:ring-brand-500 dark:bg-[#202C33]">
                 <Search className="h-4 w-4 shrink-0 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Buscar o empezar un chat"
+                  aria-label="Buscar chat por nombre o teléfono"
+                  placeholder="Buscar por nombre o teléfono"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="flex-1 bg-transparent text-sm text-gray-700 placeholder-gray-400 outline-none dark:text-gray-200 dark:placeholder-gray-500"
+                  className="h-11 min-w-0 flex-1 bg-transparent text-base sm:text-sm text-gray-700 placeholder-gray-400 outline-none dark:text-gray-200 dark:placeholder-gray-500"
                 />
               </div>
             </div>
 
-            <div className="custom-scrollbar flex-1 overflow-y-auto">
+            <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
               {loadingConversations ? (
                 <ConversationListSkeleton />
               ) : convError ? (
-                <p className="p-4 text-sm text-red-500">{convError}</p>
+                <p role="alert" className="p-4 text-sm text-red-500">{convError}</p>
               ) : filtered.length === 0 ? (
                 <p className="p-4 text-sm text-gray-400 dark:text-gray-500">
                   {search ? "Sin resultados." : "Sin conversaciones."}
@@ -106,7 +107,7 @@ export const ChatsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedSessionId(null)}
-                  className="shrink-0 rounded-lg p-1.5 text-gray-500 hover:bg-black/5 dark:text-gray-300 dark:hover:bg-white/10 md:hidden"
+                  className="shrink-0 inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-500 hover:bg-black/5 dark:text-gray-300 dark:hover:bg-white/10 md:hidden"
                   aria-label="Volver a conversaciones"
                 >
                   <ArrowLeft className="h-5 w-5" />

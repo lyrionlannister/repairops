@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { Response } from "express";
 import { BillingWebhookService } from "../services/billing-webhook.service.js";
@@ -14,7 +15,7 @@ export class BillingWebhookController {
     try {
       await this.billingWebhookService.handle(req.stripeEvent!);
     } catch (error) {
-      console.error("Error procesando webhook de Stripe:", error);
+      logger.error("Error procesando webhook de Stripe", error);
       res.sendStatus(500);
       return;
     }

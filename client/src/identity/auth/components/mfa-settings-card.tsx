@@ -1,19 +1,19 @@
+import type { MfaSettingsMode } from "../types/mfa";
 import { useEffect, useState } from "react";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { useMfa } from "../hooks/use-mfa";
 import { MfaEnrollForm } from "./mfa-enroll-form";
 import { MfaRecoveryCodes } from "./mfa-recovery-codes";
-
-type Mode = "idle" | "enroll" | "disable" | "regenerate" | "codes";
 
 // Gestión del segundo factor desde el perfil: estado, enrolar (opcional
 // para quien no es privilegiado), desactivar y regenerar códigos de
 // recuperación, ambos con contraseña + código vigente.
 export const MfaSettingsCard: React.FC = () => {
   const { status, loading, fetchStatus, disable, regenerateRecoveryCodes } = useMfa();
-  const [mode, setMode] = useState<Mode>("idle");
+  const [mode, setMode] = useState<MfaSettingsMode>("idle");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
@@ -99,7 +99,7 @@ export const MfaSettingsCard: React.FC = () => {
                   ? "Confirma tu contraseña y un código vigente para desactivarla."
                   : "Confirma tu contraseña y un código vigente. Los códigos anteriores dejarán de servir."}
               </p>
-              <div>
+              <Field>
                 <Label className="text-gray-500">Contraseña</Label>
                 <Input
                   type="password"
@@ -108,8 +108,8 @@ export const MfaSettingsCard: React.FC = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={loading}
                 />
-              </div>
-              <div>
+              </Field>
+              <Field>
                 <Label className="text-gray-500">Código de tu app o de recuperación</Label>
                 <Input
                   type="text"
@@ -119,11 +119,11 @@ export const MfaSettingsCard: React.FC = () => {
                   disabled={loading}
                 />
                 {failed && (
-                  <p className="mt-2 text-center text-sm text-error-500">
+                  <p role="alert" className="mt-2 text-center text-sm text-error-500">
                     No se pudo completar. Revisa tu contraseña y el código.
                   </p>
                 )}
-              </div>
+              </Field>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Button
                   type="submit"

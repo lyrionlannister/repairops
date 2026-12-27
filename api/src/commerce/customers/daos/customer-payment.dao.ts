@@ -11,6 +11,10 @@ export class CustomerPaymentDao extends TenantScopedDao<CustomerPayment> {
     super(repository);
   }
 
+  async findByIdempotencyKey(idempotencyKey: string): Promise<CustomerPayment | null> {
+    return this.findByKey(idempotencyKey);
+  }
+
   async findByCustomerId(customerId: string): Promise<CustomerPayment[]> {
     return this.scoped()
       .andWhere("entity.customerId = :customerId", { customerId })

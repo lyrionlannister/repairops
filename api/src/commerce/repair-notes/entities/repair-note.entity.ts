@@ -1,9 +1,10 @@
-import { Entity, Column, CreateDateColumn, UpdateDateColumn, Unique, Index, ManyToOne, JoinColumn } from "typeorm";
+import { Entity, Column, CreateDateColumn, UpdateDateColumn, Unique, Index, ManyToOne, JoinColumn, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { Branch } from "../../../identity/branches/entities/branch.entity.js";
 
 @Entity("repair_notes")
+@Check("CHK_repair_notes_estado", `"estado" IN ('received', 'in_repair', 'done', 'delivered', 'cancelled')`)
 @Unique(["tenantId", "controlNumber"])
 @Index("IDX_repair_notes_tenant_received", ["tenantId", "receivedAt"])
 @Index("IDX_repair_notes_tenant_status", ["tenantId", "status"])
@@ -12,9 +13,19 @@ import { Branch } from "../../../identity/branches/entities/branch.entity.js";
 @Index("IDX_repair_notes_customer", ["customerId"])
 // Indices GIN trigram (pg_trgm, migracion 029): TypeORM no sabe declararlos, se ignoran en la sincronizacion.
 @Index("IDX_repair_notes_nombre_cliente_trgm", { synchronize: false })
+@Index("UQ_repair_notes_idempotency", ["tenantId", "idempotencyKey"], {
+  unique: true,
+  where: "idempotency_key IS NOT NULL",
+})
 export class RepairNote extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;
+
+  @Column({ type: "varchar", length: 100, nullable: true, name: "idempotency_key" })
+  idempotencyKey?: string | null;
+
+  @Column({ type: "varchar", length: 64, nullable: true, name: "idempotency_hash" })
+  idempotencyHash?: string | null;
 
   @ManyToOne(() => Tenant, { onDelete: "CASCADE" })
   @JoinColumn({ name: "tenant_id", foreignKeyConstraintName: "FK_repair_notes_tenant" })

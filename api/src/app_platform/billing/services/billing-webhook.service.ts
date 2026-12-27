@@ -1,3 +1,6 @@
+import { Decimal } from "decimal.js";
+import { toMoney } from "../../../core/common/utils/money.js";
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import type Stripe from "stripe";
 import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
@@ -45,7 +48,7 @@ export class BillingWebhookService {
       // Marcar `failed` es best-effort: si hasta eso falla, el `pending`
       // queda reclamable al vencer el lease. El error original manda (500).
       await this.stripeWebhookEventDao.markFailed(event.id, error).catch((markError) => {
-        console.error(`No se pudo marcar failed el webhook ${event.id}:`, markError);
+        logger.error(`No se pudo marcar failed el webhook ${event.id}`, markError);
       });
       throw error;
     }
@@ -88,7 +91,7 @@ export class BillingWebhookService {
       this.subscriptionDao.findByStripeCustomerIdAcrossTenants(stripeCustomerId),
     );
     if (!subscription) {
-      console.warn(`Webhook de Stripe: sin subscription local para customer ${stripeCustomerId}`);
+      logger.warn(`Webhook de Stripe: sin subscription local para customer ${stripeCustomerId}`);
       return;
     }
     await runWithTenant(subscription.tenantId, () => fn(subscription));
@@ -156,7 +159,7 @@ export class BillingWebhookService {
           stripeInvoiceId: invoice.id,
           planKey: subscription.plan.key,
           billingInterval: subscription.billingInterval,
-          amount: (invoice.amount_paid / 100).toFixed(2),
+          amount: toMoney(new Decimal(invoice.amount_paid).dividedBy(100)),
           currency: invoice.currency.toUpperCase(),
           paidAt: new Date((invoice.status_transitions.paid_at ?? invoice.created) * 1000),
         });

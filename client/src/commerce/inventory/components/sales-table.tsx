@@ -5,6 +5,7 @@ import { Button } from "@ui/button/button";
 import { TableBody, TableRow, TableCell } from "@ui/table/table";
 import { DataTable } from "@ui/table/data-table";
 import { formatMoney, formatDate } from "../utils/format";
+import { toSaleRecord } from "../utils/sale-record";
 import type { SalesTableProps } from "../props/sales-table-props";
 
 export const SalesTable: FC<SalesTableProps> = ({
@@ -34,7 +35,7 @@ export const SalesTable: FC<SalesTableProps> = ({
         icon: <ShoppingCart />,
         title: hasFilters ? "Sin resultados para la búsqueda." : "No hay ventas registradas.",
         description: hasFilters
-          ? "Prueba con otro cliente o folio."
+          ? "Prueba con otro cliente, folio o periodo."
           : "Las ventas aparecerán aquí al cobrarlas.",
         action: (
           <Button
@@ -55,6 +56,7 @@ export const SalesTable: FC<SalesTableProps> = ({
         onPageChange,
         onPageSizeChange,
       }}
+      records={pageItems.map(toSaleRecord)}
       className="min-w-160"
       colgroup={
         <colgroup>

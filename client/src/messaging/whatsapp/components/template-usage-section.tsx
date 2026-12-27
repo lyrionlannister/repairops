@@ -1,5 +1,4 @@
 import type { FC } from "react";
-import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { Toggle } from "@ui/toggle/toggle";
 import { useTemplateUsages } from "../hooks/use-template-usages";
@@ -31,7 +30,7 @@ export const TemplateUsageSection: FC<TemplateUsageSectionProps> = ({ ownAccount
             return (
               <li key={trigger.event} className="grid grid-cols-1 gap-3 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center">
                 <div>
-                  <Label className="mb-0">{trigger.label}</Label>
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-400">{trigger.label}</p>
                   <p className="text-xs text-gray-400">Variables: {trigger.variables.map((v) => `{{${v}}}`).join(", ")}</p>
                 </div>
                 <Select
@@ -39,10 +38,11 @@ export const TemplateUsageSection: FC<TemplateUsageSectionProps> = ({ ownAccount
                   onChange={(value) => usages.save(trigger.event, value, true)}
                   options={options}
                   placeholder="No enviar"
+                  label={`Plantilla para ${trigger.label}`}
                   disabled={disabled}
                 />
                 <div className="flex min-h-11 items-center gap-2">
-                  <Toggle checked={enabled} onChange={() => usages.save(trigger.event, selectedId, !enabled)} disabled={disabled || !selectedId} />
+                  <Toggle ariaLabel={`Enviar ${trigger.label}`} checked={enabled} onChange={() => usages.save(trigger.event, selectedId, !enabled)} disabled={disabled || !selectedId} />
                   <span className="text-sm text-gray-500 dark:text-gray-400">{enabled ? "Activo" : "Apagado"}</span>
                 </div>
               </li>

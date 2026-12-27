@@ -26,6 +26,7 @@ export const RepairNoteDetailPage: React.FC = () => {
     technicianName,
     serviceTypeNames,
     itemLines,
+    uncollected,
     canEdit,
     canCancel,
     canDelete,
@@ -71,6 +72,7 @@ export const RepairNoteDetailPage: React.FC = () => {
         technicianName={technicianName}
         serviceTypeNames={serviceTypeNames}
         itemLines={itemLines}
+        uncollected={uncollected}
         actions={
           <>
             {canDelete && (

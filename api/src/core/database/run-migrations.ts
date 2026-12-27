@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { logger } from "../logging/logger.js";
 import MigrationDataSource from "../config/migration-data-source.js";
 
 // `typeorm migration:run` fuerza logging: ["query", "error", "schema"] sin
@@ -16,7 +17,7 @@ try {
   await MigrationDataSource.destroy();
   process.exit(0);
 } catch (error) {
-  console.error("Error durante migration:run:", error);
+  logger.error("Error durante migration:run", error);
   if (MigrationDataSource.isInitialized) await MigrationDataSource.destroy();
   process.exit(1);
 }

@@ -2,6 +2,7 @@ import type { FC } from "react";
 
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import type { CustomerFormProps } from "../props/customer-form-props";
 
@@ -22,7 +23,7 @@ export const CustomerForm: FC<CustomerFormProps> = ({
       hasPanel ? "lg:col-span-2" : "mx-auto w-full max-w-xl",
     ].join(" ")}
   >
-    <div>
+    <Field>
       <Label className="text-gray-500">Nombre</Label>
       <Input
         name="name"
@@ -32,9 +33,9 @@ export const CustomerForm: FC<CustomerFormProps> = ({
         required
         disabled={loading}
       />
-    </div>
+    </Field>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">Teléfono (opcional)</Label>
       <Input
         name="phone"
@@ -43,9 +44,9 @@ export const CustomerForm: FC<CustomerFormProps> = ({
         placeholder="Ej. 833 123 4567"
         disabled={loading}
       />
-    </div>
+    </Field>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">Email (opcional)</Label>
       <Input
         name="email"
@@ -55,9 +56,9 @@ export const CustomerForm: FC<CustomerFormProps> = ({
         placeholder="cliente@correo.com"
         disabled={loading}
       />
-    </div>
+    </Field>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">Límite de crédito</Label>
       <Input
         name="creditLimit"
@@ -66,7 +67,7 @@ export const CustomerForm: FC<CustomerFormProps> = ({
         onChange={onChange}
         disabled={loading}
       />
-    </div>
+    </Field>
 
     <div className="flex justify-end gap-2 pt-1">
       <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>

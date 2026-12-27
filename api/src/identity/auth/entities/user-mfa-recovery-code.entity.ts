@@ -7,6 +7,7 @@ import { User } from "./user.entity.js";
 // (el valor en claro se muestra una vez al enrolar/regenerar). `usedAt`
 // marca el consumo; regenerar borra los anteriores.
 @Entity("user_mfa_recovery_codes")
+@Index("IDX_user_mfa_recovery_codes_user_id", ["userId"])
 @Index("IDX_user_mfa_recovery_codes_tenant", ["tenantId", "userId"])
 export class UserMfaRecoveryCode extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })

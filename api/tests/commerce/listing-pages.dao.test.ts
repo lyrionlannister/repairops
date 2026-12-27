@@ -71,6 +71,18 @@ describe("listados paginados", () => {
       ),
     ).toEqual(["Ana"]);
     expect((await inB(() => dao.findPage({ branchId: null }, first))).total).toBe(1);
+    expect(await inA(() => dao.countStats({ branchId: null }))).toEqual({
+      total: 2,
+      byStatus: { pending: 1, accepted: 1 },
+    });
+    expect(await inA(() => dao.countStats({ branchId: null, search: "ana" }))).toEqual({
+      total: 1,
+      byStatus: { pending: 1 },
+    });
+    expect(await inB(() => dao.countStats({ branchId: null }))).toEqual({
+      total: 1,
+      byStatus: { pending: 1 },
+    });
   });
 
   it("layaways: carry the customer name, search it and isolate tenants", async () => {
@@ -102,6 +114,18 @@ describe("listados paginados", () => {
     expect(
       (await inB(() => dao.findPage({ branchId: null }, first))).items.map((l) => l.customerName),
     ).toEqual(["Ana Ajena"]);
+    expect(await inA(() => dao.countStats({ branchId: null }))).toEqual({
+      total: 2,
+      byStatus: { open: 1, completed: 1 },
+    });
+    expect(await inA(() => dao.countStats({ branchId: null, search: "ajena" }))).toEqual({
+      total: 0,
+      byStatus: {},
+    });
+    expect(await inB(() => dao.countStats({ branchId: null }))).toEqual({
+      total: 1,
+      byStatus: { open: 1 },
+    });
   });
 
   it("layaways: finds open layaways past their due date only", async () => {

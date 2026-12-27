@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useMemo } from "react";
+import { useListParams } from "@common/hooks/use-list-params";
+import { usePaginatedList } from "@common/hooks/use-paginated-list";
+import { matchesSearch } from "@common/utils/fold-text";
 import { useBranch } from "@common/hooks/use-branch";
 import { ALL_BRANCHES } from "@common/utils/all-branches";
 import type { TenantRole } from "@identity/roles/types/roles";
@@ -7,9 +9,8 @@ import type { UserRecord } from "../types/users";
 import { hasOwnerRole } from "../utils/roles";
 
 export const useUsersPage = (users: UserRecord[], tenantRoles: readonly TenantRole[]) => {
-  const [search, setSearch] = useState("");
-  const [searchParams] = useSearchParams();
-  const [onlineOnly, setOnlineOnly] = useState(() => searchParams.get("filter") === "online");
+  const { search, setSearch, param, setFilters, paging } = useListParams();
+  const onlineOnly = param("filter") === "online";
   const { activeBranchId } = useBranch();
 
   const filteredUsers = useMemo(() => {
@@ -23,14 +24,19 @@ export const useUsersPage = (users: UserRecord[], tenantRoles: readonly TenantRo
         (!onlineOnly || user.online),
     );
 
-    const term = search.trim().toLowerCase();
-    if (!term) return byBranch;
-    return byBranch.filter(
-      (user) =>
-        `${user.firstName} ${user.lastName}`.toLowerCase().includes(term) ||
-        user.email.toLowerCase().includes(term),
+    return byBranch.filter((user) =>
+      matchesSearch(paging.query, `${user.firstName} ${user.lastName}`, user.email),
     );
-  }, [search, users, activeBranchId, onlineOnly, tenantRoles]);
+  }, [paging.query, users, activeBranchId, onlineOnly, tenantRoles]);
 
-  return { search, setSearch, onlineOnly, setOnlineOnly, filteredUsers };
+  const pagination = usePaginatedList(filteredUsers, paging);
+
+  return {
+    search,
+    setSearch,
+    presence: onlineOnly ? ("online" as const) : ("all" as const),
+    setPresence: (value: "all" | "online") =>
+      setFilters({ filter: value === "online" ? "online" : undefined }),
+    pagination,
+  };
 };

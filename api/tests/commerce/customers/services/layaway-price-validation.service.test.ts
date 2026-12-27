@@ -21,6 +21,8 @@ import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 // siguientes usarían la transacción real.
 const created: Array<Record<string, unknown>> = [];
 const fakeManager = {
+  findOne: async () => ({ id: "session-1", localId: "local-1", status: "open" }),
+  query: async () => [],
   create: (_entity: unknown, data: Record<string, unknown>) => {
     created.push(data);
     return { ...data };
@@ -49,7 +51,7 @@ function makeService(inventoryItem: Record<string, unknown> | null) {
     } as unknown as CashSessionDao,
     { findByIds: findByIdsReturning(inventoryItem) } as unknown as InventoryItemDao,
     { reserve: vi.fn().mockResolvedValue(undefined) } as unknown as InventoryReservationService,
-    { findBySupplierAndModel: vi.fn().mockResolvedValue(null) } as unknown as PriceListDao,
+    { findPrices: vi.fn().mockResolvedValue([]) } as unknown as PriceListDao,
     { getConfig: vi.fn().mockResolvedValue({ timeZone: "America/Mexico_City" }) } as unknown as LocalService,
   );
 }

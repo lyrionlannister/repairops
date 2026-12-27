@@ -13,7 +13,6 @@ import type {
 } from "../types/users";
 import { apiErrorText } from "@common/utils/api-error";
 
-export type { UserRole };
 export const ROLE_LABELS: Record<UserRole, string> = {
   owner: "Administrador",
   cashier: "Cajero",

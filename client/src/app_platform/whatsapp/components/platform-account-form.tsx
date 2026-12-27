@@ -3,6 +3,7 @@ import type { FC } from "react";
 import { Alert } from "@ui/alert/alert";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 
 import type { PlatformAccountFormProps } from "../props/platform-account-form-props";
@@ -29,7 +30,7 @@ export const PlatformAccountForm: FC<PlatformAccountFormProps> = ({
     </div>
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {PLATFORM_ACCOUNT_FIELDS.map((field) => (
-        <div key={field.key}>
+        <Field key={field.key}>
           <Label className="text-gray-500">{field.label}</Label>
           <Input
             type={field.secret ? "password" : "text"}
@@ -39,7 +40,7 @@ export const PlatformAccountForm: FC<PlatformAccountFormProps> = ({
             required={!field.secret && field.key !== "appId"}
             disabled={saving}
           />
-        </div>
+        </Field>
       ))}
     </div>
     <div className="mt-4 space-y-3">

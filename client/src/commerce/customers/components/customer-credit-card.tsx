@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { formatMoney } from "../utils/format";
 import type { CustomerCreditCardProps } from "../props/customer-credit-card-props";
@@ -59,7 +60,7 @@ export const CustomerCreditCard: FC<CustomerCreditCardProps> = ({
         onSave();
       }}
     >
-      <div className="flex-1">
+      <Field className="flex-1">
         <Label className="text-gray-500">Límite de crédito ($)</Label>
         <Input
           type="number"
@@ -69,7 +70,7 @@ export const CustomerCreditCard: FC<CustomerCreditCardProps> = ({
           onChange={(e) => onDraftChange(e.target.value)}
           disabled={saving}
         />
-      </div>
+      </Field>
       <Button type="submit" variant="primary" disabled={saving || !dirty}>
         {saving ? "Guardando..." : "Guardar límite"}
       </Button>

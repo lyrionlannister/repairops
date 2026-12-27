@@ -59,7 +59,7 @@ function makeService(overrides: {
       findByIds: findByIdsReturning(overrides.inventoryItem),
     } as unknown as InventoryItemDao,
     {
-      findBySupplierAndModel: vi.fn().mockResolvedValue(overrides.listPrice ?? null),
+      findPrices: vi.fn().mockResolvedValue(overrides.listPrice ? [overrides.listPrice] : []),
     } as unknown as PriceListDao,
     { record: auditRecord } as unknown as AuditLogService,
   );

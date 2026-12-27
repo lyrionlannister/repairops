@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import type { PlanKey } from "./plan.entity.js";
@@ -7,6 +7,7 @@ import type { PlanKey } from "./plan.entity.js";
 // el dashboard de platform-admin sin pegarle a la API de Stripe en cada carga.
 // plan_key es snapshot (no FK): el plan del tenant puede haber cambiado después.
 @Entity("stripe_invoice_payments")
+@Check("CHK_stripe_invoice_payments_billing_interval", `"billing_interval" IN ('month', 'year')`)
 export class StripeInvoicePayment extends BaseEntity {
   @Index("IDX_stripe_invoice_payments_tenant")
   @Column({ type: "bigint", name: "tenant_id" })

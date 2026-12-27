@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { BusinessError } from "../../../core/http/business-error.js";
 import { WompiPaymentSourceDao } from "../daos/wompi-payment-source.dao.js";
@@ -108,7 +109,7 @@ export class WompiPaymentSourceService {
             : null,
       });
     } catch (error) {
-      console.error("Wompi no registró la fuente de pago:", error);
+      logger.error("Wompi no registró la fuente de pago", error);
       if (error instanceof WompiRequestError && error.status < 500) {
         throw new BusinessError(
           "Wompi no aceptó la tarjeta. Revisa los datos e intenta de nuevo.",

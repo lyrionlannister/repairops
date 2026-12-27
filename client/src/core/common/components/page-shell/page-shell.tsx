@@ -10,6 +10,7 @@ export const PageShell = ({
   description,
   action,
   scrollHeader = false,
+  fillHeight = false,
   children,
 }: PageShellProps) => {
   const { pathname } = useLocation();
@@ -20,6 +21,7 @@ export const PageShell = ({
       <PageShellFrame
         showBack={pathname !== "/home"}
         scrollHeader={scrollHeader}
+        fillHeight={fillHeight}
         action={action}
         heading={<PageShellHeading title={title} description={description} />}
       >

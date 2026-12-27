@@ -1,3 +1,4 @@
+import { logger } from "../logging/logger.js";
 import type { Response } from "express";
 import { QueryFailedError } from "typeorm";
 import Stripe from "stripe";
@@ -35,7 +36,7 @@ const PG_ERROR_MAP: Record<string, { status: number; message: string }> = {
 // mensaje: BusinessError (mensaje escrito para el usuario), los de acceso
 // (403), el de límite de plan (402) y los de reglas de roles. Cualquier
 // otro error -- Stripe, TypeORM, o un `Error` plano con un mensaje interno
-// -- se registra en consola y se responde con un mensaje genérico, sin
+// -- se registra en el log y se responde con un mensaje genérico, sin
 // filtrar jamás el `error.message` original.
 export function sendError(
   res: Response,
@@ -73,7 +74,7 @@ export function sendError(
       status: 500,
       message: GENERIC_MESSAGE,
     };
-    console.error("[db] Error de base de datos:", code, error.message);
+    logger.error("[db] Error de base de datos", code, error.message);
     res.status(mapped.status).json({ error: mapped.message });
     return;
   }
@@ -81,7 +82,7 @@ export function sendError(
   // Errores del SDK de Stripe (p.ej. "No such customer"): su mensaje trae
   // identificadores internos y nunca debe llegar al cliente.
   if (error instanceof Stripe.errors.StripeError) {
-    console.error("[stripe] Error de Stripe:", error.type, error.message);
+    logger.error("[stripe] Error de Stripe", error.type, error.message);
     res.status(502).json({ error: "No se pudo completar la operación con el proveedor de pagos." });
     return;
   }
@@ -93,7 +94,7 @@ export function sendError(
   // lo corrija. No es un detalle interno del servidor: el `body` crudo
   // de Meta nunca se serializa. El status es el del controlador (400).
   if (error instanceof WhatsappGraphApiError) {
-    console.error("[whatsapp] Error de la Graph API de Meta:", error.status, error.message);
+    logger.error("[whatsapp] Error de la Graph API de Meta", error.status, error.message);
     res.status(fallbackStatus).json({ error: error.message });
     return;
   }
@@ -104,12 +105,13 @@ export function sendError(
   if (error instanceof BusinessError) {
     res
       .status(error.status ?? (fallbackStatus >= 500 ? 400 : fallbackStatus))
-      .json({ error: error.message });
+      .json({ error: error.message, ...(error.errorCode ? { code: error.errorCode } : {}) });
     return;
   }
 
-  console.error("Error inesperado:", error);
-  res.status(fallbackStatus).json({ error: fallbackMessage });
+  logger.error("Error inesperado", error);
+  // 401 y 403 se respetan: login y sesión fallan cerrados y con respuesta neutra.
+  res.status(fallbackStatus === 401 || fallbackStatus === 403 ? fallbackStatus : 500).json({ error: fallbackMessage });
 }
 
 export const queryString = (value: unknown): string | undefined =>

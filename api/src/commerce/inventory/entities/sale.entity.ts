@@ -1,4 +1,4 @@
-import { Entity, Column, CreateDateColumn, Index, Unique, ManyToOne, JoinColumn } from "typeorm";
+import { Entity, Column, CreateDateColumn, Index, Unique, ManyToOne, JoinColumn, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { Branch } from "../../../identity/branches/entities/branch.entity.js";
@@ -6,6 +6,7 @@ import { Branch } from "../../../identity/branches/entities/branch.entity.js";
 export type SaleOrigin = "counter" | "repair_note" | "quote";
 
 @Entity("sales")
+@Check("CHK_sales_origen", `"origen" IN ('counter', 'repair_note', 'quote')`)
 @Index("IDX_sales_tenant_created", ["tenantId", "createdAt"])
 @Unique(["tenantId", "saleNumber"])
 @Unique(["tenantId", "idempotencyKey"])
@@ -68,6 +69,9 @@ export class Sale extends BaseEntity {
   // UNIQUE sin scope de tenant es el ítem 8 del checklist db-schema-design.
   @Column({ type: "varchar", length: 100, nullable: true, name: "idempotency_key" })
   idempotencyKey!: string | null;
+
+  @Column({ type: "varchar", length: 64, nullable: true, name: "idempotency_hash" })
+  idempotencyHash?: string | null;
 
   @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;

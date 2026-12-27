@@ -14,7 +14,7 @@ export const QueuesCard: FC<QueuesCardProps> = ({ queues }) => (
       Colas
     </h2>
     {queues === null ? (
-      <p className="px-6 pb-6 text-sm text-error-600 dark:text-error-500">
+      <p role="alert" className="px-6 pb-6 text-sm text-error-600 dark:text-error-500">
         No se pudieron consultar las colas.
       </p>
     ) : (

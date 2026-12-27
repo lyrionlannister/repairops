@@ -49,6 +49,7 @@ export const ImportPreviewStep: FC<ImportPreviewStepProps> = ({
           <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
+            aria-label="Buscar marca o modelo"
             placeholder="Buscar marca o modelo..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -61,8 +62,10 @@ export const ImportPreviewStep: FC<ImportPreviewStepProps> = ({
             {brands.map((brand) => (
               <button
                 key={brand}
+                type="button"
+                aria-pressed={activeBrand === brand}
                 onClick={() => setActiveBrand(brand)}
-                className={`rounded-full px-3 py-3 text-xs md:py-1 font-medium transition-colors ${
+                className={`rounded-full px-3 py-3 text-xs lg:py-1 font-medium transition-colors ${
                   activeBrand === brand
                     ? "bg-brand-600 text-white dark:bg-brand-500"
                     : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
@@ -90,12 +93,14 @@ export const ImportPreviewStep: FC<ImportPreviewStepProps> = ({
               >
                 <div className="w-full sm:w-36">
                   <Input
+                    ariaLabel={`Marca, fila ${index + 1}`}
                     value={row.brand}
                     onChange={(e) => onUpdateRow(index, { brand: e.target.value })}
                   />
                 </div>
                 <div className="flex-1">
                   <Input
+                    ariaLabel={`Modelo, fila ${index + 1}`}
                     value={row.model}
                     onChange={(e) => onUpdateRow(index, { model: e.target.value })}
                   />
@@ -103,13 +108,16 @@ export const ImportPreviewStep: FC<ImportPreviewStepProps> = ({
                 <div className="w-full sm:w-32">
                   <Input
                     type="number"
+                    ariaLabel={`Precio, fila ${index + 1}`}
                     value={String(row.price)}
                     onChange={(e) => onUpdateRow(index, { price: Number(e.target.value) || 0 })}
                   />
                 </div>
                 <button
+                  type="button"
+                  aria-label={`Quitar fila ${index + 1}`}
                   onClick={() => onRemoveRow(index)}
-                  className="self-end rounded-lg p-2.5 text-gray-400 hover:bg-red-50 hover:text-red-500 sm:self-auto dark:hover:bg-red-950/30"
+                  className="self-end inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 sm:self-auto dark:hover:bg-red-950/30"
                 >
                   <Trash2 className="size-4" />
                 </button>

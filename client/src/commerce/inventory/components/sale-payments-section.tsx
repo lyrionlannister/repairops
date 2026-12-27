@@ -2,6 +2,7 @@ import type { FC } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { DatePicker } from "@ui/date-picker/date-picker";
@@ -21,7 +22,7 @@ export const SalePaymentsSection: FC<SalePaymentsSectionProps> = ({
   onAddPayment,
   onRemovePayment,
 }) => (
-  <div className="space-y-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+  <Field group className="space-y-3 border-t border-gray-100 pt-4 dark:border-gray-800">
     <Label className="text-gray-500">Pago</Label>
     {payments.map((payment, index) => (
       <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-end">
@@ -30,6 +31,7 @@ export const SalePaymentsSection: FC<SalePaymentsSectionProps> = ({
             value={payment.method}
             onChange={(value) => onPaymentChange(index, { method: value as PaymentMethod })}
             options={Object.entries(PAYMENT_LABELS).map(([value, label]) => ({ value, label }))}
+            label={`Método del pago ${index + 1}`}
             disabled={!isOnline}
           />
         </div>
@@ -37,6 +39,7 @@ export const SalePaymentsSection: FC<SalePaymentsSectionProps> = ({
           <Input
             type="number"
             placeholder="Monto"
+            ariaLabel={`Monto del pago ${index + 1}`}
             value={payment.amount}
             onChange={(e) => onPaymentChange(index, { amount: e.target.value })}
           />
@@ -46,6 +49,7 @@ export const SalePaymentsSection: FC<SalePaymentsSectionProps> = ({
             <div className="flex-1">
               <Input
                 placeholder="Referencia de la terminal"
+                ariaLabel="Referencia de la terminal"
                 value={payment.providerReference}
                 onChange={(e) => onPaymentChange(index, { providerReference: e.target.value })}
               />
@@ -53,6 +57,7 @@ export const SalePaymentsSection: FC<SalePaymentsSectionProps> = ({
             <div className="flex-1">
               <Input
                 placeholder="Código de autorización"
+                ariaLabel="Código de autorización"
                 value={payment.providerAuthorizationCode}
                 onChange={(e) => onPaymentChange(index, { providerAuthorizationCode: e.target.value })}
               />
@@ -63,6 +68,7 @@ export const SalePaymentsSection: FC<SalePaymentsSectionProps> = ({
           <div className="w-full sm:w-48">
             <DatePicker
               placeholder="Fecha límite de pago"
+              ariaLabel="Fecha límite de pago"
               value={payment.dueDate}
               onChange={(dueDate) => onPaymentChange(index, { dueDate })}
             />
@@ -72,7 +78,8 @@ export const SalePaymentsSection: FC<SalePaymentsSectionProps> = ({
           <button
             type="button"
             onClick={() => onRemovePayment(index)}
-            className="p-2.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+            aria-label={`Quitar pago ${index + 1}`}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
           >
             <Trash2 className="size-4" />
           </button>
@@ -84,15 +91,15 @@ export const SalePaymentsSection: FC<SalePaymentsSectionProps> = ({
       Dividir pago
     </Button>
     {!paymentsMatchTotal && (
-      <p className="text-sm text-red-500">
+      <p role="status" className="text-sm text-red-500">
         Los pagos suman {formatMoney(paymentsSum)}, pero el total es {formatMoney(total)}.
       </p>
     )}
     {hasCreditoWithoutCustomer && (
-      <p className="text-sm text-red-500">Una venta a crédito requiere elegir un cliente registrado.</p>
+      <p role="status" className="text-sm text-red-500">Una venta a crédito requiere elegir un cliente registrado.</p>
     )}
     {hasCreditoWithoutDueDate && (
-      <p className="text-sm text-red-500">Indica la fecha límite en la que el cliente debe pagar el crédito.</p>
+      <p role="status" className="text-sm text-red-500">Indica la fecha límite en la que el cliente debe pagar el crédito.</p>
     )}
-  </div>
+  </Field>
 );

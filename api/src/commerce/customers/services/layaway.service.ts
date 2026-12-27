@@ -1,4 +1,6 @@
+import type { StatusStats } from "../../../core/common/types/status-stats.types.js";
 import { singleton } from "tsyringe";
+import type { EntityManager } from "typeorm";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import type { LayawayFilters, LayawayListRow } from "../types/layaway-page.types.js";
 import { LocalService } from "../../../app_platform/local/services/local.service.js";
@@ -17,6 +19,10 @@ import { LayawayDao } from "../daos/layaway.dao.js";
 import { LayawayItemDao } from "../daos/layaway-item.dao.js";
 import { Layaway } from "../entities/layaway.entity.js";
 import { LayawayItem } from "../entities/layaway-item.entity.js";
+import { lockOpenCashSession } from "../../cash/utils/lock-open-session.js";
+import { runIdempotent } from "../../../core/database/run-idempotent.js";
+import { lockInventoryItems } from "../../inventory/utils/lock-inventory-items.js";
+import { assertInventoryPrices } from "../../pricing/assert-inventory-prices.js";
 import { toMoney } from "../../../core/common/utils/money.js";
 
 export interface LayawayItemInput {
@@ -34,6 +40,7 @@ export interface OpenLayawayPayload {
   // Se ignora: createdByEmployeeId siempre es el usuario autenticado (ver
   // open()), nunca lo que manda el cliente.
   createdByEmployeeId?: string | null;
+  idempotencyKey?: string | null;
   items: LayawayItemInput[];
 }
 
@@ -56,27 +63,6 @@ export class LayawayService {
     private localService: LocalService,
   ) {}
 
-  // Precio de inventario: debe ser igual a precio_venta del item o al precio
-  // de la lista de precios aplicable del tenant (proveedor + modelo). Si no
-  // coincide con ninguno, el cliente está intentando fijar el precio.
-  private async validateItemPrices(items: LayawayItemInput[]): Promise<void> {
-    const inventoryItems = await this.itemDao.findByIds(items.map((item) => item.inventoryItemId));
-    for (const item of items) {
-      const inventoryItem = inventoryItems.get(String(item.inventoryItemId));
-      if (!inventoryItem) throw new BusinessError("No encontramos el producto en el inventario");
-      const price = new Decimal(item.unitPrice);
-      if (price.equals(new Decimal(inventoryItem.salePrice))) continue;
-      if (inventoryItem.supplierId) {
-        const listItem = await this.priceListDao.findBySupplierAndModel(
-          inventoryItem.supplierId,
-          inventoryItem.name,
-        );
-        if (listItem && price.equals(new Decimal(listItem.price))) continue;
-      }
-      throw new BusinessError("El precio no coincide con el precio de venta del producto. Recarga la página e intenta de nuevo.");
-    }
-  }
-
   // El vencimiento se aplica al leer: la lista también debe mostrarlo y liberar
   // el stock, no solo el detalle.
   async getAll(branchId?: string | null, customerId?: string): Promise<Layaway[]> {
@@ -87,6 +73,11 @@ export class LayawayService {
   async getPage(filters: LayawayFilters, request: PageRequest): Promise<Page<LayawayListRow>> {
     await this.expireAllDue();
     return this.layawayDao.findPage(filters, request);
+  }
+
+  async getStats(filters: LayawayFilters): Promise<StatusStats> {
+    await this.expireAllDue();
+    return this.layawayDao.countStats(filters);
   }
 
   // Sin cron, los vencidos se expiran antes de cualquier lectura que dependa de ellos
@@ -121,6 +112,8 @@ export class LayawayService {
 
     const tenantId = getCurrentTenantId();
     return AppDataSource.transaction(async (manager) => {
+      const current = await this.lockLayaway(manager, layaway.id);
+      if (current.status !== "open") return current;
       const items = await manager.find(LayawayItem, {
         where: { layawayId: layaway.id, tenantId } as Partial<LayawayItem>,
       });
@@ -132,12 +125,41 @@ export class LayawayService {
     });
   }
 
+  private async lockLayaway(manager: EntityManager, id: string): Promise<Layaway> {
+    const layaway = await manager.findOne(Layaway, {
+      where: { id, tenantId: getCurrentTenantId() },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!layaway) throw new BusinessError("Apartado no encontrado", 404);
+    return layaway;
+  }
+
+  private assertOpen(layaway: Layaway): void {
+    if (layaway.status === "completed") {
+      throw new BusinessError("El apartado ya está completado", 409);
+    }
+    if (layaway.status === "cancelled") {
+      throw new BusinessError("El apartado ya está cancelado", 409);
+    }
+    if (layaway.status === "expired") throw new BusinessError("El apartado ya venció", 409);
+  }
+
   // Todo-o-nada: reserva cada linea (nunca toca quantityOnHand) + registra
   // el anticipo como CashMovement "income" real -- mismo gate de sesion
   // abierta que Sale/Return.
   // createdByEmployeeId es siempre el usuario autenticado: lo que manda el
   // cliente en el body se ignora.
   async open(data: OpenLayawayPayload): Promise<Layaway> {
+    const { idempotencyKey, createdByEmployeeId: _ignored, ...payload } = data;
+    return runIdempotent(
+      idempotencyKey,
+      payload,
+      (key) => this.layawayDao.findByIdempotencyKey(key),
+      (hash) => this.openOnce(data, hash),
+    );
+  }
+
+  private async openOnce(data: OpenLayawayPayload, idempotencyHash: string | null): Promise<Layaway> {
     if (data.items.length === 0) {
       throw new BusinessError("El apartado debe tener al menos un producto");
     }
@@ -156,7 +178,7 @@ export class LayawayService {
       throw new BusinessError("La fecha límite del apartado no puede ser anterior a hoy");
     }
 
-    await this.validateItemPrices(data.items);
+    await assertInventoryPrices(this.itemDao, this.priceListDao, data.items);
     const createdByEmployeeId = currentUserId();
 
     const totalValue = data.items.reduce(
@@ -174,7 +196,16 @@ export class LayawayService {
     const tenantId = getCurrentTenantId();
 
     return AppDataSource.transaction(async (manager) => {
+      if (!(await lockOpenCashSession(manager, { id: session.id }))) {
+        throw new BusinessError("No se puede abrir el apartado: la sesión de caja está cerrada");
+      }
+      await lockInventoryItems(
+        manager,
+        data.items.map((item) => item.inventoryItemId),
+      );
       const layaway = manager.create(Layaway, {
+        idempotencyKey: data.idempotencyKey ?? null,
+        idempotencyHash,
         tenantId,
         localId: session.localId,
         customerId: data.customerId,
@@ -232,33 +263,37 @@ export class LayawayService {
     payments: CompletePaymentInput[],
     cashSessionId: string,
   ): Promise<Layaway> {
-    const layaway = await this.getById(layawayId);
-    if (!layaway) throw new BusinessError("Apartado no encontrado");
-    if (layaway.status === "expired") throw new BusinessError("El apartado ya venció");
-    if (layaway.status === "cancelled") throw new BusinessError("El apartado ya está cancelado");
-    if (layaway.status === "completed") throw new BusinessError("El apartado ya está completado");
+    await this.getActionable(layawayId);
     if (payments.length === 0) throw new BusinessError("Se requiere al menos un pago");
 
-    const session = await this.cashSessionDao.findById(cashSessionId);
-    if (!session) throw new BusinessError("Sesión de caja no encontrada");
-    if (session.status !== "open") {
-      throw new BusinessError("No se puede completar el apartado: la sesión de caja está cerrada");
-    }
-
-    const remaining = new Decimal(layaway.totalValue).minus(layaway.depositAmount);
-    const paymentsSum = payments.reduce((sum, p) => sum.plus(p.amount), new Decimal(0));
-    if (!paymentsSum.equals(remaining)) {
-      throw new BusinessError(
-        "La suma de los pagos no coincide con el saldo restante del apartado",
-      );
-    }
-
     const tenantId = getCurrentTenantId();
+    const createdByEmployeeId = currentUserId();
     const items = await this.layawayItemDao.findByLayawayId(layawayId);
 
     return AppDataSource.transaction(async (manager) => {
+      const layaway = await this.lockLayaway(manager, layawayId);
+      this.assertOpen(layaway);
+      const session = await lockOpenCashSession(manager, { id: cashSessionId });
+      if (!session) {
+        throw new BusinessError("No se puede completar el apartado: la sesión de caja está cerrada");
+      }
+      if (session.localId !== layaway.localId) {
+        throw new BusinessError("Cobra el saldo en la caja de la sucursal del apartado");
+      }
+      const remaining = new Decimal(layaway.totalValue).minus(layaway.depositAmount);
+      const paymentsSum = payments.reduce((sum, p) => sum.plus(p.amount), new Decimal(0));
+      if (!paymentsSum.equals(remaining)) {
+        throw new BusinessError(
+          "La suma de los pagos no coincide con el saldo restante del apartado",
+        );
+      }
+
+      await lockInventoryItems(
+        manager,
+        items.map((item) => item.inventoryItemId),
+      );
       for (const item of items) {
-        await this.reservationService.consume(manager, "layaway_item", item.id);
+        await this.reservationService.consume(manager, "layaway_item", item.id, layawayId);
       }
 
       for (const payment of payments) {
@@ -271,6 +306,7 @@ export class LayawayService {
           relatedEntityType: "layaway",
           relatedEntityId: layawayId,
           note: "Saldo final de apartado",
+          createdByEmployeeId,
         });
         await manager.save(movement);
       }
@@ -280,22 +316,25 @@ export class LayawayService {
     });
   }
 
+  private async getActionable(layawayId: string): Promise<Layaway> {
+    const layaway = await this.getById(layawayId);
+    if (!layaway) throw new BusinessError("Apartado no encontrado", 404);
+    this.assertOpen(layaway);
+    return layaway;
+  }
+
   // Libera las reservas sin tocar stock -- el anticipo ya cobrado NO se
   // reembolsa solo (decision explicita del usuario), queda registrado tal
   // cual en el ledger de caja; devolverlo (si el taller decide hacerlo) es
   // una Return manual, no un efecto automatico de cancelar.
   async cancel(layawayId: string): Promise<Layaway> {
-    const layaway = await this.getById(layawayId);
-    if (!layaway) throw new BusinessError("Apartado no encontrado");
-    if (layaway.status === "completed")
-      throw new BusinessError("No se puede cancelar un apartado ya completado");
-    if (layaway.status === "cancelled") throw new BusinessError("El apartado ya está cancelado");
-    if (layaway.status === "expired") throw new BusinessError("El apartado ya venció");
+    await this.getActionable(layawayId);
 
     const tenantId = getCurrentTenantId();
     const items = await this.layawayItemDao.findByLayawayId(layawayId);
 
     return AppDataSource.transaction(async (manager) => {
+      this.assertOpen(await this.lockLayaway(manager, layawayId));
       for (const item of items) {
         await this.reservationService.release(manager, "layaway_item", item.id);
       }

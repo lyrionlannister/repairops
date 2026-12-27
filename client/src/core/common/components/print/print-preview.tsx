@@ -36,7 +36,7 @@ export const PrintPreview: FC<PrintPreviewProps> = ({
     `}</style>
 
     {isThermal ? (
-      <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto rounded-2xl border border-gray-200 bg-gray-100 p-8 dark:border-gray-700 dark:bg-gray-900 print:border-0 print:bg-white print:p-0">
+      <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto rounded-2xl border border-gray-200 bg-gray-100 p-4 md:p-8 dark:border-gray-700 dark:bg-gray-900 print:border-0 print:bg-white print:p-0">
         <div className="print-area bg-white shadow">{children}</div>
       </div>
     ) : (

@@ -4,6 +4,7 @@ import { repositoryToken } from "../../../core/di/repository-token.js";
 import { InventoryItem } from "../entities/inventory-item.entity.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 import { containsPattern } from "../../../core/database/like-pattern.js";
+import { foldedPattern, foldedText } from "../../../core/database/folded-text.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import type { InventoryFilters, InventoryStats } from "../types/inventory-page.types.js";
 
@@ -46,7 +47,12 @@ export class InventoryItemDao extends TenantScopedDao<InventoryItem> {
           "stockValueAtCost",
         )
         .addSelect(`COUNT(*) FILTER (WHERE ${CRITICAL})::int`, "criticalCount")
-        .getRawOne<{ skuCount: number; stockValueAtCost: string; criticalCount: number }>(),
+        .addSelect("COUNT(*) FILTER (WHERE entity.kind = 'accessory')::int", "accessory")
+        .addSelect("COUNT(*) FILTER (WHERE entity.kind = 'part')::int", "part")
+        .addSelect("COUNT(*) FILTER (WHERE entity.kind = 'device')::int", "device")
+        .getRawOne<
+          { skuCount: number; stockValueAtCost: string; criticalCount: number } & InventoryStats["byKind"]
+        >(),
       this.filtered({ ...filters, criticalOnly: true })
         .select(["entity.id", "entity.publicId", "entity.name", "entity.quantityOnHand"])
         .orderBy("entity.quantityOnHand", "ASC")
@@ -58,6 +64,11 @@ export class InventoryItemDao extends TenantScopedDao<InventoryItem> {
       skuCount: Number(totals?.skuCount ?? 0),
       stockValueAtCost: totals?.stockValueAtCost ?? "0.00",
       criticalCount: Number(totals?.criticalCount ?? 0),
+      byKind: {
+        accessory: Number(totals?.accessory ?? 0),
+        part: Number(totals?.part ?? 0),
+        device: Number(totals?.device ?? 0),
+      },
       criticalItems,
     };
   }
@@ -66,10 +77,12 @@ export class InventoryItemDao extends TenantScopedDao<InventoryItem> {
     const builder = this.scoped();
     if (filters.branchId) builder.andWhere("entity.localId = :branchId", { branchId: filters.branchId });
     if (filters.supplierId) builder.andWhere("entity.supplierId = :supplierId", { supplierId: filters.supplierId });
+    if (filters.kind) builder.andWhere("entity.kind = :kind", { kind: filters.kind });
     if (filters.criticalOnly) builder.andWhere(CRITICAL);
     if (filters.search) {
-      builder.andWhere("(entity.name ILIKE :like OR entity.sku ILIKE :like)", {
+      builder.andWhere(`(${foldedText("entity.name")} LIKE :folded OR entity.sku ILIKE :like)`, {
         like: containsPattern(filters.search),
+        folded: foldedPattern(filters.search),
       });
     }
     return builder;

@@ -1,6 +1,9 @@
+import { logger } from "../../../core/logging/logger.js";
+import type { StatusStats } from "../../../core/common/types/status-stats.types.js";
 import { singleton } from "tsyringe";
 import { ForbiddenError, currentUserId, lacks } from "../../../identity/authz/access.js";
 import { Decimal } from "decimal.js";
+import { assertInventoryPrices } from "../../pricing/assert-inventory-prices.js";
 import { toMoney } from "../../../core/common/utils/money.js";
 import { BusinessError } from "../../../core/http/business-error.js";
 import AppDataSource from "../../../core/config/data-source.js";
@@ -16,15 +19,12 @@ import { QuoteItem } from "../entities/quote-item.entity.js";
 import { QuoteServiceType } from "../entities/quote-service-type.entity.js";
 import { resolveOrCreateCustomer } from "../../customers/utils/resolve-customer.js";
 import { LocalService } from "../../../app_platform/local/services/local.service.js";
-import {
-  RepairNoteService,
-  type RepairNoteItemInput,
-} from "../../repair-notes/services/repair-note.service.js";
+import { RepairNoteService } from "../../repair-notes/services/repair-note.service.js";
+import type { RepairNoteItemInput } from "../../repair-notes/types/repair-note-input.types.js";
 import type { RepairNote } from "../../repair-notes/entities/repair-note.entity.js";
 import { ServiceTypeDao } from "../../service-types/daos/service-type.dao.js";
 import { InventoryItemDao } from "../../inventory/daos/inventory-item.dao.js";
 import { PriceListDao } from "../../price-list/daos/price-list.dao.js";
-import { InventoryItem } from "../../inventory/entities/inventory-item.entity.js";
 
 export interface QuoteItemInput {
   inventoryItemId?: string | null;
@@ -114,42 +114,28 @@ export class QuoteService {
     private auditLog?: AuditLogService,
   ) {}
 
-  // Precio de inventario: debe ser igual a precio_venta del item o al precio
-  // de la lista de precios aplicable del tenant (proveedor + modelo). Si no
-  // coincide con ninguno, el cliente está intentando fijar el precio.
-  private async assertInventoryPrice(item: InventoryItem, unitPrice: Decimal.Value): Promise<void> {
-    const price = new Decimal(unitPrice);
-    if (price.equals(new Decimal(item.salePrice))) return;
-    if (item.supplierId) {
-      const listItem = await this.priceListDao.findBySupplierAndModel(item.supplierId, item.name);
-      if (listItem && price.equals(new Decimal(listItem.price))) return;
-    }
-    throw new BusinessError(
-      "El precio no coincide con el precio de venta del producto. Recarga la página e intenta de nuevo.",
-    );
-  }
-
   // Revalida el precio de cada renglón en el servidor: el unitPrice del
   // cliente nunca se acepta tal cual. Un renglón sin item de inventario (texto
   // libre) no tiene precio de referencia: exige unitPrice > 0 y queda en
   // bitácora como precio fijado por un humano.
   private async validateItemPrices(items: QuoteItemInput[]): Promise<HumanPricedLine[]> {
     const humanPriced: HumanPricedLine[] = [];
-    const inventoryItems = await this.itemDao.findByIds(
-      items.flatMap((item) => (item.inventoryItemId ? [item.inventoryItemId] : [])),
+    await assertInventoryPrices(
+      this.itemDao,
+      this.priceListDao,
+      items.flatMap((item) =>
+        item.inventoryItemId
+          ? [{ inventoryItemId: item.inventoryItemId, unitPrice: item.unitPrice }]
+          : [],
+      ),
     );
     for (const item of items) {
-      if (item.inventoryItemId) {
-        const inventoryItem = inventoryItems.get(String(item.inventoryItemId));
-        if (!inventoryItem) throw new BusinessError("No encontramos el producto en el inventario");
-        await this.assertInventoryPrice(inventoryItem, item.unitPrice);
-      } else {
-        const price = new Decimal(item.unitPrice);
-        if (price.lessThanOrEqualTo(0)) {
-          throw new BusinessError("El precio del renglón debe ser mayor a 0");
-        }
-        humanPriced.push({ lineKind: "custom", unitPrice: toMoney(price) });
+      if (item.inventoryItemId) continue;
+      const price = new Decimal(item.unitPrice);
+      if (price.lessThanOrEqualTo(0)) {
+        throw new BusinessError("El precio del renglón debe ser mayor a 0");
       }
+      humanPriced.push({ lineKind: "custom", unitPrice: toMoney(price) });
     }
     return humanPriced;
   }
@@ -171,7 +157,7 @@ export class QuoteService {
           details: { lineKind: line.lineKind, unitPrice: line.unitPrice },
         });
       } catch (error) {
-        console.error("No se pudo registrar el precio fijado en bitácora", error);
+        logger.error("No se pudo registrar el precio fijado en bitácora", error);
       }
     }
   }
@@ -182,6 +168,10 @@ export class QuoteService {
 
   async getPage(filters: QuoteFilters, request: PageRequest): Promise<Page<Quote>> {
     return this.quoteDao.findPage(filters, request);
+  }
+
+  async getStats(filters: QuoteFilters): Promise<StatusStats> {
+    return this.quoteDao.countStats(filters);
   }
 
   async getById(id: string): Promise<Quote | null> {
@@ -403,8 +393,11 @@ export class QuoteService {
         ],
         receivedAt,
         totalValue: quote.totalValue,
+        idempotencyKey: `quote:${quote.publicId}`,
       },
       noteItems,
+      undefined,
+      { matchPayload: false },
     );
   }
 

@@ -9,6 +9,7 @@ export type QuoteStatus = "pending" | "accepted" | "rejected";
 export type QuoteKind = "product" | "repair";
 
 @Entity("quotes")
+@Check("CHK_quotes_estado", `"estado" IN ('pending', 'accepted', 'rejected')`)
 @Index("IDX_quotes_tenant", ["tenantId"])
 @Index("IDX_quotes_local", ["localId"])
 @Index("IDX_quotes_tenant_created", ["tenantId", "createdAt"])

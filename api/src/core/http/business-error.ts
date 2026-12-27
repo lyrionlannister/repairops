@@ -6,9 +6,12 @@
 // usa 403 para casos como el registro cerrado.
 export class BusinessError extends Error {
   readonly status?: number;
+  // Estable: el cliente decide con él, nunca con el texto.
+  readonly errorCode?: string;
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, errorCode?: string) {
     super(message);
     this.status = status;
+    this.errorCode = errorCode;
   }
 }

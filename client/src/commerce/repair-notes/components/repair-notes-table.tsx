@@ -9,26 +9,21 @@ import {
   Ban,
   Eye,
   Wrench,
-  CheckCircle2,
-  HandCoins,
 } from "lucide-react";
 import { NEXT_STATUS, STATUS_CONFIG } from "../hooks/use-repair-notes";
 import { Button } from "@ui/button/button";
 import { DataTable } from "@ui/table/data-table";
 import { formatDate, formatCurrency } from "../utils/format";
+import { nextStatusIcon } from "../utils/next-status-icon";
+import { toNoteRecord } from "../utils/note-record";
 import type { RepairNoteStatus } from "../types/repair-notes";
 import type { RepairNotesTableProps } from "../props/repair-notes-table-props";
-
-const NEXT_STATUS_ICON: Record<string, FC<{ className?: string }>> = {
-  in_repair: Wrench,
-  done: CheckCircle2,
-  delivered: HandCoins,
-};
 
 export const RepairNotesTable: FC<RepairNotesTableProps> = ({
   loading,
   error,
   hasFilters,
+  onShowAll,
   pageItems,
   canEditNotes,
   canCreateNotes,
@@ -60,11 +55,17 @@ export const RepairNotesTable: FC<RepairNotesTableProps> = ({
       isEmpty={pageItems.length === 0}
       empty={{
         icon: <Wrench />,
-        title: !hasFilters ? "No hay notas registradas." : "Sin resultados para la búsqueda.",
+        title: !hasFilters ? "No hay notas registradas." : "Sin notas con estos filtros.",
         description: !hasFilters
           ? "Crea la primera nota para comenzar."
           : "Prueba con otro cliente, equipo o estado.",
-        action: canCreateNotes && !hasFilters && (
+        action: hasFilters ? (
+          onShowAll && (
+            <Button variant="outline" onClick={onShowAll}>
+              Buscar en todas las notas
+            </Button>
+          )
+        ) : canCreateNotes && (
           <Button
             variant="primary"
             startIcon={<Plus className="size-4" />}
@@ -83,6 +84,18 @@ export const RepairNotesTable: FC<RepairNotesTableProps> = ({
         onPageChange,
         onPageSizeChange,
       }}
+      records={pageItems.map((note) =>
+        toNoteRecord(note, {
+          canEdit: canEditNotes,
+          canCancel: canCancelNotes,
+          canDelete: canDeleteNotes,
+          advancingId,
+          onAdvance,
+          onOpen: navigate,
+          onRequestCancel,
+          onRequestDelete,
+        }),
+      )}
       className="min-w-240"
       colgroup={
         <colgroup>
@@ -92,12 +105,13 @@ export const RepairNotesTable: FC<RepairNotesTableProps> = ({
           <col />
           <col />
           <col />
-          <col className="w-56" />
+          <col className="w-52" />
+          <col className="w-44" />
         </colgroup>
       }
       header={
         <tr className="border-b border-gray-200 dark:border-gray-800">
-          {["Folio", "Cliente", "Equipo", "Estado", "Recibido", "Total", "Acciones"].map((h) => (
+          {["Folio", "Cliente", "Equipo", "Estado", "Recibido", "Total", "Siguiente paso", "Acciones"].map((h) => (
             <th
               key={h}
               className="px-4 py-4 text-center text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-gray-400"
@@ -111,6 +125,8 @@ export const RepairNotesTable: FC<RepairNotesTableProps> = ({
       <tbody>
         {pageItems.map((note) => {
           const status = STATUS_CONFIG[note.status as RepairNoteStatus];
+          const next = NEXT_STATUS[note.status];
+          const NextIcon = nextStatusIcon(next?.status ?? note.status);
           return (
             <tr
               key={note.id}
@@ -146,28 +162,27 @@ export const RepairNotesTable: FC<RepairNotesTableProps> = ({
                 {formatCurrency(Number(note.totalValue))}
               </td>
               <td className="px-4 py-4">
+                {canEditNotes && next ? (
+                  <button
+                    type="button"
+                    onClick={() => onAdvance(note)}
+                    disabled={advancingId === note.id}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:border-brand-500 hover:text-brand-600 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:border-brand-400 dark:hover:text-brand-400"
+                  >
+                    <NextIcon className="size-4" aria-hidden />
+                    {next.label}
+                  </button>
+                ) : (
+                  <span className="text-gray-400">—</span>
+                )}
+              </td>
+              <td className="px-4 py-4">
                 <div className="flex items-center gap-1">
-                  {canEditNotes &&
-                    NEXT_STATUS[note.status] &&
-                    (() => {
-                      const next = NEXT_STATUS[note.status]!;
-                      const Icon = NEXT_STATUS_ICON[next.status] ?? Wrench;
-                      return (
-                        <button
-                          title={next.label}
-                          onClick={() => onAdvance(note)}
-                          disabled={advancingId === note.id}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-900/20 disabled:opacity-50"
-                        >
-                          <Icon className="size-4" />
-                        </button>
-                      );
-                    })()}
                   <button
                     title="Ver nota"
                     aria-label="Ver nota"
                     onClick={() => navigate(`/commerce/repair-notes/${note.id}`)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
                   >
                     <Eye className="size-4" />
                   </button>
@@ -175,7 +190,7 @@ export const RepairNotesTable: FC<RepairNotesTableProps> = ({
                     title="Imprimir"
                     aria-label="Imprimir"
                     onClick={() => navigate(`/commerce/repair-notes/${note.id}/print`)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
                   >
                     <Printer className="size-4" />
                   </button>
@@ -186,7 +201,7 @@ export const RepairNotesTable: FC<RepairNotesTableProps> = ({
                           title="Editar"
                           aria-label="Editar"
                           onClick={() => navigate(`/commerce/repair-notes/${note.id}/edit`)}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
+                          className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
                         >
                           <Pencil className="size-4" />
                         </button>
@@ -199,7 +214,7 @@ export const RepairNotesTable: FC<RepairNotesTableProps> = ({
                             aria-label="Cancelar"
                             onClick={() => onRequestCancel(note.id)}
                             disabled={cancellingId === note.id}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-900/20 dark:hover:text-orange-400 disabled:opacity-50"
+                            className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-900/20 dark:hover:text-orange-400 disabled:opacity-50"
                           >
                             <Ban className="size-4" />
                           </button>
@@ -210,7 +225,7 @@ export const RepairNotesTable: FC<RepairNotesTableProps> = ({
                           aria-label="Eliminar"
                           onClick={() => onRequestDelete(note.id)}
                           disabled={deletingId === note.id}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 disabled:opacity-50"
+                          className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 disabled:opacity-50"
                         >
                           <Trash2 className="size-4" />
                         </button>

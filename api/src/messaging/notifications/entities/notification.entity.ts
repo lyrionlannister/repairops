@@ -1,10 +1,11 @@
-import { Entity, Column, CreateDateColumn, ManyToOne, JoinColumn, Index } from "typeorm";
+import { Entity, Column, CreateDateColumn, ManyToOne, JoinColumn, Index, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 
 export type NotificationType = "conversation_transferred" | "new_human_message";
 
 @Entity("notifications")
+@Check("CHK_notifications_tipo", `"tipo" IN ('conversation_transferred', 'new_human_message')`)
 @Index("IDX_notifications_tenant", ["tenantId"])
 export class Notification extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })

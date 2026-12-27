@@ -1,5 +1,6 @@
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import type { BrandColorFieldProps } from "../props/brand-color-field-props";
 
@@ -7,7 +8,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 // La paleta de la vista previa llega ya derivada del API: el cliente no calcula colores.
 export const BrandColorField: React.FC<BrandColorFieldProps> = ({ value, palette, disabled, onChange }) => (
-  <div>
+  <Field>
     <Label className="text-gray-500">Color de marca</Label>
     <div className="mt-1 flex flex-wrap items-center gap-3">
       <input
@@ -42,5 +43,5 @@ export const BrandColorField: React.FC<BrandColorFieldProps> = ({ value, palette
     <p className="mt-1 text-xs text-gray-400">
       Se aplica a la nota y a la cotización en carta. El ticket térmico y el QR siempre van en negro. Vacío usa el azul de siempre.
     </p>
-  </div>
+  </Field>
 );

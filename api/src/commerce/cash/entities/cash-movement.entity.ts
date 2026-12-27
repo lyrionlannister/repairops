@@ -1,4 +1,4 @@
-import { Entity, Column, CreateDateColumn, Index, ManyToOne, JoinColumn } from "typeorm";
+import { Entity, Column, CreateDateColumn, Index, ManyToOne, JoinColumn, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { CashSession } from "./cash-session.entity.js";
@@ -8,11 +8,24 @@ export type CashMovementMethod = "efectivo" | "tarjeta" | "transferencia";
 export type CashMovementRelatedEntityType = "repair_note" | "quote" | "sale" | "return" | "layaway" | "customer_payment" | "manual";
 
 @Entity("cash_movements")
+@Check("CHK_cash_movements_tipo_entidad_relacionada", `"tipo_entidad_relacionada" IN ('repair_note', 'quote', 'sale', 'return', 'layaway', 'customer_payment', 'manual')`)
+@Check("CHK_cash_movements_tipo", `"tipo" IN ('income', 'expense')`)
+@Check("CHK_cash_movements_metodo", `"metodo" IN ('efectivo', 'tarjeta', 'transferencia')`)
 @Index("IDX_cash_movements_tenant_created", ["tenantId", "createdAt"])
 @Index("IDX_cash_movements_id_sesion_caja", ["cashSessionId"])
+@Index("UQ_cash_movements_idempotency", ["tenantId", "idempotencyKey"], {
+  unique: true,
+  where: "idempotency_key IS NOT NULL",
+})
 export class CashMovement extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;
+
+  @Column({ type: "varchar", length: 100, nullable: true, name: "idempotency_key" })
+  idempotencyKey?: string | null;
+
+  @Column({ type: "varchar", length: 64, nullable: true, name: "idempotency_hash" })
+  idempotencyHash?: string | null;
 
   @ManyToOne(() => Tenant, { onDelete: "CASCADE" })
   @JoinColumn({ name: "tenant_id", foreignKeyConstraintName: "FK_cash_movements_tenant" })

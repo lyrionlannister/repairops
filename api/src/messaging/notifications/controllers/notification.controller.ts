@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { Request, Response } from "express";
 import { NotificationService } from "../services/notification.service.js";
@@ -12,7 +13,7 @@ export class NotificationController {
       const notifications = await this.service.getAll(unreadOnly);
       res.status(200).json(notifications);
     } catch (error) {
-      console.error("Error obteniendo notificaciones:", error);
+      logger.error("Error obteniendo notificaciones", error);
       res.status(500).json({ error: "Error al obtener notificaciones" });
     }
   };
@@ -32,7 +33,7 @@ export class NotificationController {
       }
       res.status(200).json(notification);
     } catch (error) {
-      console.error("Error marcando notificación:", error);
+      logger.error("Error marcando notificación", error);
       res.status(500).json({ error: "Error al marcar notificación" });
     }
   };
@@ -42,7 +43,7 @@ export class NotificationController {
       await this.service.markAllRead();
       res.status(200).json({ ok: true });
     } catch (error) {
-      console.error("Error marcando todas las notificaciones:", error);
+      logger.error("Error marcando todas las notificaciones", error);
       res.status(500).json({ error: "Error al marcar notificaciones" });
     }
   };

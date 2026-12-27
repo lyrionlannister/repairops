@@ -3,6 +3,7 @@ import type { BillingCurrency } from "@common/types/billing-currency";
 export interface WompiAcceptance {
   publicKey: string;
   apiUrl: string;
+  tokenizationKey: string;
   acceptanceToken: string;
   acceptancePermalink: string;
   personalDataAuthToken: string;

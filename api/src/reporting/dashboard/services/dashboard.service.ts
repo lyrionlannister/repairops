@@ -1,3 +1,5 @@
+import { logger } from "../../../core/logging/logger.js";
+import { BusinessError } from "../../../core/http/business-error.js";
 import { singleton } from "tsyringe";
 import { Decimal } from "decimal.js";
 import { DashboardDao, ActivityRow, OperationalCountsRow } from "../daos/dashboard.dao.js";
@@ -13,7 +15,7 @@ import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
 
 const CACHE_TTL_SECONDS = 60;
 
-export class DashboardValidationError extends Error {}
+export class DashboardValidationError extends BusinessError {}
 
 export interface Trend {
   pct: number;
@@ -186,11 +188,15 @@ export class DashboardService {
     try {
       const hit = await redisClient.get(key);
       if (hit) return JSON.parse(hit) as T;
-    } catch {}
+    } catch (error) {
+      logger.warn("Caché del dashboard no disponible al leer, se calcula directo", error);
+    }
     const value = await compute();
     try {
       await redisClient.set(key, JSON.stringify(value), "EX", CACHE_TTL_SECONDS);
-    } catch {}
+    } catch (error) {
+      logger.warn("Caché del dashboard no disponible al guardar", error);
+    }
     return value;
   }
 }

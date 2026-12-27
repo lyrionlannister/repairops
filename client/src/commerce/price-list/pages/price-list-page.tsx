@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate, useLocation } from "react-router";
-import { Tags, Upload, Plus, Pencil, Trash2, Search, PackagePlus } from "lucide-react";
+import { Tags, Upload, Plus, Pencil, Trash2, PackagePlus } from "lucide-react";
 
 import { usePriceList } from "../hooks/use-price-list";
 import { ALL_OPTION, usePriceListPage } from "../hooks/use-price-list-page";
@@ -8,10 +8,13 @@ import { Alert } from "@ui/alert/alert";
 import { useSuppliers } from "@commerce/suppliers/hooks/use-suppliers";
 import { Button } from "@ui/button/button";
 import { ConfirmModal } from "@ui/modal/confirm-modal";
+import { ListToolbar } from "@ui/list/list-toolbar";
 import { DataTable } from "@ui/table/data-table";
 import { Select } from "@ui/select/select";
 import { PageShell } from "@common/components/page-shell/page-shell";
 import { formatPrice, priceListDescription } from "../utils/format";
+import { toPriceRecord } from "../utils/price-record";
+import type { PriceListItem } from "../types/price-list";
 
 export const PriceListPage = () => {
   const navigate = useNavigate();
@@ -44,6 +47,17 @@ export const PriceListPage = () => {
     handleDelete,
   } = usePriceListPage({ remove, initialSuccessMessage });
 
+  const addToInventory = (item: PriceListItem) =>
+    navigate("/commerce/inventory/new", {
+      state: {
+        prefillFromPriceList: {
+          name: `${item.brand} ${item.model}`,
+          costPrice: String(item.price),
+          supplierId: item.supplierId,
+        },
+      },
+    });
+
   return (
     <PageShell
       title="Lista de Precios"
@@ -62,45 +76,30 @@ export const PriceListPage = () => {
       }
     >
       {successMsg && <Alert variant="success" title="Listo" message={successMsg} />}
-      <div className="shrink-0 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative max-w-xs flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Buscar marca o modelo..."
-              aria-label="Buscar en la lista de precios"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-9 pr-4 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
-            />
-          </div>
+      <ListToolbar
+        search={{ value: search, onChange: setSearch, placeholder: "Buscar marca o modelo" }}
+      >
+        <div className="grid grid-cols-2 gap-2 xl:w-112">
           <Select
+            label="Marca"
+            value={activeBrand}
+            onChange={setActiveBrand}
+            options={[
+              { value: ALL_OPTION, label: "Marca" },
+              ...brands.map((brand) => ({ value: brand, label: brand })),
+            ]}
+          />
+          <Select
+            label="Proveedor"
             value={activeSupplierId}
             onChange={setActiveSupplierId}
-            className="sm:w-56"
             options={[
-              { value: ALL_OPTION, label: "Todos los proveedores" },
+              { value: ALL_OPTION, label: "Proveedor" },
               ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
             ]}
           />
         </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {[ALL_OPTION, ...brands].map((brand) => (
-            <button
-              key={brand || "all"}
-              onClick={() => setActiveBrand(brand)}
-              className={`rounded-full px-3 py-3 text-xs md:py-1 font-medium transition-colors ${
-                activeBrand === brand
-                  ? "bg-brand-600 text-white dark:bg-brand-500"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-              }`}
-            >
-              {brand || "Todas"}
-            </button>
-          ))}
-        </div>
-      </div>
+      </ListToolbar>
 
       <DataTable
         loading={list.loading}
@@ -133,6 +132,13 @@ export const PriceListPage = () => {
           onPageChange: list.setPage,
           onPageSizeChange: list.setPageSize,
         }}
+        records={list.items.map((item) =>
+          toPriceRecord(item, {
+            onAddToInventory: addToInventory,
+            onEdit: (id) => navigate(`/commerce/price-list/${id}/edit`),
+            onRequestDelete: setDeleteConfirmId,
+          }),
+        )}
         className="min-w-225"
         colgroup={
           <colgroup>
@@ -182,20 +188,10 @@ export const PriceListPage = () => {
               <td className="px-4 py-4 text-right">
                 <div className="flex items-center justify-end gap-1">
                   <button
-                    onClick={() =>
-                      navigate("/commerce/inventory/new", {
-                        state: {
-                          prefillFromPriceList: {
-                            name: `${item.brand} ${item.model}`,
-                            costPrice: String(item.price),
-                            supplierId: item.supplierId,
-                          },
-                        },
-                      })
-                    }
+                    onClick={() => addToInventory(item)}
                     title="Agregar a inventario"
                     aria-label="Agregar a inventario"
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30"
                   >
                     <PackagePlus className="size-4" />
                   </button>
@@ -203,7 +199,7 @@ export const PriceListPage = () => {
                     onClick={() => navigate(`/commerce/price-list/${item.id}/edit`)}
                     title="Editar"
                     aria-label="Editar"
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30"
                   >
                     <Pencil className="size-4" />
                   </button>
@@ -211,7 +207,7 @@ export const PriceListPage = () => {
                     onClick={() => setDeleteConfirmId(item.id)}
                     title="Eliminar"
                     aria-label="Eliminar"
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
                   >
                     <Trash2 className="size-4" />
                   </button>

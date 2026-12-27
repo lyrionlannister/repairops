@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, Index } from "typeorm";
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, Index, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Customer } from "./customer.entity.js";
 import type { CashMovementMethod } from "../../cash/entities/cash-movement.entity.js";
@@ -14,14 +14,26 @@ export type LayawayStatus = "open" | "completed" | "cancelled" | "expired";
 // independientes, igual de auditables en caja (ver SPEC-fase5-pos-total.md,
 // Rama Cliente).
 @Entity("layaways")
+@Check("CHK_layaways_metodo_anticipo", `"metodo_anticipo" IN ('efectivo', 'tarjeta', 'transferencia')`)
+@Check("CHK_layaways_estado", `"estado" IN ('open', 'completed', 'cancelled', 'expired')`)
 @Index("IDX_layaways_tenant", ["tenantId"])
 @Index("IDX_layaways_local", ["localId"])
 @Index("IDX_layaways_tenant_created", ["tenantId", "createdAt"])
 @Index("IDX_layaways_tenant_status_expires", ["tenantId", "status", "expiresAt"])
 @Index("IDX_layaways_customer", ["customerId"])
+@Index("UQ_layaways_idempotency", ["tenantId", "idempotencyKey"], {
+  unique: true,
+  where: "idempotency_key IS NOT NULL",
+})
 export class Layaway extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;
+
+  @Column({ type: "varchar", length: 100, nullable: true, name: "idempotency_key" })
+  idempotencyKey?: string | null;
+
+  @Column({ type: "varchar", length: 64, nullable: true, name: "idempotency_hash" })
+  idempotencyHash?: string | null;
 
   @ManyToOne(() => Tenant, { onDelete: "CASCADE" })
   @JoinColumn({ name: "tenant_id", foreignKeyConstraintName: "FK_layaways_tenant" })

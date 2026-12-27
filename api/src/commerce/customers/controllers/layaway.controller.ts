@@ -8,7 +8,7 @@ import { CompleteLayawayDto } from "../dtos/complete-layaway.dto.js";
 import { flattenValidationErrors } from "../../../core/common/utils/validation-errors.js";
 import { BranchAccessService } from "../../../identity/branches/services/branch-access.service.js";
 import { sendError, queryString } from "../../../core/http/error-response.js";
-import { readPageQuery } from "../../../core/common/utils/page-query.js";
+import { readPageQuery, readSearch } from "../../../core/common/utils/page-query.js";
 
 @singleton()
 export class LayawayController {
@@ -30,6 +30,19 @@ export class LayawayController {
         return;
       }
       res.status(200).json(await this.service.getAll(branchId, customerId));
+    } catch (error) {
+      sendError(res, error, 500);
+    }
+  };
+
+  getStats = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const [branchId, search] = await Promise.all([
+        this.branchAccess.resolveReadBranch(queryString(req.query["branchId"])),
+        readSearch(req.query),
+      ]);
+      const customerId = queryString(req.query["customerId"]) || undefined;
+      res.status(200).json(await this.service.getStats({ branchId, customerId, search }));
     } catch (error) {
       sendError(res, error, 500);
     }

@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { redisClient } from "../../../core/config/redis-client.js";
 import { ChatMessageDao } from "../daos/chat-message.dao.js";
@@ -42,10 +43,10 @@ export class ChatRetentionService {
         if (acquired !== "OK") return;
         const { messages } = await this.purge();
         this.lastRunAt = new Date();
-        if (messages > 0) console.log(`Retención de chat: ${messages} mensajes borrados`);
+        if (messages > 0) logger.info(`Retención de chat: ${messages} mensajes borrados`);
       } catch (error) {
         this.lastErrorAt = new Date();
-        console.error("Error en la retención de chat:", error);
+        logger.error("Error en la retención de chat", error);
       }
     };
     void run();

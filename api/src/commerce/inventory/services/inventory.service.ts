@@ -17,6 +17,7 @@ import {
 import type { InventoryImportRow } from "../utils/inventory-import-parser.js";
 import type { Decimal } from "decimal.js";
 import { toMoney } from "../../../core/common/utils/money.js";
+import { runIdempotent } from "../../../core/database/run-idempotent.js";
 import { BusinessError } from "../../../core/http/business-error.js";
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
@@ -29,6 +30,8 @@ export interface RegisterMovementInput {
   reason?: string | null;
   relatedEntityType?: RelatedEntityType;
   relatedEntityId?: string | null;
+  idempotencyKey?: string | null;
+  idempotencyHash?: string | null;
   // Se ignora: createdByEmployeeId siempre es el usuario autenticado (ver
   // applyMovement), nunca lo que manda el cliente.
   createdByEmployeeId?: string | null;
@@ -125,7 +128,8 @@ export class InventoryService {
   async getMovementsPage(
     inventoryItemId: string,
     request: PageRequest,
-  ): Promise<Page<InventoryMovement>> {
+  ): Promise<Page<InventoryMovement> | null> {
+    if (!(await this.itemDao.findById(inventoryItemId))) return null;
     return this.movementDao.findPageByItem(inventoryItemId, request);
   }
 
@@ -250,14 +254,28 @@ export class InventoryService {
     });
   }
 
-  async getMovements(inventoryItemId: string): Promise<InventoryMovement[]> {
+  async getMovements(inventoryItemId: string): Promise<InventoryMovement[] | null> {
+    if (!(await this.itemDao.findById(inventoryItemId))) return null;
     return this.movementDao.findByItem(inventoryItemId);
   }
 
   // Punto de entrada standalone (p.ej. "Registrar movimiento" manual desde la UI):
-  // abre su propia transaccion.
+  // abre su propia transaccion. applyMovement solo filtra por taller; findById es el que
+  // aplica la sucursal del usuario.
   async registerMovement(input: RegisterMovementInput): Promise<InventoryMovement> {
-    return AppDataSource.transaction((manager) => this.applyMovement(manager, input));
+    if (!(await this.itemDao.findById(input.inventoryItemId))) {
+      throw new BusinessError("Producto no encontrado", 404);
+    }
+    const { idempotencyKey, createdByEmployeeId: _ignored, ...payload } = input;
+    return runIdempotent(
+      idempotencyKey,
+      payload,
+      (key) => this.movementDao.findByIdempotencyKey(key),
+      (idempotencyHash) =>
+        AppDataSource.transaction((manager) =>
+          this.applyMovement(manager, { ...input, idempotencyHash }),
+        ),
+    );
   }
 
   // Lo apartado (apartados, refacciones de notas abiertas) ya no se puede
@@ -338,6 +356,8 @@ export class InventoryService {
       reason: input.reason ?? null,
       relatedEntityType: input.relatedEntityType ?? "manual",
       relatedEntityId: input.relatedEntityId ?? null,
+      idempotencyKey: input.idempotencyKey ?? null,
+      idempotencyHash: input.idempotencyHash ?? null,
       // createdByEmployeeId es siempre el usuario autenticado: lo que manda
       // el cliente se ignora (un empleado no puede atribuir movimientos a
       // otro). Este es el embudo de todos los movimientos (venta, traspaso,

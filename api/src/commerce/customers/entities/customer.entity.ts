@@ -7,6 +7,7 @@ import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 @Index("IDX_customers_tenant_name", ["tenantId", "name"])
 // Indices GIN trigram (pg_trgm, migracion 029): TypeORM no sabe declararlos, se ignoran en la sincronizacion.
 @Index("IDX_customers_nombre_trgm", { synchronize: false })
+@Index("IDX_customers_nombre_plegado_trgm", { synchronize: false })
 @Index("IDX_customers_telefono_trgm", { synchronize: false })
 @Index("IDX_customers_email_trgm", { synchronize: false })
 export class Customer extends BaseEntity {

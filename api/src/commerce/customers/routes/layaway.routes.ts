@@ -11,6 +11,7 @@ export const createLayawayRouter = (controller: LayawayController): Router => {
   router.param("id", publicIdParam("layaways"));
   router.use(authMiddleware, tenantMiddleware);
   router.get("/", requirePermission("layaways.read"), controller.getAll);
+  router.get("/stats", requirePermission("layaways.read"), controller.getStats);
   router.get("/:id", requirePermission("layaways.read"), controller.getById);
   router.post("/", requirePermission("layaways.write"), controller.open);
   router.post("/:id/complete", requirePermission("layaways.write"), controller.complete);

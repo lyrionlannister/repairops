@@ -31,6 +31,7 @@ import { LayawayItemDao } from "../../../../src/commerce/customers/daos/layaway-
 import { LayawayService } from "../../../../src/commerce/customers/services/layaway.service.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 import { makeUserRoleDao, makeAuditLogStub } from "../../../support/authz-deps.js";
+import { replayMovementOriginBackfill } from "../../../support/movement-origin.js";
 
 describe("LayawayService", () => {
   let inventoryService: InventoryService;
@@ -239,6 +240,13 @@ describe("LayawayService", () => {
 
     const stock = await runWithTenant(tenantId, () => inventoryService.getById(item.id));
     expect(stock?.quantityOnHand).toBe(4); // ahora si, consumido real
+
+    const consumed = (
+      await runWithTenant(tenantId, () => inventoryService.getMovements(item.id))
+    ).find((m) => m.type === "out");
+    expect(consumed).toMatchObject({ relatedEntityType: "layaway", relatedEntityId: layaway.id });
+    const { fixed } = await replayMovementOriginBackfill(consumed!.id);
+    expect(fixed).toBe(layaway.id);
 
     const movements = await runWithTenant(tenantId, () =>
       cashMovementDao.findBySession(session.id),

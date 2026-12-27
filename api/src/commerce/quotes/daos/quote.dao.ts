@@ -5,6 +5,9 @@ import { Quote } from "../entities/quote.entity.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 import { can, currentUserId } from "../../../identity/authz/access.js";
 import { containsPattern } from "../../../core/database/like-pattern.js";
+import { foldedPattern, foldedText } from "../../../core/database/folded-text.js";
+import { toStatusStats } from "../../../core/common/utils/status-stats.js";
+import type { StatusStats } from "../../../core/common/types/status-stats.types.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import type { QuoteFilters } from "../types/quote-page.types.js";
 
@@ -46,18 +49,32 @@ export class QuoteDao extends TenantScopedDao<Quote> {
   }
 
   async findPage(filters: QuoteFilters, request: PageRequest): Promise<Page<Quote>> {
+    const builder = this.filtered(filters);
+    if (filters.status) builder.andWhere("entity.status = :status", { status: filters.status });
+    return this.paginate(builder.orderBy("entity.createdAt", "DESC").addOrderBy("entity.id", "DESC"), request);
+  }
+
+  async countStats(filters: QuoteFilters): Promise<StatusStats> {
+    const rows = await this.filtered(filters)
+      .select("entity.status", "status")
+      .addSelect("COUNT(*)::int", "count")
+      .groupBy("entity.status")
+      .getRawMany<{ status: string; count: number }>();
+    return toStatusStats(rows);
+  }
+
+  private filtered(filters: QuoteFilters) {
     const builder = this.scoped();
     if (filters.branchId) builder.andWhere("entity.localId = :branchId", { branchId: filters.branchId });
     if (filters.customerId) builder.andWhere("entity.customerId = :customerId", { customerId: filters.customerId });
-    if (filters.status) builder.andWhere("entity.status = :status", { status: filters.status });
     if (filters.search) {
       builder.andWhere(
-        `(entity.customerName ILIKE :like OR CAST(entity.quoteNumber AS text) LIKE :like
-          OR (COALESCE(entity.brand, '') || ' ' || COALESCE(entity.model, '')) ILIKE :like)`,
-        { like: containsPattern(filters.search) },
+        `(${foldedText("entity.customerName")} LIKE :folded OR CAST(entity.quoteNumber AS text) LIKE :like
+          OR ${foldedText("COALESCE(entity.brand, '') || ' ' || COALESCE(entity.model, '')")} LIKE :folded)`,
+        { like: containsPattern(filters.search), folded: foldedPattern(filters.search) },
       );
     }
-    return this.paginate(builder.orderBy("entity.createdAt", "DESC").addOrderBy("entity.id", "DESC"), request);
+    return builder;
   }
 
   async findAllOrdered(branchId?: string | null): Promise<Quote[]> {

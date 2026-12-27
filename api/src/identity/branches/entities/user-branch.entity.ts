@@ -8,6 +8,7 @@ import { Branch } from "./branch.entity.js";
 // tiene filas). Exactamente una es la principal: es la sucursal activa del
 // usuario y no la puede cambiar.
 @Entity("user_branches")
+@Index("IDX_user_branches_branch_id", ["branchId"])
 @Index("IDX_user_branches_tenant", ["tenantId"])
 @Index("IDX_user_branches_user", ["userId"])
 @Index("UQ_user_branches_user_branch", ["userId", "branchId"], { unique: true })

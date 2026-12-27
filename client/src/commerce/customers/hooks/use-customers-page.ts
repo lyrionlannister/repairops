@@ -1,19 +1,16 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { useListParams } from "@common/hooks/use-list-params";
 import { useServerList } from "@common/hooks/use-server-list";
 import type { Customer, CustomerCreditFilter } from "../types/customers";
 import { parseCreditFilter } from "../utils/overdue";
 
 export const useCustomersPage = ({ remove }: { remove: (id: string) => Promise<boolean> }) => {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [searchParams] = useSearchParams();
-  const [creditFilter, setCreditFilter] = useState<CustomerCreditFilter>(() =>
-    parseCreditFilter(searchParams.get("credit")),
-  );
+  const { search, setSearch, param, setFilters, paging } = useListParams();
+  const creditFilter = parseCreditFilter(param("credit"));
 
   const list = useServerList<Customer>("/customers", {
-    search,
+    paging,
     filters: { credit: creditFilter === "all" ? undefined : creditFilter },
     errorText: "No pudimos cargar los clientes.",
   });
@@ -30,7 +27,8 @@ export const useCustomersPage = ({ remove }: { remove: (id: string) => Promise<b
     search,
     setSearch,
     creditFilter,
-    setCreditFilter,
+    setCreditFilter: (credit: CustomerCreditFilter) =>
+      setFilters({ credit: credit === "all" ? undefined : credit }),
     list,
     hasFilters: list.hasSearch || creditFilter !== "all",
     handleDelete,

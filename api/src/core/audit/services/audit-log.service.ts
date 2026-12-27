@@ -1,3 +1,4 @@
+import { logger } from "../../logging/logger.js";
 import { singleton } from "tsyringe";
 import { AuditLogDao } from "../daos/audit-log.dao.js";
 import { getCurrentTenantId, getRequestActor } from "../../tenancy/tenant-context.js";
@@ -47,6 +48,7 @@ export const AUDIT_ACTIONS = {
   AUTOMATION_N8N_EDITOR_URL_CHANGED: "automation.n8n_editor_url_changed",
   CUSTOMERS_DELETED: "customers.deleted",
   REPAIR_NOTES_DELETED: "repair_notes.deleted",
+  REPAIR_NOTES_DELIVERED_UNCOLLECTED: "repair_notes.delivered_uncollected",
   QUOTES_DELETED: "quotes.deleted",
   INVENTORY_DELETED: "inventory.deleted",
 } as const;
@@ -95,7 +97,7 @@ export class AuditLogService {
       });
     } catch (error) {
       // Best-effort pero visible: la operación sigue, el fallo no se traga.
-      console.error("[audit] No se pudo registrar el evento:", error);
+      logger.error("[audit] No se pudo registrar el evento", error);
       return;
     }
     if (AUTH_FAILURE_ACTIONS.includes(input.action) && input.actorEmail) {
@@ -114,19 +116,19 @@ export class AuditLogService {
         new Date(Date.now() - AUTH_FAILURE_WINDOW_MS),
       );
       if (failures >= AUTH_FAILURE_ALERT_THRESHOLD && failures % AUTH_FAILURE_ALERT_THRESHOLD === 0) {
-        console.error(
-          "[audit] ALERTA fallos de autenticación repetidos:",
-          JSON.stringify({
+        logger.error(
+          "[audit] ALERTA fallos de autenticación repetidos",
+          {
             event: "auth.login_failed_repeated",
             actorEmail,
             ip,
             failures,
             windowMinutes: AUTH_FAILURE_WINDOW_MS / 60000,
-          }),
+          },
         );
       }
     } catch (error) {
-      console.error("[audit] No se pudo evaluar la alerta de fallos de login:", error);
+      logger.error("[audit] No se pudo evaluar la alerta de fallos de login", error);
     }
   }
 

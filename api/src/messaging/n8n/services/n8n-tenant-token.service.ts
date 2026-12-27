@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton, inject } from "tsyringe";
 import { randomBytes } from "node:crypto";
 import { Repository } from "typeorm";
@@ -63,7 +64,7 @@ export class N8nTenantTokenService {
         if (headerTenantId !== row.tenantId) return null;
       }
       // Best-effort: que falle el touch no debe tumbar la llamada de n8n.
-      void this.tokenDao.touchLastUsed(row.id).catch(() => undefined);
+      void this.tokenDao.touchLastUsed(row.id).catch((error) => logger.warn("No se pudo registrar el uso del token de n8n", error));
       return { tenantId: row.tenantId, legacy: false };
     }
 

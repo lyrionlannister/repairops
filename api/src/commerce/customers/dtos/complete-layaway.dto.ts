@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { Type } from "class-transformer";
-import { ArrayMinSize, IsArray, IsIn, IsNotEmpty, IsNumber, IsString, Min, ValidateNested } from "class-validator";
+import { ArrayMinSize, IsArray, IsIn, IsNotEmpty, IsNumber, IsString, Min, ValidateNested, MaxLength } from "class-validator";
 import type { CashMovementMethod } from "../../cash/entities/cash-movement.entity.js";
 
 const PAYMENT_METHODS: CashMovementMethod[] = ["efectivo", "tarjeta", "transferencia"];
@@ -17,6 +17,7 @@ export class CompleteLayawayPaymentDto {
 export class CompleteLayawayDto {
   @IsNotEmpty({ message: "Sesión de caja requerida" })
   @IsString({ message: "Sesión de caja inválida" })
+  @MaxLength(64, { message: "Sesión de caja inválida" })
   cashSessionId!: string;
 
   @IsArray({ message: "Pagos deben ser una lista" })

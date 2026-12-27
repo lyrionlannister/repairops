@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, Unique } from "typeorm";
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, Unique, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Sale } from "../../inventory/entities/sale.entity.js";
 import type { CashMovementMethod } from "../../cash/entities/cash-movement.entity.js";
@@ -8,6 +8,8 @@ import { Branch } from "../../../identity/branches/entities/branch.entity.js";
 // FK real a Sale (db-schema-design item 4: destino unico y conocido). Sale
 // nunca se borra (SPEC-pos-sale-cycle.md), asi que no hace falta onDelete.
 @Entity("returns")
+@Check("CHK_returns_metodo_reembolso", `"metodo_reembolso" IN ('efectivo', 'tarjeta', 'transferencia')`)
+@Index("IDX_returns_id_venta", ["saleId"])
 @Unique(["tenantId", "returnNumber"])
 @Unique(["tenantId", "idempotencyKey"])
 @Index("IDX_returns_local", ["localId"])
@@ -63,6 +65,9 @@ export class Return extends BaseEntity {
   // devolucion" nunca produce una segunda Return.
   @Column({ type: "varchar", length: 100, nullable: true, name: "idempotency_key" })
   idempotencyKey!: string | null;
+
+  @Column({ type: "varchar", length: 64, nullable: true, name: "idempotency_hash" })
+  idempotencyHash?: string | null;
 
   @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;

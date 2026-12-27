@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApiClient } from "@common/hooks/use-api-client";
+import { useListParams } from "@common/hooks/use-list-params";
 import { useServerList } from "@common/hooks/use-server-list";
 import type { PriceListItem } from "../types/price-list";
 
@@ -15,13 +16,13 @@ export const usePriceListPage = ({
   const { apiClient } = useApiClient();
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(initialSuccessMessage ?? null);
-  const [search, setSearch] = useState("");
-  const [activeBrand, setActiveBrand] = useState(ALL_OPTION);
-  const [activeSupplierId, setActiveSupplierId] = useState(ALL_OPTION);
+  const { search, setSearch, param, setFilters, paging } = useListParams();
+  const activeBrand = param("brand") ?? ALL_OPTION;
+  const activeSupplierId = param("supplierId") ?? ALL_OPTION;
   const [brands, setBrands] = useState<string[]>([]);
 
   const list = useServerList<PriceListItem>("/price-list", {
-    search,
+    paging,
     filters: { brand: activeBrand || undefined, supplierId: activeSupplierId || undefined },
     errorText: "No pudimos cargar la lista de precios.",
   });
@@ -61,9 +62,9 @@ export const usePriceListPage = ({
     search,
     setSearch,
     activeBrand,
-    setActiveBrand,
+    setActiveBrand: (brand: string) => setFilters({ brand }),
     activeSupplierId,
-    setActiveSupplierId,
+    setActiveSupplierId: (supplierId: string) => setFilters({ supplierId }),
     brands,
     hasFilters: list.hasSearch || Boolean(activeBrand) || Boolean(activeSupplierId),
     handleDelete,

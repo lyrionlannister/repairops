@@ -2,6 +2,7 @@ import type { FC } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Combobox } from "@ui/combobox/combobox";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { TextArea } from "@ui/textarea/textarea";
 import { Button } from "@ui/button/button";
@@ -41,7 +42,7 @@ export const RepairNoteDeviceSection: FC<RepairNoteDeviceSectionProps> = ({
           )}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
+          <Field>
             <Label className="text-gray-500">
               Marca <span className="text-red-500">*</span>
             </Label>
@@ -53,8 +54,8 @@ export const RepairNoteDeviceSection: FC<RepairNoteDeviceSectionProps> = ({
               options={knownBrands}
               disabled={saving}
             />
-          </div>
-          <div>
+          </Field>
+          <Field>
             <Label className="text-gray-500">
               Modelo <span className="text-red-500">*</span>
             </Label>
@@ -65,8 +66,8 @@ export const RepairNoteDeviceSection: FC<RepairNoteDeviceSectionProps> = ({
               onChange={(e) => onDeviceChange(index, { model: e.target.value })}
               disabled={saving}
             />
-          </div>
-          <div className="sm:col-span-2">
+          </Field>
+          <Field className="sm:col-span-2">
             <Label className="text-gray-500">
               Falla reportada <span className="text-red-500">*</span>
             </Label>
@@ -79,15 +80,15 @@ export const RepairNoteDeviceSection: FC<RepairNoteDeviceSectionProps> = ({
               disabled={saving}
               className="mt-1.5"
             />
-          </div>
-          <div className="sm:col-span-2">
+          </Field>
+          <Field group className="sm:col-span-2">
             <Label className="text-gray-500">Tipo de servicio</Label>
             <ServiceTypeMultiSelect
               value={device.serviceTypeIds}
               onChange={(serviceTypeIds) => onDeviceChange(index, { serviceTypeIds })}
               disabled={saving}
             />
-          </div>
+          </Field>
           <div className="sm:col-span-2">
             <CheckboxField
               label="Equipo apagado"

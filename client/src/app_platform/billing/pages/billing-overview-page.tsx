@@ -28,7 +28,7 @@ export const BillingOverviewPage: React.FC = () => {
         <p className="p-10 text-center text-sm text-gray-500 dark:text-gray-400">Cargando...</p>
       ) : error || !overview ? (
         <div className="flex flex-col items-center justify-center gap-4 p-10 text-center">
-          <p className="text-sm text-error-500">{error ?? "No se pudo cargar el panel"}</p>
+          <p role="alert" className="text-sm text-error-500">{error ?? "No se pudo cargar el panel"}</p>
           <Button variant="secondary" onClick={() => fetchOverview()}>
             Reintentar
           </Button>

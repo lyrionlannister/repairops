@@ -1,3 +1,4 @@
+import { logger } from "../../core/logging/logger.js";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { runWithTenant } from "../../core/tenancy/tenant-context.js";
 import type { N8nTenantTokenService } from "./services/n8n-tenant-token.service.js";
@@ -31,7 +32,7 @@ export function createRequireN8nTenantToken(service: N8nTenantTokenService): Req
           return;
         }
         if (resolution.legacy) {
-          console.warn(
+          logger.warn(
             "[n8n] Token global legacy aceptado (N8N_LEGACY_GLOBAL_TOKEN=true): " +
               "genera el token por tenant y apaga la ventana de migración.",
           );

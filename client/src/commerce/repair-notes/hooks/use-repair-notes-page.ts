@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import { NEXT_STATUS } from "./use-repair-notes";
 import { useRepairNoteDelivery } from "./use-repair-note-delivery";
-import type { RepairNoteRecord, RepairNoteStatus, RepairNoteStatusFilter } from "../types/repair-notes";
-import { STATUS_FILTERS } from "../utils/status-filter";
+import type { RepairNoteRecord, RepairNoteStatus } from "../types/repair-notes";
 import { useRepairNotesList } from "./use-repair-notes-list";
 export const useRepairNotesPage = ({
   deleteNote,
@@ -15,13 +13,7 @@ export const useRepairNotesPage = ({
   cancelNote: (id: string) => Promise<RepairNoteRecord | null>;
   changeStatus: (id: string, status: RepairNoteStatus) => Promise<RepairNoteRecord | null>;
 }) => {
-  const [search, setSearch] = useState("");
-  const [searchParams] = useSearchParams();
-  const [statusFilter, setStatusFilter] = useState<RepairNoteStatusFilter>(() => {
-    const fromUrl = searchParams.get("status");
-    return STATUS_FILTERS.find((f) => f === fromUrl) ?? "all";
-  });
-  const list = useRepairNotesList(search, statusFilter);
+  const { list, ...filters } = useRepairNotesList();
   const refetch = () => void list.refetch();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -69,16 +61,17 @@ export const useRepairNotesPage = ({
       return;
     }
     setAdvancingId(note.id);
-    if (await changeStatus(note.id, next.status)) refetch();
+    const updated = await changeStatus(note.id, next.status);
+    if (updated) {
+      list.setItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      refetch();
+    }
     setAdvancingId(null);
   };
 
   return {
     list,
-    search,
-    setSearch,
-    statusFilter,
-    setStatusFilter,
+    ...filters,
     deletingId,
     cancellingId,
     confirmDeleteId,

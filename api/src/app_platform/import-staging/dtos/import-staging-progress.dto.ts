@@ -1,13 +1,15 @@
 import "reflect-metadata";
-import { IsInt, IsNotEmpty, IsString, Min } from "class-validator";
+import { IsInt, IsNotEmpty, IsString, Min, MaxLength } from "class-validator";
 
 export class ImportStagingProgressDto {
   @IsNotEmpty({ message: "Taller requerido" })
   @IsString({ message: "Taller inválido" })
+  @MaxLength(64, { message: "Taller inválido" })
   tenantId!: string;
 
   @IsNotEmpty({ message: "Importación requerida" })
   @IsString({ message: "Importación inválida" })
+  @MaxLength(64, { message: "Importación inválida" })
   importId!: string;
 
   @IsInt({ message: "Total de bloques debe ser un entero" })

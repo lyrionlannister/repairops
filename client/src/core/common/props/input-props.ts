@@ -17,4 +17,5 @@ export interface InputProps {
   autoComplete?: string;
   inputMode?: "text" | "numeric";
   maxLength?: number;
+  ariaLabel?: string;
 }

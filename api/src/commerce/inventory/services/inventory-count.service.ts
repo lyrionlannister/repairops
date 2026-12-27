@@ -1,4 +1,6 @@
 import { singleton } from "tsyringe";
+import { In, IsNull, Not } from "typeorm";
+import { lockInventoryItems } from "../utils/lock-inventory-items.js";
 import { isUniqueViolation } from "../../../core/database/unique-violation.js";
 import { currentUserId } from "../../../identity/authz/access.js";
 import { InventoryItem } from "../entities/inventory-item.entity.js";
@@ -13,6 +15,9 @@ import { InventoryCountItem } from "../entities/inventory-count-item.entity.js";
 import { InventoryService } from "./inventory.service.js";
 import { LocalService } from "../../../app_platform/local/services/local.service.js";
 import { BusinessError } from "../../../core/http/business-error.js";
+
+// Postgres admite 65 535 parámetros por consulta: un inventario grande no cabe en un solo INSERT.
+const LINES_PER_INSERT = 1000;
 
 export class InventoryCountCloseBlockedError extends Error {
   constructor(public readonly missingReasonItemIds: string[]) {
@@ -34,6 +39,10 @@ export class InventoryCountService {
 
   async getById(id: string): Promise<InventoryCount | null> {
     return this.countDao.findById(id);
+  }
+
+  async getOpenByBranch(branchId: string): Promise<InventoryCount | null> {
+    return this.countDao.findOpenByBranch(branchId);
   }
 
   async getItems(
@@ -72,17 +81,17 @@ export class InventoryCountService {
       });
       const savedCount = await manager.save(count);
 
-      for (const item of items) {
-        const countItem = manager.create(InventoryCountItem, {
+      const lines = items.map((item) =>
+        manager.create(InventoryCountItem, {
           tenantId,
           countId: savedCount.id,
           inventoryItemId: item.id,
           countedQuantity: null,
           reason: null,
           appliedMovementId: null,
-        });
-        await manager.save(countItem);
-      }
+        }),
+      );
+      await manager.save(lines, { chunk: LINES_PER_INSERT });
 
       return savedCount;
     }).catch((error: unknown) => {
@@ -94,17 +103,18 @@ export class InventoryCountService {
   }
 
   async setCounted(
+    countId: string,
     countItemId: string,
     countedQuantity: number,
     reason?: string | null,
   ): Promise<InventoryCountItem> {
+    const count = await this.countDao.findById(countId);
+    if (!count) throw new BusinessError("Conteo no encontrado", 404);
     const countItem = await this.countItemDao.findById(countItemId);
-    if (!countItem) throw new BusinessError("Línea de conteo no encontrada");
-
-    const count = await this.countDao.findById(countItem.countId);
-    if (!count || count.status !== "open") {
-      throw new BusinessError("El conteo ya está cerrado");
+    if (!countItem || countItem.countId !== count.id) {
+      throw new BusinessError("Línea de conteo no encontrada", 404);
     }
+    if (count.status !== "open") throw new BusinessError("El conteo ya está cerrado");
 
     const updated = await this.countItemDao.update(countItemId, {
       countedQuantity,
@@ -122,7 +132,7 @@ export class InventoryCountService {
   // diferencias se calculan ahí mismo contra el stock vigente.
   async close(countId: string): Promise<InventoryCount> {
     const count = await this.countDao.findById(countId);
-    if (!count) throw new BusinessError("Conteo no encontrado");
+    if (!count) throw new BusinessError("Conteo no encontrado", 404);
     if (count.status !== "open") throw new BusinessError("El conteo ya está cerrado");
     const tenantId = getCurrentTenantId();
 
@@ -136,18 +146,24 @@ export class InventoryCountService {
       if (!claimed.affected) throw new BusinessError("El conteo ya está cerrado");
 
       const items = await manager.find(InventoryCountItem, {
-        where: { countId: count.id, tenantId },
+        where: { countId: count.id, tenantId, countedQuantity: Not(IsNull()) },
       });
+      await lockInventoryItems(manager, items.map((countItem) => countItem.inventoryItemId));
+      const stock = new Map(
+        (
+          await manager.find(InventoryItem, {
+            select: { id: true, quantityOnHand: true },
+            where: { id: In(items.map((countItem) => countItem.inventoryItemId)), tenantId },
+          })
+        ).map((item) => [item.id, item.quantityOnHand]),
+      );
       const toAdjust: Array<{ countItem: InventoryCountItem; delta: number }> = [];
       const missingReason: string[] = [];
       for (const countItem of items) {
         if (countItem.countedQuantity === null) continue;
-        const item = await manager.findOneBy(InventoryItem, {
-          id: countItem.inventoryItemId,
-          tenantId,
-        });
-        if (!item) continue;
-        const delta = countItem.countedQuantity - item.quantityOnHand;
+        const onHand = stock.get(countItem.inventoryItemId);
+        if (onHand === undefined) continue;
+        const delta = countItem.countedQuantity - onHand;
         if (delta === 0) continue;
         if (!countItem.reason) missingReason.push(countItem.id);
         else toAdjust.push({ countItem, delta });
@@ -161,7 +177,7 @@ export class InventoryCountService {
           quantity: delta,
           reason: countItem.reason,
           relatedEntityType: "count",
-          relatedEntityId: countItem.id,
+          relatedEntityId: count.id,
         });
         await manager.update(InventoryCountItem, countItem.id, { appliedMovementId: movement.id });
       }

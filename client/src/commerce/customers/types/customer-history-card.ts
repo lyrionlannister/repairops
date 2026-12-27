@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import type { RecordView } from "@common/types/record-view";
 
-export type Tab = "notes" | "sales" | "layaways";
+export type CustomerTab = "notes" | "debts" | "payments" | "sales" | "layaways" | "profile";
 
 export interface HistoryRow {
   key: string;
   href: string;
   title: string;
-  cells: ReactNode[];
+  subtitle: string;
+  amount: string;
+  badge?: RecordView["badge"];
 }

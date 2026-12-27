@@ -1,4 +1,4 @@
-import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from "class-validator";
+import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, MaxLength } from "class-validator";
 import { InventoryItemKind } from "../entities/inventory-item.entity.js";
 
 const KINDS: InventoryItemKind[] = ["accessory", "part", "device"];
@@ -6,18 +6,22 @@ const KINDS: InventoryItemKind[] = ["accessory", "part", "device"];
 export class CreateInventoryItemDto {
   @IsNotEmpty({ message: "Sucursal requerida" })
   @IsString({ message: "Sucursal inválida" })
+  @MaxLength(64, { message: "Sucursal inválida" })
   localId!: string;
 
   @IsNotEmpty({ message: "Nombre requerido" })
   @IsString({ message: "Nombre debe ser texto" })
+  @MaxLength(255, { message: "Nombre admite hasta 255 caracteres" })
   name!: string;
 
   @IsOptional()
   @IsString({ message: "SKU debe ser texto" })
+  @MaxLength(100, { message: "SKU admite hasta 100 caracteres" })
   sku?: string;
 
   @IsOptional()
   @IsString({ message: "Proveedor inválido" })
+  @MaxLength(64, { message: "Proveedor inválido" })
   supplierId?: string;
 
   @IsIn(KINDS, { message: "Tipo inválido" })

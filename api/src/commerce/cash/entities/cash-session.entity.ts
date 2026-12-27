@@ -1,4 +1,4 @@
-import { Entity, Column, CreateDateColumn, ManyToOne, JoinColumn, Index, Unique } from "typeorm";
+import { Entity, Column, CreateDateColumn, ManyToOne, JoinColumn, Index, Unique, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { Branch } from "../../../identity/branches/entities/branch.entity.js";
@@ -6,6 +6,7 @@ import { Branch } from "../../../identity/branches/entities/branch.entity.js";
 export type CashSessionStatus = "open" | "closed";
 
 @Entity("cash_sessions")
+@Check("CHK_cash_sessions_estado", `"estado" IN ('open', 'closed')`)
 @Index("IDX_cash_sessions_tenant", ["tenantId"])
 @Index("IDX_cash_sessions_local", ["localId"])
 @Index("IDX_cash_sessions_tenant_closed", ["tenantId", "closedAt"])

@@ -31,7 +31,7 @@ describe("sendError", () => {
     const res = makeRes();
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     sendError(res, new Error("JWT secret is missing: use config.jwtSecret"), 400);
-    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({
       error: "Ocurrió un error inesperado. Intenta de nuevo.",
     });

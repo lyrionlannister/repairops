@@ -4,6 +4,7 @@ import { repositoryToken } from "../../../core/di/repository-token.js";
 import { Sale } from "../entities/sale.entity.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 import { containsPattern } from "../../../core/database/like-pattern.js";
+import { foldedPattern, foldedText } from "../../../core/database/folded-text.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
 import type { SaleFilters, SaleStats } from "../types/sale-page.types.js";
 import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js";
@@ -49,14 +50,15 @@ export class SaleDao extends TenantScopedDao<Sale> {
     if (filters.saleNumber !== undefined) {
       builder.andWhere("entity.saleNumber = :saleNumber", { saleNumber: filters.saleNumber });
     }
-    if (filters.currentMonthIn) {
+    if (filters.since) {
       builder.andWhere(
-        "(entity.fecha_creacion AT TIME ZONE 'UTC' AT TIME ZONE :tz) >= date_trunc('month', now() AT TIME ZONE :tz)",
-        { tz: filters.currentMonthIn },
+        "(entity.fecha_creacion AT TIME ZONE 'UTC' AT TIME ZONE :tz) >= date_trunc(:unit, now() AT TIME ZONE :tz)",
+        { unit: filters.since.unit, tz: filters.since.timeZone },
       );
     }
     if (filters.search) {
-      builder.andWhere("(entity.customerName ILIKE :like OR CAST(entity.saleNumber AS text) LIKE :like)", {
+      builder.andWhere(`(${foldedText("entity.customerName")} LIKE :folded OR CAST(entity.saleNumber AS text) LIKE :like)`, {
+        folded: foldedPattern(filters.search),
         like: containsPattern(filters.search),
       });
     }

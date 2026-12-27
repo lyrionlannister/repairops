@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { WhatsappTemplateStatusDao } from "../daos/whatsapp-template-status.dao.js";
 import { WhatsappTenantTemplateDao } from "../daos/whatsapp-tenant-template.dao.js";
@@ -20,7 +21,7 @@ export class WhatsappTemplateEventService {
   async apply(event: WhatsappTemplateEvent): Promise<void> {
     const status = await this.whatsappTemplateStatusDao.findByMetaTemplateId(event.wabaId, event.metaTemplateId);
     if (!status) {
-      console.warn("Aviso de plantilla de WhatsApp desconocida", { wabaId: event.wabaId, metaTemplateId: event.metaTemplateId });
+      logger.warn("Aviso de plantilla de WhatsApp desconocida", { wabaId: event.wabaId, metaTemplateId: event.metaTemplateId });
       return;
     }
     if (event.kind === "quality") {
@@ -38,7 +39,7 @@ export class WhatsappTemplateEventService {
     }
     const next = toTemplateStatus(event.event);
     if (!next) {
-      console.warn("Estado de plantilla de WhatsApp no reconocido", { event: event.event });
+      logger.warn("Estado de plantilla de WhatsApp no reconocido", { event: event.event });
       return;
     }
     await this.whatsappTemplateStatusDao.updateFields(status.id, {

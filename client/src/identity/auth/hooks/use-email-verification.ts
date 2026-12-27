@@ -1,11 +1,10 @@
+import type { EmailVerificationStatus } from "../types/email-verification";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useApiClient } from "../../../core/common/hooks/use-api-client";
 import { AUTH_REDIRECT_DELAY_MS } from "../constants/auth.constants";
 import type { ResendVerificationResponse, VerifyEmailResponse } from "../types/email-verification";
 import { apiErrorText } from "@common/utils/api-error";
-
-type Status = "idle" | "verifying" | "verified" | "error";
 
 export const useEmailVerification = () => {
   const [searchParams] = useSearchParams();
@@ -30,7 +29,7 @@ export const useEmailVerification = () => {
       return "";
     }
   });
-  const [status, setStatus] = useState<Status>("idle");
+  const [status, setStatus] = useState<EmailVerificationStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);

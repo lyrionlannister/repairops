@@ -110,7 +110,7 @@ export const useSubscriptionPage = () => {
     setSaving(true);
     setError(null);
     try {
-      const token = await tokenizeCard(acceptance.apiUrl, acceptance.publicKey, card);
+      const token = await tokenizeCard(acceptance, card);
       const response = await apiClient("/billing/wompi/payment-source", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

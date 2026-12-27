@@ -116,7 +116,7 @@ export const RolesPage: FC = () => {
                 name="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar rol"
+                ariaLabel="Buscar rol" placeholder="Buscar rol"
                 className="pl-9"
               />
             </div>

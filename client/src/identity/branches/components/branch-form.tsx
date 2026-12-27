@@ -2,6 +2,7 @@ import type { FC } from "react";
 
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import type { BranchFormProps } from "../props/branch-form-props";
 
@@ -18,7 +19,7 @@ export const BranchForm: FC<BranchFormProps> = ({
     onSubmit={onSubmit}
     className="space-y-4 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
   >
-    <div>
+    <Field>
       <Label className="text-gray-500">Nombre</Label>
       <Input
         name="name"
@@ -28,9 +29,9 @@ export const BranchForm: FC<BranchFormProps> = ({
         required
         disabled={loading}
       />
-    </div>
+    </Field>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">Dirección</Label>
       <Input
         name="address"
@@ -39,9 +40,9 @@ export const BranchForm: FC<BranchFormProps> = ({
         placeholder="Calle y número"
         disabled={loading}
       />
-    </div>
+    </Field>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">Teléfono</Label>
       <Input
         name="phone"
@@ -50,7 +51,7 @@ export const BranchForm: FC<BranchFormProps> = ({
         placeholder="Ej. 833 123 4567"
         disabled={loading}
       />
-    </div>
+    </Field>
 
     <div className="flex justify-end gap-2 pt-1">
       <Button type="button" variant="outline" onClick={onCancel}>

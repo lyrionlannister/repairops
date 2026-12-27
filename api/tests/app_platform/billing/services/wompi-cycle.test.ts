@@ -693,6 +693,17 @@ describe("Ciclo de cobro de Wompi (Postgres real)", () => {
       expect(await charges(tenantId)).toHaveLength(1);
     });
 
+    it("entrega la llave de cifrado junto con los términos: el navegador no puede pedirla", async () => {
+      const { tenantId } = await coTenant();
+      const acceptance = await runWithTenant(tenantId, () => payments.acceptance());
+      expect(acceptance).toMatchObject({
+        tokenizationKey: "llave-de-cifrado",
+        acceptanceToken: "acc_test",
+        apiUrl: expect.stringContaining("wompi.co"),
+      });
+      expect(JSON.stringify(acceptance)).not.toContain("prv_");
+    });
+
     it("el intento de otro taller no existe", async () => {
       const a = await coTenant();
       const b = await coTenant();

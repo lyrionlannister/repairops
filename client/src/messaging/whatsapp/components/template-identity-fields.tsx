@@ -1,5 +1,6 @@
 import type { FC } from "react";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { CATEGORY_OPTIONS } from "../utils/format";
@@ -8,7 +9,7 @@ import type { TemplateIdentityFieldsProps } from "../props/template-editor-field
 
 export const TemplateIdentityFields: FC<TemplateIdentityFieldsProps> = ({ form, setField, disabled, locked }) => (
   <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-    <div>
+    <Field>
       <Label>Clave interna</Label>
       <Input
         value={form.key}
@@ -17,8 +18,8 @@ export const TemplateIdentityFields: FC<TemplateIdentityFieldsProps> = ({ form, 
         required
         hint="Minúsculas, números y guion bajo. Ej. aviso_listo"
       />
-    </div>
-    <div>
+    </Field>
+    <Field>
       <Label>Nombre en Meta</Label>
       <Input
         value={form.metaName}
@@ -27,8 +28,8 @@ export const TemplateIdentityFields: FC<TemplateIdentityFieldsProps> = ({ form, 
         required
         hint="Meta identifica la plantilla por nombre e idioma; no se puede cambiar después"
       />
-    </div>
-    <div>
+    </Field>
+    <Field>
       <Label>Categoría</Label>
       <Select
         value={form.category}
@@ -36,8 +37,8 @@ export const TemplateIdentityFields: FC<TemplateIdentityFieldsProps> = ({ form, 
         options={CATEGORY_OPTIONS}
         disabled={disabled || locked}
       />
-    </div>
-    <div>
+    </Field>
+    <Field>
       <Label>Idioma</Label>
       <Input
         value={form.language}
@@ -46,6 +47,6 @@ export const TemplateIdentityFields: FC<TemplateIdentityFieldsProps> = ({ form, 
         required
         hint="Código de Meta, ej. es_MX, es, en_US"
       />
-    </div>
+    </Field>
   </div>
 );

@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { Request, Response } from "express";
 import { plainToInstance } from "class-transformer";
@@ -96,7 +97,7 @@ export class ImportStagingController {
           internalToken,
         });
       } catch (error) {
-        console.error("[import-staging] Error disparando workflow n8n:", error);
+        logger.error("[import-staging] Error disparando workflow n8n", error);
         await this.service.discard(importId);
         res
           .status(502)
@@ -177,7 +178,7 @@ export class ImportStagingController {
           res.write(`: keep-alive\n\n`);
         }
       } catch (error) {
-        console.error("[import-staging] Error en stream de progreso:", error);
+        logger.error("[import-staging] Error en stream de progreso", error);
         clearInterval(interval);
         res.end();
       }

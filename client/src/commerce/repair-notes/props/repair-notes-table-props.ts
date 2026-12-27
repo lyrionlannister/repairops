@@ -4,6 +4,8 @@ export interface RepairNotesTableProps {
   loading: boolean;
   error: string | null;
   hasFilters: boolean;
+  // Ausente cuando ya se muestran todas.
+  onShowAll?: () => void;
   pageItems: RepairNoteRecord[];
   canEditNotes: boolean;
   canCreateNotes: boolean;

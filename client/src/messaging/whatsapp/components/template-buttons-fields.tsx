@@ -2,7 +2,6 @@ import type { FC } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
-import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { BUTTON_KIND_OPTIONS, EMPTY_BUTTON, MAX_TEMPLATE_BUTTONS, namedParams } from "../utils/template-editor";
 import type { TemplateButtonForm, TemplateButtonKind } from "../types/template-editor";
@@ -15,7 +14,7 @@ export const TemplateButtonsFields: FC<TemplateEditorFieldsProps> = ({ form, set
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <Label>Botones</Label>
+        <p className="text-sm font-medium text-gray-700 dark:text-gray-400">Botones</p>
         <Button
           type="button"
           variant="outline"
@@ -35,6 +34,7 @@ export const TemplateButtonsFields: FC<TemplateEditorFieldsProps> = ({ form, set
                 value={button.type}
                 onChange={(value) => update(index, { type: value as TemplateButtonKind })}
                 options={BUTTON_KIND_OPTIONS}
+                label={`Tipo del botón ${index + 1}`}
                 disabled={disabled}
               />
             </div>
@@ -49,12 +49,12 @@ export const TemplateButtonsFields: FC<TemplateEditorFieldsProps> = ({ form, set
             </button>
           </div>
           {button.type !== "COPY_CODE" && (
-            <Input placeholder="Texto del botón" value={button.text} onChange={(e) => update(index, { text: e.target.value })} disabled={disabled} required hint="Hasta 25 caracteres" />
+            <Input placeholder="Texto del botón" ariaLabel={`Texto del botón ${index + 1}`} value={button.text} onChange={(e) => update(index, { text: e.target.value })} disabled={disabled} required hint="Hasta 25 caracteres" />
           )}
           {button.type === "URL" && (
             <>
               <Input
-                placeholder="https://..."
+                placeholder="https://..." ariaLabel={`URL del botón ${index + 1}`}
                 value={button.url}
                 onChange={(e) => update(index, { url: e.target.value })}
                 disabled={disabled}
@@ -62,16 +62,16 @@ export const TemplateButtonsFields: FC<TemplateEditorFieldsProps> = ({ form, set
                 hint={`Puede terminar en {{1}}; al enviar se completa con la variable boton_${index + 1}`}
               />
               {namedParams(button.url).length > 0 && (
-                <Input placeholder="URL de ejemplo completa" value={button.urlExample} onChange={(e) => update(index, { urlExample: e.target.value })} disabled={disabled} required />
+                <Input placeholder="URL de ejemplo completa" ariaLabel={`URL de ejemplo completa ${index + 1}`} value={button.urlExample} onChange={(e) => update(index, { urlExample: e.target.value })} disabled={disabled} required />
               )}
             </>
           )}
           {button.type === "PHONE_NUMBER" && (
-            <Input placeholder="+5215512345678" value={button.phoneNumber} onChange={(e) => update(index, { phoneNumber: e.target.value })} disabled={disabled} required />
+            <Input placeholder="+5215512345678" ariaLabel={`Teléfono del botón ${index + 1}`} value={button.phoneNumber} onChange={(e) => update(index, { phoneNumber: e.target.value })} disabled={disabled} required />
           )}
           {button.type === "COPY_CODE" && (
             <Input
-              placeholder="Código de ejemplo"
+              placeholder="Código de ejemplo" ariaLabel={`Código de ejemplo ${index + 1}`}
               value={button.code}
               onChange={(e) => update(index, { code: e.target.value })}
               disabled={disabled}

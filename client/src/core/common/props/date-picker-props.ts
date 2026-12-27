@@ -6,4 +6,5 @@ export interface DatePickerProps {
   className?: string;
   disabled?: boolean;
   required?: boolean;
+  ariaLabel?: string;
 }

@@ -2,6 +2,7 @@ import type { FC } from "react";
 
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Modal } from "@ui/modal/modal";
 
@@ -16,7 +17,7 @@ export const ConnectAccountModal: FC<ConnectAccountModalProps> = ({
   connecting,
   onSubmit,
 }) => (
-  <Modal isOpen={isOpen} onClose={onClose} className="mx-4 max-w-lg p-6 sm:p-8">
+  <Modal label="Conectar cuenta propia" isOpen={isOpen} onClose={onClose} className="mx-4 max-w-lg p-6 sm:p-8">
     <h2 className="mb-2 text-lg font-semibold text-gray-800 dark:text-gray-100">
       Conectar cuenta propia
     </h2>
@@ -30,7 +31,7 @@ export const ConnectAccountModal: FC<ConnectAccountModalProps> = ({
     </div>
     <form onSubmit={onSubmit} className="space-y-4">
       {CONNECT_ACCOUNT_FIELDS.map((field) => (
-        <div key={field.key}>
+        <Field key={field.key}>
           <Label className="text-gray-500">{field.label}</Label>
           <Input
             type={field.secret ? "password" : "text"}
@@ -40,7 +41,7 @@ export const ConnectAccountModal: FC<ConnectAccountModalProps> = ({
             required
             disabled={connecting}
           />
-        </div>
+        </Field>
       ))}
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" onClick={onClose} disabled={connecting}>

@@ -1,13 +1,16 @@
 import { useNavigate } from "react-router";
-import { Plus, PackageCheck, Ban, Search } from "lucide-react";
+import { Plus, PackageCheck, Ban } from "lucide-react";
 import { useLayawaysPage } from "../hooks/use-layaways-page";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { Alert } from "@ui/alert/alert";
 import { Modal } from "@ui/modal/modal";
 import { ConfirmModal } from "@ui/modal/confirm-modal";
+import { FilterChips } from "@ui/list/filter-chips";
+import { ListToolbar } from "@ui/list/list-toolbar";
 import { DataTable } from "@ui/table/data-table";
 import { PageShell } from "@common/components/page-shell/page-shell";
 import {
@@ -18,10 +21,10 @@ import {
   expiryHint,
   formatDate,
   formatMoney,
-  LAYAWAY_STATUS_FILTER_OPTIONS,
 } from "../utils/format";
 import { Badge } from "@ui/badge/badge";
-import type { LayawayMethod, LayawayStatusFilter } from "../types/layaways";
+import { toLayawayRecord } from "../utils/layaway-record";
+import type { LayawayMethod } from "../types/layaways";
 export const LayawaysPage: React.FC = () => {
   const navigate = useNavigate();
   const {
@@ -31,9 +34,10 @@ export const LayawaysPage: React.FC = () => {
     setSearch,
     statusFilter,
     setStatusFilter,
+    statusOptions,
     hasFilters,
-    completingId,
-    setCompletingId,
+    isCompleting,
+    closeCompleteModal,
     completeAmount,
     setCompleteAmount,
     completeMethod,
@@ -67,26 +71,16 @@ export const LayawaysPage: React.FC = () => {
           message="Abre una sesión de caja en Caja antes de completar un apartado."
         />
       )}
-      <div className="shrink-0 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-gray-400" />
-            <Input
-              name="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por cliente"
-              className="pl-9"
-            />
-          </div>
-          <Select
-            value={statusFilter}
-            onChange={(value) => setStatusFilter(value as LayawayStatusFilter)}
-            options={LAYAWAY_STATUS_FILTER_OPTIONS}
-            className="w-full sm:w-56"
-          />
-        </div>
-      </div>
+      <ListToolbar
+        search={{ value: search, onChange: setSearch, placeholder: "Buscar por cliente" }}
+      >
+        <FilterChips
+          label="Filtrar por estado"
+          options={statusOptions}
+          value={statusFilter}
+          onChange={setStatusFilter}
+        />
+      </ListToolbar>
 
       <DataTable
         loading={list.loading}
@@ -119,6 +113,9 @@ export const LayawaysPage: React.FC = () => {
           onPageChange: list.setPage,
           onPageSizeChange: list.setPageSize,
         }}
+        records={list.items.map((layaway) =>
+          toLayawayRecord(layaway, { onComplete: openCompleteModal, onRequestCancel: setCancelId }),
+        )}
         className="min-w-160"
         colgroup={
           <colgroup>
@@ -174,7 +171,7 @@ export const LayawaysPage: React.FC = () => {
                   <div className="flex items-center justify-end gap-1">
                     <button
                       onClick={() => openCompleteModal(l)}
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600"
+                      className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600"
                       title="Completar"
                       aria-label="Completar"
                     >
@@ -182,7 +179,7 @@ export const LayawaysPage: React.FC = () => {
                     </button>
                     <button
                       onClick={() => setCancelId(l.id)}
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500"
+                      className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-red-50 hover:text-red-500"
                       title="Cancelar"
                       aria-label="Cancelar"
                     >
@@ -196,9 +193,9 @@ export const LayawaysPage: React.FC = () => {
         </tbody>
       </DataTable>
 
-      <Modal
-        isOpen={Boolean(completingId)}
-        onClose={() => setCompletingId(null)}
+      <Modal label="Completar apartado"
+        isOpen={isCompleting}
+        onClose={closeCompleteModal}
         className="max-w-md p-6"
       >
         <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
@@ -208,28 +205,28 @@ export const LayawaysPage: React.FC = () => {
           Registra el pago del saldo restante.
         </p>
         <div className="mt-4 space-y-3">
-          <div>
+          <Field>
             <Label className="text-gray-500">Monto</Label>
             <Input
               type="number"
               value={completeAmount}
               onChange={(e) => setCompleteAmount(e.target.value)}
             />
-          </div>
-          <div>
+          </Field>
+          <Field>
             <Label className="text-gray-500">Método</Label>
             <Select
               value={completeMethod}
               onChange={(value) => setCompleteMethod(value as LayawayMethod)}
               options={Object.entries(METHOD_LABELS).map(([value, label]) => ({ value, label }))}
             />
-          </div>
+          </Field>
         </div>
         <div className="mt-6 flex justify-end gap-2">
           <Button
             type="button"
             variant="outline"
-            onClick={() => setCompletingId(null)}
+            onClick={closeCompleteModal}
             disabled={saving}
           >
             Cancelar

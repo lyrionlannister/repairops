@@ -93,7 +93,7 @@ export const ResetPasswordForm: FC = () => {
                 />
               </div>
               {error && (
-                <p className="text-sm text-error-500">
+                <p role="alert" className="text-sm text-error-500">
                   {error}{" "}
                   <Link to="/identity/forgot-password" className="underline">
                     Pedir un enlace nuevo

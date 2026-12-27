@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { createHash } from "node:crypto";
 import { singleton, inject } from "tsyringe";
 import { MEDIA_STORAGE, type MediaStorage } from "../storage/media-storage.js";
@@ -55,17 +56,17 @@ export class ChatMediaService {
       const mime = baseMime(info.mimeType);
       const extension = MIME_EXTENSIONS[mime];
       if (!extension) {
-        console.warn("Archivo de WhatsApp con tipo no permitido, se registra sin archivo", { mime });
+        logger.warn("Archivo de WhatsApp con tipo no permitido, se registra sin archivo", { mime });
         return null;
       }
       if (info.fileSize !== null && info.fileSize > MAX_MEDIA_BYTES) {
-        console.warn("Archivo de WhatsApp demasiado grande, se registra sin archivo", { size: info.fileSize });
+        logger.warn("Archivo de WhatsApp demasiado grande, se registra sin archivo", { size: info.fileSize });
         return null;
       }
 
       const body = await downloadMedia(info.url, input.accessToken, MAX_MEDIA_BYTES);
       if (info.sha256 && createHash("sha256").update(body).digest("hex") !== info.sha256.toLowerCase()) {
-        console.warn("Archivo de WhatsApp con sha256 distinto al informado por Meta, se descarta");
+        logger.warn("Archivo de WhatsApp con sha256 distinto al informado por Meta, se descarta");
         return null;
       }
 
@@ -74,7 +75,7 @@ export class ChatMediaService {
       await this.storage.put(mediaKey, body, mime);
       return { mediaKey, mediaMime: mime, mediaSize: body.length };
     } catch (error) {
-      console.error("No se pudo guardar el archivo de WhatsApp:", error instanceof Error ? error.message : "error desconocido");
+      logger.error("No se pudo guardar el archivo de WhatsApp", error instanceof Error ? error.message : "error desconocido");
       return null;
     }
   }

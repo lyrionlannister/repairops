@@ -13,31 +13,6 @@ import type { EmailVerificationService } from "../../../../src/identity/auth/ser
 import { Local } from "../../../../src/app_platform/local/entities/local.entity.js";
 import { LocalDao } from "../../../../src/app_platform/local/daos/local.dao.js";
 import { LocalService } from "../../../../src/app_platform/local/services/local.service.js";
-import { RepairNote } from "../../../../src/commerce/repair-notes/entities/repair-note.entity.js";
-import { RepairNoteDao } from "../../../../src/commerce/repair-notes/daos/repair-note.dao.js";
-import { RepairNotePayment } from "../../../../src/commerce/repair-notes/entities/repair-note-payment.entity.js";
-import { RepairNotePaymentDao } from "../../../../src/commerce/repair-notes/daos/repair-note-payment.dao.js";
-import { RepairNoteDeviceDao } from "../../../../src/commerce/repair-notes/daos/repair-note-device.dao.js";
-import { RepairNoteDevice } from "../../../../src/commerce/repair-notes/entities/repair-note-device.entity.js";
-import { RepairNoteItem } from "../../../../src/commerce/repair-notes/entities/repair-note-item.entity.js";
-import { RepairNoteItemDao } from "../../../../src/commerce/repair-notes/daos/repair-note-item.dao.js";
-import { RepairNoteServiceType } from "../../../../src/commerce/repair-notes/entities/repair-note-service-type.entity.js";
-import { RepairNoteServiceTypeDao } from "../../../../src/commerce/repair-notes/daos/repair-note-service-type.dao.js";
-import { ServiceType } from "../../../../src/commerce/service-types/entities/service-type.entity.js";
-import { ServiceTypeDao } from "../../../../src/commerce/service-types/daos/service-type.dao.js";
-import { RepairNoteService } from "../../../../src/commerce/repair-notes/services/repair-note.service.js";
-import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
-import type { WhatsappNoteStatusNotifier } from "../../../../src/messaging/whatsapp/services/whatsapp-note-status-notifier.service.js";
-import { InventoryItem } from "../../../../src/commerce/inventory/entities/inventory-item.entity.js";
-import { InventoryMovement } from "../../../../src/commerce/inventory/entities/inventory-movement.entity.js";
-import { InventoryItemDao } from "../../../../src/commerce/inventory/daos/inventory-item.dao.js";
-import { PriceListItem } from "../../../../src/commerce/price-list/entities/price-list-item.entity.js";
-import { PriceListDao } from "../../../../src/commerce/price-list/daos/price-list.dao.js";
-import { InventoryMovementDao } from "../../../../src/commerce/inventory/daos/inventory-movement.dao.js";
-import { InventoryService } from "../../../../src/commerce/inventory/services/inventory.service.js";
-import { InventoryReservation } from "../../../../src/commerce/inventory/entities/inventory-reservation.entity.js";
-import { InventoryReservationDao } from "../../../../src/commerce/inventory/daos/inventory-reservation.dao.js";
-import { InventoryReservationService } from "../../../../src/commerce/inventory/services/inventory-reservation.service.js";
 import { RepairNoteController } from "../../../../src/commerce/repair-notes/controllers/repair-note.controller.js";
 import { PdfRendererService } from "../../../../src/reporting/pdf/pdf-renderer.service.js";
 import { createRepairNoteRouter } from "../../../../src/commerce/repair-notes/routes/repair-note.routes.js";
@@ -46,6 +21,7 @@ import { ensureFixtureTenant } from "../../../support/tenant-fixture.subscriber.
 import { BranchAccessService } from "../../../../src/identity/branches/services/branch-access.service.js";
 import { BranchDao } from "../../../../src/identity/branches/daos/branch.dao.js";
 import { Branch } from "../../../../src/identity/branches/entities/branch.entity.js";
+import { buildRepairNoteServices } from "../../../support/repair-note-service.js";
 import { setupStaff } from "../../../support/staff.js";
 // Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
 // pool vmThreads el servicio queda ligado a la instancia del primer
@@ -90,30 +66,7 @@ describe("repair-note routes: permisos por rol (modulo Taller)", () => {
     await ensureFixtureTenant(AppDataSource, tenantId);
 
     const localService = new LocalService(new LocalDao(AppDataSource.getRepository(Local)));
-    const inventoryService = new InventoryService(
-      new InventoryItemDao(AppDataSource.getRepository(InventoryItem)),
-      new InventoryMovementDao(AppDataSource.getRepository(InventoryMovement)),
-      new InventoryReservationDao(AppDataSource.getRepository(InventoryReservation)),
-    );
-    const inventoryReservationService = new InventoryReservationService(
-      new InventoryReservationDao(AppDataSource.getRepository(InventoryReservation)),
-      inventoryService,
-    );
-    const repairNoteService = new RepairNoteService(
-      new RepairNoteDao(AppDataSource.getRepository(RepairNote)),
-      localService,
-      new RepairNoteItemDao(AppDataSource.getRepository(RepairNoteItem)),
-      inventoryService,
-      new RepairNoteServiceTypeDao(AppDataSource.getRepository(RepairNoteServiceType)),
-      new ServiceTypeDao(AppDataSource.getRepository(ServiceType)),
-      { getDisplayPhoneNumber: async () => null } as unknown as WhatsappAccountService,
-      inventoryReservationService,
-      new RepairNotePaymentDao(AppDataSource.getRepository(RepairNotePayment)),
-      new RepairNoteDeviceDao(AppDataSource.getRepository(RepairNoteDevice)),
-      { notifyStatusChange: async () => {} } as unknown as WhatsappNoteStatusNotifier,
-      new InventoryItemDao(AppDataSource.getRepository(InventoryItem)),
-      new PriceListDao(AppDataSource.getRepository(PriceListItem)),
-    );
+    const { notes: repairNoteService, payments: notePayments } = buildRepairNoteServices();
     // Solo se ejercita getEmployeeName (EmployeeService); el resto de la
     // fachada va vacío.
     const authService = new AuthService(
@@ -130,6 +83,7 @@ describe("repair-note routes: permisos por rol (modulo Taller)", () => {
       new PdfRendererService(),
       authService,
       new BranchAccessService(new BranchDao(AppDataSource.getRepository(Branch))),
+      notePayments,
     );
 
     app = express();

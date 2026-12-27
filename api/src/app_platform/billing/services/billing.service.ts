@@ -1,3 +1,4 @@
+import { BusinessError } from "../../../core/http/business-error.js";
 import { singleton } from "tsyringe";
 import { runInTransaction } from "../../../core/database/transaction-context.js";
 import {
@@ -64,7 +65,7 @@ export interface WhatsappPackageOption {
   currency: BillingCurrency;
 }
 
-export class PlanDowngradeError extends Error {}
+export class PlanDowngradeError extends BusinessError {}
 
 const toPlan = ({ key, name, maxUsers, maxBranches }: Plan) => ({
   key,

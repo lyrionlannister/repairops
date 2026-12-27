@@ -23,10 +23,12 @@ import { REPAIR_NOTE_STATUSES, type RepairNoteStatusInput } from "./create-repai
 export class UpdateRepairNoteDto {
   @IsOptional()
   @IsString({ message: "Sucursal inválida" })
+  @MaxLength(64, { message: "Sucursal inválida" })
   localId?: string;
 
   @IsOptional()
   @IsString({ message: "Cliente inválido" })
+  @MaxLength(64, { message: "Cliente inválido" })
   customerId?: string | null;
 
   @IsOptional()
@@ -66,22 +68,27 @@ export class UpdateRepairNoteDto {
 
   @IsOptional()
   @IsString({ message: "Fecha de recepción debe ser texto" })
+  @MaxLength(40, { message: "Fecha de recepción debe ser texto" })
   receivedAt?: string;
 
   @IsOptional()
   @IsString({ message: "Fecha de entrega debe ser texto" })
+  @MaxLength(40, { message: "Fecha de entrega debe ser texto" })
   deliveryDate?: string;
 
   @IsOptional()
   @IsString({ message: "Notas del técnico deben ser texto" })
+  @MaxLength(5000, { message: "Notas del técnico admite hasta 5000 caracteres" })
   technicianNotes?: string;
 
   @IsOptional()
   @IsString({ message: "Hallazgos adicionales deben ser texto" })
+  @MaxLength(5000, { message: "Hallazgos adicionales admite hasta 5000 caracteres" })
   additionalFindings?: string;
 
   @IsOptional()
   @IsString({ message: "Empleado asignado inválido" })
+  @MaxLength(64, { message: "Empleado asignado inválido" })
   assignedEmployeeId?: string | null;
 
   @IsOptional()

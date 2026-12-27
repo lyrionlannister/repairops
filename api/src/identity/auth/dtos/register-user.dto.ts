@@ -4,10 +4,12 @@ import { IsNotCommonPassword, MaxPasswordBytes, PASSWORD_MIN_LENGTH } from "../h
 export class RegisterUserDto {
   @IsNotEmpty({ message: "Nombre requerido" })
   @IsString({ message: "Nombre debe ser texto" })
+  @MaxLength(100, { message: "Nombre admite hasta 100 caracteres" })
   firstName!: string;
 
   @IsNotEmpty({ message: "Apellido requerido" })
   @IsString({ message: "Apellido debe ser texto" })
+  @MaxLength(100, { message: "Apellido admite hasta 100 caracteres" })
   lastName!: string;
 
   @IsNotEmpty({ message: "Correo electrónico requerido" })
@@ -26,6 +28,7 @@ export class RegisterUserDto {
   // Solo en modo `invite`: token de invitación de un solo uso.
   @IsOptional()
   @IsString({ message: "Token de invitación debe ser texto" })
+  @MaxLength(4096, { message: "Token de invitación admite hasta 4096 caracteres" })
   invitationToken?: string;
 
   // Token del widget Turnstile (OWASP M7): obligatorio solo si el servidor

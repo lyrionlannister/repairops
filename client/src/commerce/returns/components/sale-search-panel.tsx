@@ -35,7 +35,7 @@ export const SaleSearchPanel: FC<SaleSearchPanelProps> = ({
           <div className="flex-1">
             <Input
               type="number"
-              placeholder="Ej. 1024"
+              ariaLabel="Folio de la venta" placeholder="Ej. 1024"
               value={saleNumberInput}
               onChange={(e) => onSaleNumberInputChange(e.target.value)}
             />

@@ -1,4 +1,5 @@
 import { DatePicker } from "@ui/date-picker/date-picker";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { PageShell } from "@common/components/page-shell/page-shell";
 
@@ -30,14 +31,14 @@ export const ReportsPage = () => {
       description="Cómo va el negocio en el periodo: reparaciones, ventas y productividad del equipo."
     >
       <div className="flex flex-wrap items-end gap-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-        <div className="w-full 2xsm:w-auto">
+        <Field className="w-full 2xsm:w-auto">
           <Label className="text-gray-500">Desde</Label>
           <DatePicker value={periodStart} onChange={setPeriodStart} />
-        </div>
-        <div className="w-full 2xsm:w-auto">
+        </Field>
+        <Field className="w-full 2xsm:w-auto">
           <Label className="text-gray-500">Hasta</Label>
           <DatePicker value={periodEnd} onChange={setPeriodEnd} />
-        </div>
+        </Field>
         <p className="min-h-5 text-sm text-gray-400" aria-live="polite">
           {loading ? "Actualizando…" : ""}
         </p>
@@ -50,7 +51,7 @@ export const ReportsPage = () => {
 
       <div className={`flex flex-col gap-6 transition-opacity ${loading ? "opacity-60" : ""}`}>
         <ReportSummaryCards summary={summary} currency={currency} />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <NotesByTypePanel report={repairNotesByType} currency={currency} />
           <CounterSalesPanel report={accessorySales} currency={currency} />
         </div>

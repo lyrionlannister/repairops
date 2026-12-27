@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 
 // IP y user-agent de la petición en curso (OWASP B4), para que la bitácora
@@ -9,16 +10,28 @@ import type { NextFunction, Request, Response } from "express";
 export interface RequestMeta {
   ip: string | null;
   userAgent: string | null;
+  requestId?: string;
+  action?: string;
+  // PublicIds: los completa tenantMiddleware cuando ya validó la sesión.
+  tenantId?: string;
+  userId?: string;
 }
+
+export const REQUEST_ID_HEADER = "X-Request-Id";
 
 const storage = new AsyncLocalStorage<RequestMeta>();
 
-export function requestContextMiddleware(req: Request, _res: Response, next: NextFunction): void {
+export function requestContextMiddleware(req: Request, res: Response, next: NextFunction): void {
   const userAgent = req.headers["user-agent"];
+  // Siempre propio: un id elegido por el cliente permitiría ensuciar el log de otro.
+  const requestId = randomUUID();
+  res.setHeader(REQUEST_ID_HEADER, requestId);
   storage.run(
     {
       ip: req.ip ?? null,
       userAgent: typeof userAgent === "string" ? userAgent.slice(0, 512) : null,
+      requestId,
+      action: `${req.method} ${req.path}`,
     },
     () => next(),
   );
@@ -28,6 +41,11 @@ export function requestContextMiddleware(req: Request, _res: Response, next: Nex
 // montan el middleware): el evento queda sin IP/UA en vez de romper.
 export function getRequestMeta(): RequestMeta | null {
   return storage.getStore() ?? null;
+}
+
+export function identifyRequest(tenantId: string, userId: string): void {
+  const meta = storage.getStore();
+  if (meta) Object.assign(meta, { tenantId, userId });
 }
 
 // Para tests y procesos que ya conocen la IP/UA sin pasar por Express.

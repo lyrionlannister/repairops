@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { Type } from "class-transformer";
-import { ArrayMinSize, IsArray, IsDateString, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, ValidateNested } from "class-validator";
+import { ArrayMinSize, IsArray, IsDateString, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, ValidateNested, MaxLength } from "class-validator";
 import type { CashMovementMethod } from "../../cash/entities/cash-movement.entity.js";
 
 const DEPOSIT_METHODS: CashMovementMethod[] = ["efectivo", "tarjeta", "transferencia"];
@@ -8,6 +8,7 @@ const DEPOSIT_METHODS: CashMovementMethod[] = ["efectivo", "tarjeta", "transfere
 export class LayawayItemInputDto {
   @IsNotEmpty({ message: "Producto requerido" })
   @IsString({ message: "Producto inválido" })
+  @MaxLength(64, { message: "Producto inválido" })
   inventoryItemId!: string;
 
   @IsNumber({}, { message: "Cantidad debe ser numérica" })
@@ -22,10 +23,12 @@ export class LayawayItemInputDto {
 export class OpenLayawayDto {
   @IsNotEmpty({ message: "Cliente requerido" })
   @IsString({ message: "Cliente inválido" })
+  @MaxLength(64, { message: "Cliente inválido" })
   customerId!: string;
 
   @IsNotEmpty({ message: "Sesión de caja requerida: no se puede abrir un apartado sin una sesión de caja abierta" })
   @IsString({ message: "Sesión de caja inválida" })
+  @MaxLength(64, { message: "Sesión de caja inválida" })
   cashSessionId!: string;
 
   @IsNumber({}, { message: "Anticipo debe ser numérico" })
@@ -40,6 +43,7 @@ export class OpenLayawayDto {
 
   @IsOptional()
   @IsString({ message: "Empleado que registra inválido" })
+  @MaxLength(64, { message: "Empleado que registra inválido" })
   createdByEmployeeId?: string;
 
   @IsArray({ message: "Renglones deben ser una lista" })
@@ -47,4 +51,9 @@ export class OpenLayawayDto {
   @ValidateNested({ each: true, message: "Renglones contienen un valor inválido" })
   @Type(() => LayawayItemInputDto)
   items!: LayawayItemInputDto[];
+
+  @IsOptional()
+  @IsString({ message: "Clave de idempotencia debe ser texto" })
+  @MaxLength(100, { message: "Clave de idempotencia admite hasta 100 caracteres" })
+  idempotencyKey?: string;
 }

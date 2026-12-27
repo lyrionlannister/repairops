@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { isProduction, turnstileSecretKey } from "../../../core/config/env.js";
 import { BusinessError } from "../../../core/http/business-error.js";
 
@@ -43,13 +44,13 @@ export async function verifyTurnstileToken(
     // abierto sin captcha). Fuera de producción se deja pasar con aviso
     // para no frenar el trabajo local si no hay red.
     if (isProduction()) {
-      console.error("[auth] Turnstile siteverify no respondió:", error);
+      logger.error("[auth] Turnstile siteverify no respondió", error);
       throw new BusinessError(
         "No pudimos completar la verificación de seguridad. Intenta de nuevo en unos minutos.",
         503,
       );
     }
-    console.warn("[auth] Turnstile siteverify no respondió (fuera de producción, se deja pasar):", error);
+    logger.warn("[auth] Turnstile siteverify no respondió (fuera de producción, se deja pasar)", error);
     return;
   }
 

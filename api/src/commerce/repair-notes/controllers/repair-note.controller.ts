@@ -1,6 +1,8 @@
 import { singleton } from "tsyringe";
 import { Request, Response } from "express";
-import { RepairNoteService, type DeliveryPaymentInput } from "../services/repair-note.service.js";
+import { RepairNoteService } from "../services/repair-note.service.js";
+import { RepairNotePaymentService } from "../services/repair-note-payment.service.js";
+import type { DeliveryPaymentInput } from "../types/repair-note-input.types.js";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { CreateRepairNoteDto } from "../dtos/create-repair-note.dto.js";
@@ -14,7 +16,7 @@ import { RepairNoteDocument } from "../../../reporting/pdf/documents/repair-note
 import { toRepairNotePdfData } from "../../../reporting/pdf/documents/repair-note.pdf-data.js";
 import { BranchAccessService } from "../../../identity/branches/services/branch-access.service.js";
 import { sendError, queryString } from "../../../core/http/error-response.js";
-import { readPageQuery } from "../../../core/common/utils/page-query.js";
+import { readPageQuery, readSearch } from "../../../core/common/utils/page-query.js";
 import type { RepairNoteFilters } from "../types/repair-note-page.types.js";
 
 @singleton()
@@ -25,6 +27,7 @@ export class RepairNoteController {
     private pdfRendererService: PdfRendererService,
     private authService: AuthService,
     private branchAccess: BranchAccessService,
+    private paymentService: RepairNotePaymentService,
   ) {}
 
   getAll = async (req: Request, res: Response): Promise<void> => {
@@ -51,7 +54,8 @@ export class RepairNoteController {
 
   getStats = async (req: Request, res: Response): Promise<void> => {
     try {
-      res.status(200).json(await this.repairNoteService.getStats(await this.filtersOf(req)));
+      const [filters, search] = await Promise.all([this.filtersOf(req), readSearch(req.query)]);
+      res.status(200).json(await this.repairNoteService.getStats({ ...filters, search }));
     } catch (error) {
       sendError(res, error, 500);
     }
@@ -128,23 +132,19 @@ export class RepairNoteController {
   deliver = async (req: Request, res: Response): Promise<void> => {
     try {
       const { payments, createdByEmployeeId } = bodyOf(req);
-      const note = await this.repairNoteService.deliver(req.params["id"] as string, {
+      const note = await this.paymentService.deliver(req.params["id"] as string, {
         payments: Array.isArray(payments) ? (payments as DeliveryPaymentInput[]) : [],
         createdByEmployeeId: optionalString(createdByEmployeeId),
       });
       res.status(200).json(note);
     } catch (error) {
-      sendError(
-        res,
-        error,
-        error instanceof Error && error.message === "Nota no encontrada" ? 404 : 400,
-      );
+      sendError(res, error, 400);
     }
   };
 
   getPayments = async (req: Request, res: Response): Promise<void> => {
     try {
-      res.status(200).json(await this.repairNoteService.getPayments(req.params["id"] as string));
+      res.status(200).json(await this.paymentService.getPayments(req.params["id"] as string));
     } catch (error) {
       sendError(res, error, 500);
     }
@@ -179,11 +179,7 @@ export class RepairNoteController {
       const note = await this.repairNoteService.cancel(id);
       res.status(200).json(note);
     } catch (error) {
-      sendError(
-        res,
-        error,
-        error instanceof Error && error.message === "Nota no encontrada" ? 404 : 400,
-      );
+      sendError(res, error, 400);
     }
   };
 

@@ -18,13 +18,16 @@ export class UpdateWhatsappPlatformAccountDto {
 
   @IsOptional()
   @IsString({ message: "Token de acceso debe ser texto" })
+  @MaxLength(4096, { message: "Token de acceso admite hasta 4096 caracteres" })
   accessToken?: string;
 
   @IsOptional()
   @IsString({ message: "Secreto de la app debe ser texto" })
+  @MaxLength(4096, { message: "Secreto de la app admite hasta 4096 caracteres" })
   appSecret?: string;
 
   @IsOptional()
   @IsString({ message: "Token de verificación del webhook debe ser texto" })
+  @MaxLength(4096, { message: "Token de verificación del webhook admite hasta 4096 caracteres" })
   webhookVerifyToken?: string;
 }
