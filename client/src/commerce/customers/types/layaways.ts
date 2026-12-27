@@ -31,6 +31,7 @@ export interface OpenLayawayPayload {
   depositMethod: LayawayMethod;
   expiresAt: string;
   items: OpenLayawayItemInput[];
+  idempotencyKey?: string;
 }
 
 export type LayawayStatus = "open" | "completed" | "cancelled" | "expired";

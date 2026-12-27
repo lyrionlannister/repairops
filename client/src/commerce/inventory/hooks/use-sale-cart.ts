@@ -1,3 +1,5 @@
+import { useIdempotencyKey } from "@common/hooks/use-idempotency-key";
+import { centsToAmount, lineCents, percentCents, sumCents } from "@common/utils/money";
 import { useEffect, useState } from "react";
 import type { InventoryItem } from "../types/inventory";
 import type { SaleLineItem, SalePaymentLine } from "../types/sale-cart";
@@ -10,13 +12,6 @@ const emptyPayment = (amount: string): SalePaymentLine => ({
   providerAuthorizationCode: "",
   dueDate: "",
 });
-
-// Redondeo a centavos para comparar -- evita que 0.1 + 0.2 nunca cuadre
-// exacto en el navegador (misma razón por la que el server usa Decimal).
-const round2 = (v: number) => Math.round(v * 100) / 100;
-
-export const newIdempotencyKey = () =>
-  typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 
 export const useSaleCart = ({
   taxRatePercent,
@@ -34,7 +29,7 @@ export const useSaleCart = ({
   // Protege contra doble clic en "Registrar venta": la misma clave manda la
   // misma venta dos veces, SaleService.create devuelve la que ya existe en
   // vez de crear una segunda. Se regenera tras cada venta exitosa.
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  const { idempotencyKey, renewIdempotencyKey } = useIdempotencyKey();
 
   const updateLine = (index: number, patch: Partial<SaleLineItem>) => {
     setLines((prev) => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)));
@@ -47,9 +42,10 @@ export const useSaleCart = ({
   const addLine = () => setLines((prev) => [...prev, { ...emptyLine }]);
   const removeLine = (index: number) => setLines((prev) => prev.filter((_, i) => i !== index));
 
-  const subtotal = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.unitPrice) || 0), 0);
-  const taxAmount = round2(subtotal * ((applyTax ? taxRatePercent : 0) / 100));
-  const total = round2(subtotal + taxAmount);
+  const subtotalCents = lines.reduce((sum, line) => sum + lineCents(line.unitPrice, line.quantity), 0);
+  const taxCents = percentCents(subtotalCents, applyTax ? taxRatePercent : 0);
+  const totalCents = subtotalCents + taxCents;
+  const totalAmount = centsToAmount(totalCents);
 
   const updatePayment = (index: number, patch: Partial<SalePaymentLine>) => {
     setPayments((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)));
@@ -57,8 +53,8 @@ export const useSaleCart = ({
   const addPayment = () => setPayments((prev) => [...prev, emptyPayment("0.00")]);
   const removePayment = (index: number) => setPayments((prev) => prev.filter((_, i) => i !== index));
 
-  const paymentsSum = round2(payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0));
-  const paymentsMatchTotal = paymentsSum === total;
+  const paymentsCents = sumCents(payments.map((p) => p.amount));
+  const paymentsMatchTotal = paymentsCents === totalCents;
   // Credito exige cliente registrado -- no se puede fiar a un cliente
   // anonimo de mostrador (ver SaleService.create, sexta precondicion).
   const hasCreditoWithoutCustomer = payments.some((p) => p.method === "credito") && !customerId;
@@ -69,10 +65,10 @@ export const useSaleCart = ({
   // el pago entre métodos.
   useEffect(() => {
     if (payments.length === 1) {
-      setPayments([{ ...payments[0], amount: total.toFixed(2) }]);
+      setPayments([{ ...payments[0], amount: totalAmount }]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [total, payments.length]);
+  }, [totalAmount, payments.length]);
 
   // Sin conexion no hay forma de validar tarjeta en terminal ni el limite de
   // credito del cliente contra el server -- se fuerza efectivo, no queda
@@ -89,7 +85,7 @@ export const useSaleCart = ({
     setApplyTax(false);
     setLines([{ ...emptyLine }]);
     setPayments([emptyPayment("0.00")]);
-    setIdempotencyKey(newIdempotencyKey());
+    renewIdempotencyKey();
   };
 
   return {
@@ -98,10 +94,10 @@ export const useSaleCart = ({
     idempotencyKey,
     applyTax,
     setApplyTax,
-    subtotal,
-    taxAmount,
-    total,
-    paymentsSum,
+    subtotal: Number(centsToAmount(subtotalCents)),
+    taxAmount: Number(centsToAmount(taxCents)),
+    total: Number(totalAmount),
+    paymentsSum: Number(centsToAmount(paymentsCents)),
     paymentsMatchTotal,
     hasCreditoWithoutCustomer,
     hasCreditoWithoutDueDate,

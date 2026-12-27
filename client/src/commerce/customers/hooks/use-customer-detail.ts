@@ -1,3 +1,4 @@
+import { useIdempotencyKey } from "@common/hooks/use-idempotency-key";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 
@@ -28,6 +29,7 @@ export const useCustomerDetail = () => {
     clearError: clearPaymentError,
   } = useCustomerPayments();
 
+  const { idempotencyKey, renewIdempotencyKey } = useIdempotencyKey();
   const [debts, setDebts] = useState<CustomerDebts | null>(null);
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileDraft, setProfileDraft] = useState<ProfileDraft>({
@@ -103,6 +105,7 @@ export const useCustomerDetail = () => {
   const openPaymentModal = () => {
     setPaymentForm({ amount: "", method: "efectivo", createdByEmployeeId: "" });
     clearPaymentError();
+    renewIdempotencyKey();
     setPaymentModalOpen(true);
   };
 
@@ -114,6 +117,7 @@ export const useCustomerDetail = () => {
       amount: Number(paymentForm.amount) || 0,
       method: paymentForm.method,
       createdByEmployeeId: paymentForm.createdByEmployeeId,
+      idempotencyKey,
     });
     if (ok) {
       setPaymentModalOpen(false);

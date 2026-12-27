@@ -1,3 +1,4 @@
+import { centsToAmount, lineCents } from "@common/utils/money";
 import { useState } from "react";
 import type { InventoryItem } from "@commerce/inventory/types/inventory";
 import type { OpenLayawayItemInput } from "../types/layaways";
@@ -18,7 +19,9 @@ export const useLayawayItemLines = () => {
 
   const addLine = () => setLines((prev) => [...prev, { ...emptyLine }]);
 
-  const totalValue = lines.reduce((sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0), 0);
+  const totalValue = Number(
+    centsToAmount(lines.reduce((sum, l) => sum + lineCents(l.unitPrice, l.quantity), 0)),
+  );
 
   const buildItemsPayload = (): OpenLayawayItemInput[] =>
     lines

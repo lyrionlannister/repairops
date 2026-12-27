@@ -125,6 +125,8 @@ export const useRepairNotes = (initialNote: RepairNoteRecord | null = null) => {
       form: RepairNoteFormData,
       items?: RepairNoteItemInput[],
       advancePayment?: AdvancePaymentInput,
+      idempotencyKey?: string,
+      deliverWithoutCollecting?: boolean,
     ): Promise<RepairNoteRecord | null> => {
       setSaving(true);
       setError(null);
@@ -132,7 +134,7 @@ export const useRepairNotes = (initialNote: RepairNoteRecord | null = null) => {
         const response = await apiClient("/repair-notes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...toPayload(form), items, advancePayment }),
+          body: JSON.stringify({ ...toPayload(form), items, advancePayment, idempotencyKey, deliverWithoutCollecting }),
         });
         if (!response.ok) {
           const data = (await response.json().catch(() => ({}))) as { error?: string };

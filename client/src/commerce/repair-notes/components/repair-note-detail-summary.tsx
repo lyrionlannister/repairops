@@ -14,6 +14,7 @@ export const RepairNoteDetailSummary: FC<RepairNoteDetailSummaryProps> = ({
   technicianName,
   serviceTypeNames,
   itemLines,
+  uncollected,
   actions,
 }) => {
   const status = STATUS_CONFIG[note.status];
@@ -48,9 +49,14 @@ export const RepairNoteDetailSummary: FC<RepairNoteDetailSummaryProps> = ({
             {formatDate(note.deliveryDate?.slice(0, 10))}
           </RepairNoteDetailRow>
           <RepairNoteDetailRow label="Técnico">{technicianName ?? "Sin asignar"}</RepairNoteDetailRow>
-          <RepairNoteDetailRow label="Total" last>
+          <RepairNoteDetailRow label="Total" last={uncollected === null}>
             {formatCurrency(total)}
           </RepairNoteDetailRow>
+          {uncollected !== null && (
+            <RepairNoteDetailRow label="Sin cobro registrado" last>
+              <span className="text-warning-600">{formatCurrency(uncollected)}</span>
+            </RepairNoteDetailRow>
+          )}
         </>
       }
       footer={

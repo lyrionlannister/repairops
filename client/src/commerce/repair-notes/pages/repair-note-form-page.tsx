@@ -1,3 +1,4 @@
+import { useIdempotencyKey } from "@common/hooks/use-idempotency-key";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useRepairNotes } from "../hooks/use-repair-notes";
@@ -13,6 +14,11 @@ import { RepairNoteForm, REPAIR_NOTE_FORM_STEPS } from "../components/repair-not
 import { useFormSteps } from "@common/hooks/use-form-steps";
 import { noteToForm } from "../utils/note-to-form";
 import { EMPTY_DEVICE, removeDeviceAt, updateDeviceAt } from "../utils/devices";
+import { usePermissions } from "@common/hooks/use-permissions";
+import { centsToAmount } from "@common/utils/money";
+import { UncollectedBalanceModal } from "../components/uncollected-balance-modal";
+import { formBalanceCents } from "../utils/note-balance";
+import type { UncollectedChoice } from "../types/repair-note-delivery";
 import type { AdvancePaymentInput, RepairNoteFormData, RepairNoteStatus } from "../types/repair-notes";
 export const RepairNoteFormPage: React.FC = () => {
   const navigate = useNavigate();
@@ -32,7 +38,11 @@ export const RepairNoteFormPage: React.FC = () => {
   const knownBrands = useKnownBrands();
   const { workingBranchId } = useBranch();
 
+  const { can, canAny } = usePermissions();
+  const { idempotencyKey } = useIdempotencyKey();
+  const [askingBalance, setAskingBalance] = useState(false);
   const [form, setForm] = useState<RepairNoteFormData>(createInitialForm);
+  const balanceCents = formBalanceCents(form);
   const [advanceMethod, setAdvanceMethod] = useState<AdvancePaymentInput["method"]>("efectivo");
   const [advanceEmployeeId, setAdvanceEmployeeId] = useState("");
 
@@ -75,24 +85,35 @@ export const RepairNoteFormPage: React.FC = () => {
 
   const { step, isLast, formRef, next, back, goTo } = useFormSteps(REPAIR_NOTE_FORM_STEPS.length);
 
+  const submitNew = async (choice?: UncollectedChoice) => {
+    const hasAdvance = form.requiresAdvance && Number(form.advanceValue) > 0;
+    const result = await createNote(
+      choice === "collect" ? { ...form, status: "done" } : form,
+      buildItemsPayload(),
+      hasAdvance ? { method: advanceMethod, createdByEmployeeId: advanceEmployeeId } : undefined,
+      idempotencyKey,
+      choice === "skip" || undefined,
+    );
+    setAskingBalance(false);
+    if (!result) return;
+    navigate(`/commerce/repair-notes/${result.id}`, {
+      state: { saved: "created", collect: choice === "collect" },
+    });
+  };
+
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     // Enter en un paso intermedio avanza en lugar de guardar.
     if (!isLast) return next();
     clearError();
-    const items = buildItemsPayload();
     if (isEdit && id) {
-      const result = await updateNote(id, form, items);
+      const result = await updateNote(id, form, buildItemsPayload());
       if (!result) return;
       navigate(`/commerce/repair-notes/${result.id}`, { state: { saved: "updated" } });
+    } else if (form.status === "delivered" && balanceCents > 0) {
+      setAskingBalance(true);
     } else {
-      const hasAdvance = form.requiresAdvance && Number(form.advanceValue) > 0;
-      const result = await createNote(
-        form,
-        items,
-        hasAdvance ? { method: advanceMethod, createdByEmployeeId: advanceEmployeeId } : undefined,
-      );
-      if (result) navigate(`/commerce/repair-notes/${result.id}`, { state: { saved: "created" } });
+      await submitNew();
     }
   };
 
@@ -128,6 +149,7 @@ export const RepairNoteFormPage: React.FC = () => {
           note={note}
           saving={saving}
           isEdit={isEdit}
+          canDeliver={canAny("repair-notes.deliver", "repair-notes.deliver.own")}
           showCustomerHistory={showCustomerHistory}
           knownBrands={knownBrands}
           onCustomerChange={(customerId, customer) =>
@@ -192,6 +214,14 @@ export const RepairNoteFormPage: React.FC = () => {
           </div>
         )}
       </div>
+      <UncollectedBalanceModal
+        isOpen={askingBalance}
+        balance={Number(centsToAmount(balanceCents))}
+        canSkip={can("repair-notes.deliver")}
+        saving={saving}
+        onChoose={submitNew}
+        onClose={() => setAskingBalance(false)}
+      />
     </PageShell>
   );
 };

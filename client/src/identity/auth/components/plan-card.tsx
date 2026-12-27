@@ -1,3 +1,4 @@
+import { centsToAmount, lineCents } from "@common/utils/money";
 import type { FC } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@ui/button/button";
@@ -9,7 +10,7 @@ export const PlanCard: FC<PlanCardProps> = ({ plan, interval, highlighted, loadi
   // Único "antes" real que se puede mostrar sin inventar un precio: 12 meses
   // al precio mensual, contra el anual ya con el descuento aplicado.
   const yearlyListPrice =
-    interval === "year" && plan.monthlyPrice ? (Number(plan.monthlyPrice) * 12).toFixed(2) : null;
+    interval === "year" && plan.monthlyPrice ? centsToAmount(lineCents(plan.monthlyPrice, 12)) : null;
 
   const features = [
     limitLabel(plan.maxUsers, "usuario", "usuarios"),
@@ -53,7 +54,7 @@ export const PlanCard: FC<PlanCardProps> = ({ plan, interval, highlighted, loadi
         </span>
         {yearlyListPrice && (
           <span
-            className={`text-sm line-through ${highlighted ? "text-gray-400" : "text-gray-400 dark:text-gray-500"}`}
+            className={`text-sm line-through ${highlighted ? "text-gray-300" : "text-gray-400 dark:text-gray-500"}`}
           >
             {formatCurrency(yearlyListPrice, plan.currency)}
           </span>

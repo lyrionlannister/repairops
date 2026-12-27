@@ -13,6 +13,7 @@ export interface RepairNoteFormProps {
   note: RepairNoteRecord | null;
   saving: boolean;
   isEdit: boolean;
+  canDeliver: boolean;
   showCustomerHistory: boolean;
   knownBrands: string[];
   onCustomerChange: (customerId: string, customer: Customer | null) => void;

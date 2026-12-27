@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 
 import { useServiceTypes } from "@common/hooks/use-service-types";
@@ -10,6 +10,8 @@ import { useRepairNoteDelivery } from "./use-repair-note-delivery";
 import { deviceServiceTypeNames } from "../utils/devices";
 import { peekPrefetched } from "@common/utils/prefetch";
 import type { RepairNoteItemRecord, RepairNoteRecord } from "../types/repair-notes";
+import { centsToAmount } from "@common/utils/money";
+import { useNoteUncollected } from "./use-note-uncollected";
 import type { DetailItemLine, SavedKind } from "../types/repair-note-detail";
 
 export const useRepairNoteDetail = () => {
@@ -40,7 +42,19 @@ export const useRepairNoteDetail = () => {
   });
 
   // Lo manda el formulario al terminar de guardar, para avisar que ya se puede imprimir.
-  const saved = (location.state as { saved?: SavedKind } | null)?.saved ?? null;
+  const navigationState = location.state as { saved?: SavedKind; collect?: boolean } | null;
+  const saved = navigationState?.saved ?? null;
+  const uncollected = useNoteUncollected(note);
+
+  // Se quita del historial al abrirlo: recargar la página no debe volver a abrir el cobro.
+  const collectOpened = useRef(false);
+  const mustCollect = navigationState?.collect === true && note?.id === id && note?.status === "done";
+  useEffect(() => {
+    if (!mustCollect || collectOpened.current) return;
+    collectOpened.current = true;
+    navigate(location.pathname, { replace: true, state: { saved } });
+    void delivery.open();
+  }, [mustCollect, navigate, location.pathname, saved, delivery]);
 
   useEffect(() => {
     if (!id) return;
@@ -121,6 +135,7 @@ export const useRepairNoteDetail = () => {
     technicianName,
     serviceTypeNames,
     itemLines,
+    uncollected: uncollected > 0 ? Number(centsToAmount(uncollected)) : null,
     canEdit:
       note?.status !== "cancelled" && canAny("repair-notes.write", "repair-notes.write.own"),
     canCancel: !isClosed && can("repair-notes.write"),

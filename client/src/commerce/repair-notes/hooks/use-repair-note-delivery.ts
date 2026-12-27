@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { centsToAmount, sumCents, toCents } from "@common/utils/money";
+import { useCallback, useEffect, useState } from "react";
 
 import { useApiClient } from "@common/hooks/use-api-client";
 import { useBranch } from "@common/hooks/use-branch";
@@ -8,9 +9,6 @@ import type { RepairNoteRecord } from "../types/repair-notes";
 import type { DeliveryPaymentLine } from "../types/repair-note-delivery";
 import { apiErrorText } from "@common/utils/api-error";
 
-// Redondeo a centavos para comparar (0.1 + 0.2 nunca cuadra exacto en el navegador).
-const round2 = (value: number) => Math.round(value * 100) / 100;
-
 export const useRepairNoteDelivery = (note: RepairNoteRecord | null, onDelivered: () => void) => {
   const { apiClient } = useApiClient();
   const { workingBranchId } = useBranch();
@@ -18,7 +16,7 @@ export const useRepairNoteDelivery = (note: RepairNoteRecord | null, onDelivered
   const { creditBalances, fetchCreditBalance } = useCustomers();
 
   const [isOpen, setOpen] = useState(false);
-  const [advancePaid, setAdvancePaid] = useState(0);
+  const [advanceCents, setAdvanceCents] = useState(0);
   const [payments, setPayments] = useState<DeliveryPaymentLine[]>([
     { method: "efectivo", amount: "0" },
   ]);
@@ -26,8 +24,9 @@ export const useRepairNoteDelivery = (note: RepairNoteRecord | null, onDelivered
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const total = Number(note?.totalValue ?? 0);
-  const balance = Math.max(0, round2(total - advancePaid));
+  const totalCents = toCents(note?.totalValue);
+  const balanceCents = Math.max(0, totalCents - advanceCents);
+  const balanceAmount = centsToAmount(balanceCents);
   const customerId = note?.customerId ?? null;
   const credit = customerId ? creditBalances[customerId] : undefined;
 
@@ -43,12 +42,10 @@ export const useRepairNoteDelivery = (note: RepairNoteRecord | null, onDelivered
     const rows = paymentsResponse.ok
       ? ((await paymentsResponse.json()) as Array<{ kind: string; amount: string | number }>)
       : [];
-    const paid = round2(
-      rows.filter((r) => r.kind === "advance").reduce((sum, r) => sum + Number(r.amount), 0),
-    );
-    setAdvancePaid(paid);
+    const paid = sumCents(rows.filter((r) => r.kind === "advance").map((r) => r.amount));
+    setAdvanceCents(paid);
     setPayments([
-      { method: "efectivo", amount: String(Math.max(0, round2(Number(note.totalValue) - paid))) },
+      { method: "efectivo", amount: centsToAmount(Math.max(0, toCents(note.totalValue) - paid)) },
     ]);
     setOpen(true);
   }, [note, apiClient, fetchOpenSession, workingBranchId, fetchCreditBalance]);
@@ -57,34 +54,22 @@ export const useRepairNoteDelivery = (note: RepairNoteRecord | null, onDelivered
 
   useEffect(() => {
     if (isOpen && payments.length === 1)
-      setPayments((prev) => [{ ...prev[0]!, amount: String(balance) }]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [balance, isOpen, payments.length]);
+      setPayments((prev) => [{ ...prev[0]!, amount: balanceAmount }]);
+  }, [balanceAmount, isOpen, payments.length]);
 
-  const paymentsSum = useMemo(
-    () => round2(payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0)),
-    [payments],
-  );
-  const creditAmount = useMemo(
-    () =>
-      round2(
-        payments
-          .filter((p) => p.method === "credito")
-          .reduce((sum, p) => sum + (Number(p.amount) || 0), 0),
-      ),
-    [payments],
-  );
-  const hasCashPayment = payments.some((p) => p.method !== "credito" && Number(p.amount) > 0);
+  const paymentsCents = sumCents(payments.map((p) => p.amount));
+  const creditCents = sumCents(payments.filter((p) => p.method === "credito").map((p) => p.amount));
+  const hasCashPayment = payments.some((p) => p.method !== "credito" && toCents(p.amount) > 0);
 
   const problem = (() => {
-    if (balance === 0) return null;
-    if (paymentsSum !== balance)
-      return `Los pagos suman ${paymentsSum.toFixed(2)} y el saldo es ${balance.toFixed(2)}.`;
-    if (creditAmount > 0 && !customerId)
+    if (balanceCents === 0) return null;
+    if (paymentsCents !== balanceCents)
+      return `Los pagos suman ${centsToAmount(paymentsCents)} y el saldo es ${balanceAmount}.`;
+    if (creditCents > 0 && !customerId)
       return "Para dejar a crédito la nota debe tener un cliente registrado.";
     if (payments.some((p) => p.method === "credito" && !p.dueDate))
       return "Indica la fecha límite en la que el cliente debe pagar el crédito.";
-    if (creditAmount > 0 && credit && creditAmount > credit.available)
+    if (creditCents > 0 && credit && creditCents > toCents(credit.available))
       return "El crédito supera el disponible del cliente.";
     if (hasCashPayment && !session) return "No hay una caja abierta en esta sucursal para cobrar.";
     if (hasCashPayment && !employeeId) return "Elige quién cobra.";
@@ -107,7 +92,7 @@ export const useRepairNoteDelivery = (note: RepairNoteRecord | null, onDelivered
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           payments:
-            balance === 0
+            balanceCents === 0
               ? []
               : payments.map((p) => ({
                   method: p.method,
@@ -135,11 +120,11 @@ export const useRepairNoteDelivery = (note: RepairNoteRecord | null, onDelivered
     modalProps: {
       isOpen,
       note,
-      total,
-      advancePaid,
-      balance,
+      total: Number(centsToAmount(totalCents)),
+      advancePaid: Number(centsToAmount(advanceCents)),
+      balance: Number(balanceAmount),
       payments,
-      paymentsSum,
+      paymentsSum: Number(centsToAmount(paymentsCents)),
       employeeId,
       credit: credit ?? null,
       hasCashSession: Boolean(session),

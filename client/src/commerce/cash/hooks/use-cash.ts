@@ -143,6 +143,7 @@ export const useCash = () => {
         note?: string;
         relatedEntityType?: "repair_note" | "quote" | "sale" | "manual";
         relatedEntityId?: string;
+        idempotencyKey?: string;
       },
     ): Promise<boolean> => {
       setSaving(true);

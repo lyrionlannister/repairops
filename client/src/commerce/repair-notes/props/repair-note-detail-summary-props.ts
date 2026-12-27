@@ -7,5 +7,6 @@ export interface RepairNoteDetailSummaryProps {
   technicianName: string | null;
   serviceTypeNames: string[][];
   itemLines: DetailItemLine[];
+  uncollected: number | null;
   actions: ReactNode;
 }

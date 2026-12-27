@@ -13,6 +13,7 @@ export interface RegisterCustomerPaymentInput {
   amount: number;
   method: CustomerPaymentMethod;
   createdByEmployeeId?: string;
+  idempotencyKey?: string;
 }
 
 export type CustomerPaymentMethod = "efectivo" | "tarjeta" | "transferencia";

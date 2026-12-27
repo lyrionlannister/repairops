@@ -9,7 +9,7 @@ import { PageShell } from "@common/components/page-shell/page-shell";
 import { useReturnRefund } from "../hooks/use-return-refund";
 import { SaleSearchPanel } from "../components/sale-search-panel";
 import { ReturnLinesForm } from "../components/return-lines-form";
-import { newIdempotencyKey } from "../utils/format";
+import { useIdempotencyKey } from "@common/hooks/use-idempotency-key";
 import type { SaleWithItems, SaleListItem, RefundMethod } from "../types/returns";
 import type { LineDraft } from "../types/return-refund";
 
@@ -43,7 +43,7 @@ export const ReturnPage: React.FC = () => {
   // Protege contra doble clic en "Confirmar devolución", mismo mecanismo que
   // venta rápida -- ReturnService.create devuelve la misma devolución en vez
   // de crear una segunda.
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  const { idempotencyKey, renewIdempotencyKey } = useIdempotencyKey();
 
   useEffect(() => {
     if (workingBranchId) fetchOpenSession(workingBranchId);
@@ -105,7 +105,7 @@ export const ReturnPage: React.FC = () => {
     setSale(null);
     setLines([]);
     setReason("");
-    setIdempotencyKey(newIdempotencyKey());
+    renewIdempotencyKey();
   };
 
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
