@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsOptional, IsString, NotEquals } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, NotEquals, MaxLength } from "class-validator";
 import { MovementType } from "../entities/inventory-movement.entity.js";
 
 const TYPES: MovementType[] = ["in", "out", "adjustment"];
@@ -13,9 +13,11 @@ export class RegisterMovementDto {
 
   @IsOptional()
   @IsString({ message: "Motivo debe ser texto" })
+  @MaxLength(255, { message: "Motivo admite hasta 255 caracteres" })
   reason?: string;
 
   @IsOptional()
   @IsString({ message: "Empleado que registra inválido" })
+  @MaxLength(64, { message: "Empleado que registra inválido" })
   createdByEmployeeId?: string;
 }

@@ -11,6 +11,7 @@ export class CreateMessageTemplateDto {
 
   @IsNotEmpty({ message: "El texto es obligatorio" })
   @IsString({ message: "El texto debe ser texto" })
+  @MaxLength(5000, { message: "El texto admite hasta 5000 caracteres" })
   text!: string;
 
   @IsOptional()

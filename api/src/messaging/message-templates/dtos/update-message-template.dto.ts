@@ -6,6 +6,7 @@ import { IsOptional, IsString, MaxLength } from "class-validator";
 export class UpdateMessageTemplateDto {
   @IsOptional()
   @IsString({ message: "El texto debe ser texto" })
+  @MaxLength(5000, { message: "El texto admite hasta 5000 caracteres" })
   text?: string;
 
   @IsOptional()

@@ -20,5 +20,6 @@ export class UpdatePriceListItemDto {
 
   @IsOptional()
   @IsString({ message: "Proveedor inválido" })
+  @MaxLength(64, { message: "Proveedor inválido" })
   supplierId?: string;
 }

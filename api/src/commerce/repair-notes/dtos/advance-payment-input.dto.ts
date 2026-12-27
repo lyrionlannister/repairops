@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { IsIn, IsNotEmpty, IsString } from "class-validator";
+import { IsIn, IsNotEmpty, IsString, MaxLength } from "class-validator";
 
 const METHODS = ["efectivo", "tarjeta", "transferencia"] as const;
 
@@ -10,5 +10,6 @@ export class AdvancePaymentInputDto {
 
   @IsNotEmpty({ message: "Indica quién cobra el anticipo" })
   @IsString({ message: "Empleado que cobra inválido" })
+  @MaxLength(64, { message: "Empleado que cobra inválido" })
   createdByEmployeeId!: string;
 }

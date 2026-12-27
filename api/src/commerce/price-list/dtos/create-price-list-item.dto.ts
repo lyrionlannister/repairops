@@ -20,5 +20,6 @@ export class CreatePriceListItemDto {
 
   @IsNotEmpty({ message: "El proveedor es obligatorio" })
   @IsString({ message: "Proveedor inválido" })
+  @MaxLength(64, { message: "Proveedor inválido" })
   supplierId!: string;
 }

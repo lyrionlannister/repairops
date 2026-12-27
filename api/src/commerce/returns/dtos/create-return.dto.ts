@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { Type } from "class-transformer";
-import { ArrayMinSize, IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, ValidateNested } from "class-validator";
+import { ArrayMinSize, IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, ValidateNested, MaxLength } from "class-validator";
 import type { CashMovementMethod } from "../../cash/entities/cash-movement.entity.js";
 
 const REFUND_METHODS: CashMovementMethod[] = ["efectivo", "tarjeta", "transferencia"];
@@ -8,6 +8,7 @@ const REFUND_METHODS: CashMovementMethod[] = ["efectivo", "tarjeta", "transferen
 export class ReturnItemInputDto {
   @IsNotEmpty({ message: "Renglón de venta requerido" })
   @IsString({ message: "Renglón de venta inválido" })
+  @MaxLength(64, { message: "Renglón de venta inválido" })
   saleItemId!: string;
 
   @IsNumber({}, { message: "Cantidad debe ser numérica" })
@@ -22,10 +23,12 @@ export class ReturnItemInputDto {
 export class CreateReturnDto {
   @IsNotEmpty({ message: "Venta requerida" })
   @IsString({ message: "Venta inválida" })
+  @MaxLength(64, { message: "Venta inválida" })
   saleId!: string;
 
   @IsNotEmpty({ message: "Sesión de caja requerida: no se puede devolver sin una sesión de caja abierta" })
   @IsString({ message: "Sesión de caja inválida" })
+  @MaxLength(64, { message: "Sesión de caja inválida" })
   cashSessionId!: string;
 
   @IsIn(REFUND_METHODS, { message: "Método de reembolso inválido" })
@@ -33,6 +36,7 @@ export class CreateReturnDto {
 
   @IsNotEmpty({ message: "Motivo requerido" })
   @IsString({ message: "Motivo debe ser texto" })
+  @MaxLength(5000, { message: "Motivo admite hasta 5000 caracteres" })
   reason!: string;
 
   @IsNumber({}, { message: "Total reembolsado debe ser numérico" })
@@ -41,6 +45,7 @@ export class CreateReturnDto {
 
   @IsOptional()
   @IsString({ message: "Empleado que registra inválido" })
+  @MaxLength(64, { message: "Empleado que registra inválido" })
   createdByEmployeeId?: string;
 
   @IsOptional()

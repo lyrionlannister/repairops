@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, MinLength, IsArray, ArrayNotEmpty, ArrayUnique, ValidateIf } from "class-validator";
+import { IsEmail, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, MinLength, IsArray, ArrayNotEmpty, ArrayUnique, ValidateIf, MaxLength } from "class-validator";
 import { PayCycle } from "../entities/user.entity.js";
 import { IsNotCommonPassword, MaxPasswordBytes, PASSWORD_MIN_LENGTH } from "../helpers/password.js";
 
@@ -7,10 +7,12 @@ const PAY_CYCLES: PayCycle[] = ["weekly", "biweekly", "monthly"];
 export class UpdateEmployeeDto {
   @IsNotEmpty({ message: "Nombre requerido" })
   @IsString({ message: "Nombre debe ser texto" })
+  @MaxLength(100, { message: "Nombre admite hasta 100 caracteres" })
   firstName!: string;
 
   @IsNotEmpty({ message: "Apellido requerido" })
   @IsString({ message: "Apellido debe ser texto" })
+  @MaxLength(100, { message: "Apellido admite hasta 100 caracteres" })
   lastName!: string;
 
   @IsNotEmpty({ message: "Correo electrónico requerido" })
@@ -35,6 +37,7 @@ export class UpdateEmployeeDto {
   @ArrayNotEmpty({ message: "Elige al menos un rol" })
   @ArrayUnique({ message: "Roles repetidos" })
   @IsString({ each: true, message: "Rol inválido" })
+  @MaxLength(64, { each: true, message: "Rol inválido" })
   roles?: string[];
 
   @IsOptional()
@@ -51,9 +54,11 @@ export class UpdateEmployeeDto {
   @IsOptional()
   @IsArray({ message: "Sucursales deben ser una lista" })
   @IsString({ each: true, message: "Sucursales contienen un valor inválido" })
+  @MaxLength(64, { each: true, message: "Sucursales contienen un valor inválido" })
   branchIds?: string[];
 
   @IsOptional()
   @IsString({ message: "Sucursal principal inválida" })
+  @MaxLength(64, { message: "Sucursal principal inválida" })
   primaryBranchId?: string;
 }

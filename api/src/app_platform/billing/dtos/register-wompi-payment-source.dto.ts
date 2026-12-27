@@ -12,6 +12,7 @@ import {
   Min,
   ValidateIf,
   ValidateNested,
+  MaxLength,
 } from "class-validator";
 import {
   WOMPI_PAYMENT_SOURCE_TYPES,
@@ -55,10 +56,12 @@ export class RegisterWompiPaymentSourceDto {
 
   @IsString({ message: "Token de aceptación debe ser texto" })
   @IsNotEmpty({ message: "Debes aceptar los términos de Wompi" })
+  @MaxLength(4096, { message: "Token de aceptación admite hasta 4096 caracteres" })
   acceptanceToken!: string;
 
   @IsString({ message: "Autorización de datos personales debe ser texto" })
   @IsNotEmpty({ message: "Debes autorizar el tratamiento de datos personales" })
+  @MaxLength(4096, { message: "Autorización de datos personales admite hasta 4096 caracteres" })
   acceptPersonalAuth!: string;
 
   @ValidateIf((dto: RegisterWompiPaymentSourceDto) => dto.type === "CARD")

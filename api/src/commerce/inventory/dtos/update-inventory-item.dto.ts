@@ -9,6 +9,7 @@ const KINDS: InventoryItemKind[] = ["accessory", "part", "device"];
 export class UpdateInventoryItemDto {
   @IsOptional()
   @IsString({ message: "Sucursal inválida" })
+  @MaxLength(64, { message: "Sucursal inválida" })
   localId?: string;
 
   @IsOptional()
@@ -23,6 +24,7 @@ export class UpdateInventoryItemDto {
 
   @IsOptional()
   @IsString({ message: "Proveedor inválido" })
+  @MaxLength(64, { message: "Proveedor inválido" })
   supplierId?: string | null;
 
   @IsOptional()
