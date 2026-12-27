@@ -66,11 +66,18 @@ export class PriceListDao extends TenantScopedDao<PriceListItem> {
   // lista de precios no tiene FK al item (solo proveedor + marca/modelo), así
   // que el vínculo es proveedor del item + modelo igual al nombre del item.
   // Si no hay fila, no hay precio de lista aplicable y manda precio_venta.
-  async findBySupplierAndModel(supplierId: string, model: string): Promise<PriceListItem | null> {
+  async findPrices(
+    keys: Array<{ supplierId: string; model: string }>,
+  ): Promise<PriceListItem[]> {
+    if (keys.length === 0) return [];
     return this.scoped()
-      .andWhere("entity.supplierId = :supplierId", { supplierId })
-      .andWhere("entity.model = :model", { model })
-      .getOne();
+      .andWhere("entity.supplierId IN (:...supplierIds)", {
+        supplierIds: [...new Set(keys.map((key) => key.supplierId))],
+      })
+      .andWhere("entity.model IN (:...models)", {
+        models: [...new Set(keys.map((key) => key.model))],
+      })
+      .getMany();
   }
 
   async replaceForSupplier(supplierId: string, items: PriceListItemInput[]): Promise<void> {

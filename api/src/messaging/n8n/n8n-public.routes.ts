@@ -67,7 +67,9 @@ export const createN8nPublicRouter = (
         items.map((i) => ({
           brand: i.brand,
           model: i.model,
+          // Los flujos de n8n ya leen `price` como número; el importe exacto es `priceAmount`.
           price: Number(i.price),
+          priceAmount: toMoney(i.price),
           supplier: i.supplier.name,
         })),
       );

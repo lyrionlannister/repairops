@@ -30,4 +30,9 @@ export class RegisterCashMovementDto {
   @IsString({ message: "Entidad relacionada inválida" })
   @MaxLength(64, { message: "Entidad relacionada inválida" })
   relatedEntityId?: string;
+
+  @IsOptional()
+  @IsString({ message: "Clave de idempotencia debe ser texto" })
+  @MaxLength(100, { message: "Clave de idempotencia admite hasta 100 caracteres" })
+  idempotencyKey?: string;
 }

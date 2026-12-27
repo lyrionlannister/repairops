@@ -22,6 +22,7 @@ describe("RepairNoteDao.findPage", () => {
     customerName,
     receivedAt: "2026-01-01",
     receivedTime: "10:00",
+    contactNumber: `55500000${controlNumber}`,
   });
 
   beforeAll(async () => {
@@ -81,14 +82,24 @@ describe("RepairNoteDao.findPage", () => {
     expect((await page(tenantA, { search: "%" })).total).toBe(1);
   });
 
+  it("searches by phone and ignores accents, also in the counts", async () => {
+    expect((await page(tenantA, { search: "555000004" })).items.map((n) => n.controlNumber)).toEqual([4]);
+    expect((await page(tenantA, { search: "LOPEZ" })).items.map((n) => n.controlNumber)).toEqual([1]);
+    expect(
+      await runWithTenant(tenantA, () => dao.countStats({ branchId: null, search: "lopez" })),
+    ).toEqual({ total: 1, open: 1, byStatus: { received: 1 } });
+  });
+
   it("counts total and open notes per tenant", async () => {
     expect(await runWithTenant(tenantA, () => dao.countStats({ branchId: null }))).toEqual({
       total: 4,
       open: 2,
+      byStatus: { received: 1, delivered: 1, cancelled: 1, in_repair: 1 },
     });
     expect(await runWithTenant(tenantB, () => dao.countStats({ branchId: null }))).toEqual({
       total: 1,
-      open: expect.any(Number),
+      open: 1,
+      byStatus: { received: 1 },
     });
   });
 

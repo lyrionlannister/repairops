@@ -123,4 +123,13 @@ export class CreateRepairNoteDto {
   @ValidateNested({ message: "Anticipo contiene un valor inválido" })
   @Type(() => AdvancePaymentInputDto)
   advancePayment?: AdvancePaymentInputDto;
+
+  @IsOptional()
+  @IsBoolean({ message: "Entregar sin registrar el cobro debe ser verdadero o falso" })
+  deliverWithoutCollecting?: boolean;
+
+  @IsOptional()
+  @IsString({ message: "Clave de idempotencia debe ser texto" })
+  @MaxLength(100, { message: "Clave de idempotencia admite hasta 100 caracteres" })
+  idempotencyKey?: string;
 }

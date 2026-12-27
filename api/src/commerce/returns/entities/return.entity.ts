@@ -66,6 +66,9 @@ export class Return extends BaseEntity {
   @Column({ type: "varchar", length: 100, nullable: true, name: "idempotency_key" })
   idempotencyKey!: string | null;
 
+  @Column({ type: "varchar", length: 64, nullable: true, name: "idempotency_hash" })
+  idempotencyHash?: string | null;
+
   @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;
 }

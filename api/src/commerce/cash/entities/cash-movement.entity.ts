@@ -13,9 +13,19 @@ export type CashMovementRelatedEntityType = "repair_note" | "quote" | "sale" | "
 @Check("CHK_cash_movements_metodo", `"metodo" IN ('efectivo', 'tarjeta', 'transferencia')`)
 @Index("IDX_cash_movements_tenant_created", ["tenantId", "createdAt"])
 @Index("IDX_cash_movements_id_sesion_caja", ["cashSessionId"])
+@Index("UQ_cash_movements_idempotency", ["tenantId", "idempotencyKey"], {
+  unique: true,
+  where: "idempotency_key IS NOT NULL",
+})
 export class CashMovement extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;
+
+  @Column({ type: "varchar", length: 100, nullable: true, name: "idempotency_key" })
+  idempotencyKey?: string | null;
+
+  @Column({ type: "varchar", length: 64, nullable: true, name: "idempotency_hash" })
+  idempotencyHash?: string | null;
 
   @ManyToOne(() => Tenant, { onDelete: "CASCADE" })
   @JoinColumn({ name: "tenant_id", foreignKeyConstraintName: "FK_cash_movements_tenant" })

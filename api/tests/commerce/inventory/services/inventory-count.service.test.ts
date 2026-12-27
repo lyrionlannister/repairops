@@ -76,7 +76,7 @@ describe("InventoryCountService", () => {
     await expect(runWithTenant(tenantId, () => countService.open(branch.id))).rejects.toThrow("Ya hay un conteo abierto");
 
     const [countItem] = await runWithTenant(tenantId, () => countService.getItems(count.id));
-    await runWithTenant(tenantId, () => countService.setCounted(countItem.id, 8, "Merma"));
+    await runWithTenant(tenantId, () => countService.setCounted(count.id, countItem.id, 8, "Merma"));
     const results = await Promise.allSettled([
       runWithTenant(tenantId, () => countService.close(count.id)),
       runWithTenant(tenantId, () => countService.close(count.id)),
@@ -95,7 +95,7 @@ describe("InventoryCountService", () => {
 
     const count = await runWithTenant(tenantId, () => countService.open(branch.id));
     const [countItem] = await runWithTenant(tenantId, () => countService.getItems(count.id));
-    await runWithTenant(tenantId, () => countService.setCounted(countItem.id, 10));
+    await runWithTenant(tenantId, () => countService.setCounted(count.id, countItem.id, 10));
 
     const closed = await runWithTenant(tenantId, () => countService.close(count.id));
     expect(closed.status).toBe("closed");
@@ -120,8 +120,8 @@ describe("InventoryCountService", () => {
     const surplusCountItem = items.find((i) => i.inventoryItemId === surplusItem.id)!;
 
     // Faltante sin motivo -> bloquea el cierre completo, nada se aplica.
-    await runWithTenant(tenantId, () => countService.setCounted(shortageCountItem.id, 7));
-    await runWithTenant(tenantId, () => countService.setCounted(surplusCountItem.id, 12, "Conteo físico real"));
+    await runWithTenant(tenantId, () => countService.setCounted(count.id, shortageCountItem.id, 7));
+    await runWithTenant(tenantId, () => countService.setCounted(count.id, surplusCountItem.id, 12, "Conteo físico real"));
 
     await expect(runWithTenant(tenantId, () => countService.close(count.id))).rejects.toThrow(InventoryCountCloseBlockedError);
 
@@ -129,7 +129,7 @@ describe("InventoryCountService", () => {
     expect(stockUnchanged?.quantityOnHand).toBe(10); // nada se aplico todavia
 
     // Ahora con motivo en ambas, cierra y aplica los dos ajustes.
-    await runWithTenant(tenantId, () => countService.setCounted(shortageCountItem.id, 7, "Merma no registrada"));
+    await runWithTenant(tenantId, () => countService.setCounted(count.id, shortageCountItem.id, 7, "Merma no registrada"));
     const closed = await runWithTenant(tenantId, () => countService.close(count.id));
     expect(closed.status).toBe("closed");
 

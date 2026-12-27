@@ -7,7 +7,7 @@ import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 @singleton()
 export class InventoryCountDao extends TenantScopedDao<InventoryCount> {
   constructor(@inject(repositoryToken(InventoryCount)) repository: Repository<InventoryCount>) {
-    super(repository);
+    super(repository, "branchId");
   }
 
   async findOpenByBranch(branchId: string): Promise<InventoryCount | null> {

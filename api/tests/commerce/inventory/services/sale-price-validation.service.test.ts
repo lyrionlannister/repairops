@@ -28,6 +28,8 @@ import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 // empleado autenticado.
 const created: Array<Record<string, unknown>> = [];
 const fakeManager = {
+  findOne: async () => ({ id: "session-1", localId: "local-1", status: "open" }),
+  query: async () => [],
   create: (_entity: unknown, data: Record<string, unknown>) => {
     created.push(data);
     return { ...data };
@@ -79,7 +81,7 @@ function makeService(overrides: {
       findByIds: findByIdsReturning(overrides.inventoryItem),
     } as unknown as InventoryItemDao,
     {
-      findBySupplierAndModel: vi.fn().mockResolvedValue(overrides.listPrice ?? null),
+      findPrices: vi.fn().mockResolvedValue(overrides.listPrice ? [overrides.listPrice] : []),
     } as unknown as PriceListDao,
     { record: auditRecord } as unknown as AuditLogService,
   );
@@ -149,7 +151,7 @@ describe("SaleService.create: precio revalidado en servidor", () => {
   it("acepta el renglón al precio de la lista de precios aunque difiera de precio_venta", async () => {
     const { service } = makeService({
       inventoryItem: { id: "item-1", name: "Pantalla X", salePrice: "100.00", supplierId: "sup-1" },
-      listPrice: { price: "90.00" },
+      listPrice: { price: "90.00", supplierId: "sup-1", model: "Pantalla X" },
     });
     await runWithTenant(
       TENANT_ID,

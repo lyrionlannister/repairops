@@ -22,6 +22,10 @@ export class RepairNoteDao extends TenantScopedDao<RepairNote> {
     super(repository);
   }
 
+  async findByIdempotencyKey(idempotencyKey: string): Promise<RepairNote | null> {
+    return this.findByKey(idempotencyKey);
+  }
+
   protected override scoped(alias = "entity") {
     const query = super.scoped(alias);
     const ownerId = ownNotesOnly();

@@ -50,6 +50,7 @@ export class CreateReturnDto {
 
   @IsOptional()
   @IsString({ message: "Clave de idempotencia debe ser texto" })
+  @MaxLength(100, { message: "Clave de idempotencia admite hasta 100 caracteres" })
   idempotencyKey?: string;
 
   @IsArray({ message: "Renglones deben ser una lista" })

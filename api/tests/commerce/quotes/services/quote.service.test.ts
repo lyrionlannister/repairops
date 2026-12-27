@@ -13,30 +13,14 @@ import { LocalDao } from "../../../../src/app_platform/local/daos/local.dao.js";
 import { ensureFixtureTenant } from "../../../support/tenant-fixture.subscriber.js";
 import { LocalService } from "../../../../src/app_platform/local/services/local.service.js";
 import { RepairNote } from "../../../../src/commerce/repair-notes/entities/repair-note.entity.js";
-import { RepairNoteItem } from "../../../../src/commerce/repair-notes/entities/repair-note-item.entity.js";
-import { RepairNoteDao } from "../../../../src/commerce/repair-notes/daos/repair-note.dao.js";
-import { RepairNotePayment } from "../../../../src/commerce/repair-notes/entities/repair-note-payment.entity.js";
-import { RepairNotePaymentDao } from "../../../../src/commerce/repair-notes/daos/repair-note-payment.dao.js";
-import { RepairNoteDeviceDao } from "../../../../src/commerce/repair-notes/daos/repair-note-device.dao.js";
-import { RepairNoteDevice } from "../../../../src/commerce/repair-notes/entities/repair-note-device.entity.js";
-import { RepairNoteItemDao } from "../../../../src/commerce/repair-notes/daos/repair-note-item.dao.js";
-import { RepairNoteServiceType } from "../../../../src/commerce/repair-notes/entities/repair-note-service-type.entity.js";
-import { RepairNoteServiceTypeDao } from "../../../../src/commerce/repair-notes/daos/repair-note-service-type.dao.js";
 import { ServiceType } from "../../../../src/commerce/service-types/entities/service-type.entity.js";
 import { ServiceTypeDao } from "../../../../src/commerce/service-types/daos/service-type.dao.js";
 import { RepairNoteService } from "../../../../src/commerce/repair-notes/services/repair-note.service.js";
-import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
-import type { WhatsappNoteStatusNotifier } from "../../../../src/messaging/whatsapp/services/whatsapp-note-status-notifier.service.js";
 import { InventoryItem } from "../../../../src/commerce/inventory/entities/inventory-item.entity.js";
-import { InventoryMovement } from "../../../../src/commerce/inventory/entities/inventory-movement.entity.js";
 import { InventoryItemDao } from "../../../../src/commerce/inventory/daos/inventory-item.dao.js";
 import { PriceListItem } from "../../../../src/commerce/price-list/entities/price-list-item.entity.js";
 import { PriceListDao } from "../../../../src/commerce/price-list/daos/price-list.dao.js";
-import { InventoryMovementDao } from "../../../../src/commerce/inventory/daos/inventory-movement.dao.js";
-import { InventoryService } from "../../../../src/commerce/inventory/services/inventory.service.js";
-import { InventoryReservation } from "../../../../src/commerce/inventory/entities/inventory-reservation.entity.js";
-import { InventoryReservationDao } from "../../../../src/commerce/inventory/daos/inventory-reservation.dao.js";
-import { InventoryReservationService } from "../../../../src/commerce/inventory/services/inventory-reservation.service.js";
+import { buildRepairNoteServices } from "../../../support/repair-note-service.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
 
 // Integration test against a real Postgres (same reasoning as
@@ -59,30 +43,7 @@ describe("QuoteService", () => {
     const serviceTypeDao = new ServiceTypeDao(AppDataSource.getRepository(ServiceType));
 
     const itemDao = new InventoryItemDao(AppDataSource.getRepository(InventoryItem));
-    const movementDao = new InventoryMovementDao(AppDataSource.getRepository(InventoryMovement));
-    const reservationDao = new InventoryReservationDao(
-      AppDataSource.getRepository(InventoryReservation),
-    );
-    const inventoryService = new InventoryService(itemDao, movementDao, reservationDao);
-    const inventoryReservationService = new InventoryReservationService(
-      reservationDao,
-      inventoryService,
-    );
-    const repairNoteService = new RepairNoteService(
-      new RepairNoteDao(AppDataSource.getRepository(RepairNote)),
-      localService,
-      new RepairNoteItemDao(AppDataSource.getRepository(RepairNoteItem)),
-      inventoryService,
-      new RepairNoteServiceTypeDao(AppDataSource.getRepository(RepairNoteServiceType)),
-      serviceTypeDao,
-      { getDisplayPhoneNumber: async () => null } as unknown as WhatsappAccountService,
-      inventoryReservationService,
-      new RepairNotePaymentDao(AppDataSource.getRepository(RepairNotePayment)),
-      new RepairNoteDeviceDao(AppDataSource.getRepository(RepairNoteDevice)),
-      { notifyStatusChange: async () => {} } as unknown as WhatsappNoteStatusNotifier,
-      itemDao,
-      new PriceListDao(AppDataSource.getRepository(PriceListItem)),
-    );
+    const { notes: repairNoteService } = buildRepairNoteServices();
 
     service = new QuoteService(
       quoteDao,

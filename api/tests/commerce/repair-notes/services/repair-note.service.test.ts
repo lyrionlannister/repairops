@@ -1,47 +1,25 @@
 import "reflect-metadata";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import AppDataSource from "../../../../src/core/config/data-source.js";
-import { Local } from "../../../../src/app_platform/local/entities/local.entity.js";
-import { LocalDao } from "../../../../src/app_platform/local/daos/local.dao.js";
-import { LocalService } from "../../../../src/app_platform/local/services/local.service.js";
-import { RepairNote } from "../../../../src/commerce/repair-notes/entities/repair-note.entity.js";
-import { RepairNoteItem } from "../../../../src/commerce/repair-notes/entities/repair-note-item.entity.js";
-import { RepairNoteDao } from "../../../../src/commerce/repair-notes/daos/repair-note.dao.js";
-import { RepairNotePayment } from "../../../../src/commerce/repair-notes/entities/repair-note-payment.entity.js";
-import { RepairNotePaymentDao } from "../../../../src/commerce/repair-notes/daos/repair-note-payment.dao.js";
-import { RepairNoteDeviceDao } from "../../../../src/commerce/repair-notes/daos/repair-note-device.dao.js";
-import { RepairNoteDevice } from "../../../../src/commerce/repair-notes/entities/repair-note-device.entity.js";
-import { RepairNoteItemDao } from "../../../../src/commerce/repair-notes/daos/repair-note-item.dao.js";
-import { RepairNoteServiceType } from "../../../../src/commerce/repair-notes/entities/repair-note-service-type.entity.js";
-import { RepairNoteServiceTypeDao } from "../../../../src/commerce/repair-notes/daos/repair-note-service-type.dao.js";
 import { ServiceType } from "../../../../src/commerce/service-types/entities/service-type.entity.js";
 import { ServiceTypeDao } from "../../../../src/commerce/service-types/daos/service-type.dao.js";
 import { RepairNoteService } from "../../../../src/commerce/repair-notes/services/repair-note.service.js";
-import type { WhatsappAccountService } from "../../../../src/messaging/whatsapp/services/whatsapp-account.service.js";
-import type { WhatsappNoteStatusNotifier } from "../../../../src/messaging/whatsapp/services/whatsapp-note-status-notifier.service.js";
 import { InventoryItem } from "../../../../src/commerce/inventory/entities/inventory-item.entity.js";
 import { InventoryMovement } from "../../../../src/commerce/inventory/entities/inventory-movement.entity.js";
 import { InventoryItemDao } from "../../../../src/commerce/inventory/daos/inventory-item.dao.js";
-import { PriceListItem } from "../../../../src/commerce/price-list/entities/price-list-item.entity.js";
-import { PriceListDao } from "../../../../src/commerce/price-list/daos/price-list.dao.js";
 import { InventoryMovementDao } from "../../../../src/commerce/inventory/daos/inventory-movement.dao.js";
 import { InventoryService } from "../../../../src/commerce/inventory/services/inventory.service.js";
 import { InventoryReservation } from "../../../../src/commerce/inventory/entities/inventory-reservation.entity.js";
 import { InventoryReservationDao } from "../../../../src/commerce/inventory/daos/inventory-reservation.dao.js";
-import { InventoryReservationService } from "../../../../src/commerce/inventory/services/inventory-reservation.service.js";
 import { Customer } from "../../../../src/commerce/customers/entities/customer.entity.js";
 import { Sale } from "../../../../src/commerce/inventory/entities/sale.entity.js";
 import { SalePayment } from "../../../../src/commerce/payments/entities/sale-payment.entity.js";
 import { CashSession } from "../../../../src/commerce/cash/entities/cash-session.entity.js";
 import { CashMovement } from "../../../../src/commerce/cash/entities/cash-movement.entity.js";
+import type { RepairNotePaymentService } from "../../../../src/commerce/repair-notes/services/repair-note-payment.service.js";
+import { buildRepairNoteServices } from "../../../support/repair-note-service.js";
 import { runWithTenant } from "../../../../src/core/tenancy/tenant-context.js";
-
-// Avisos de WhatsApp van por su propio suite de unit tests
-// (whatsapp-note-status-notifier.service.test.ts); aqui, contra Postgres real,
-// solo interesa el estado de la nota -- un stub evita red real hacia Meta.
-const notificationQueueStub = {
-  notifyStatusChange: async () => {},
-} as unknown as WhatsappNoteStatusNotifier;
+import { replayMovementOriginBackfill } from "../../../support/movement-origin.js";
 
 // Integration test against a real Postgres. Fase 5, Pieza 3 (Inventario
 // vivo): agregar una refaccion a una nota RESERVA (no descuenta stock real)
@@ -56,37 +34,13 @@ describe("RepairNoteService: reserva antes de 'done', consumo real al completar"
   let itemDao: InventoryItemDao;
   const tenantId = `${Date.now()}3`;
 
-  const buildRepairNoteService = (whatsappAccountService: WhatsappAccountService) => {
-    const inventoryReservationService = new InventoryReservationService(
-      reservationDao,
-      inventoryService,
-    );
-    return new RepairNoteService(
-      new RepairNoteDao(AppDataSource.getRepository(RepairNote)),
-      new LocalService(new LocalDao(AppDataSource.getRepository(Local))),
-      new RepairNoteItemDao(AppDataSource.getRepository(RepairNoteItem)),
-      inventoryService,
-      new RepairNoteServiceTypeDao(AppDataSource.getRepository(RepairNoteServiceType)),
-      new ServiceTypeDao(AppDataSource.getRepository(ServiceType)),
-      whatsappAccountService,
-      inventoryReservationService,
-      new RepairNotePaymentDao(AppDataSource.getRepository(RepairNotePayment)),
-      new RepairNoteDeviceDao(AppDataSource.getRepository(RepairNoteDevice)),
-      notificationQueueStub,
-      itemDao,
-      new PriceListDao(AppDataSource.getRepository(PriceListItem)),
-    );
-  };
-
   beforeAll(async () => {
     await AppDataSource.initialize();
     itemDao = new InventoryItemDao(AppDataSource.getRepository(InventoryItem));
     const movementDao = new InventoryMovementDao(AppDataSource.getRepository(InventoryMovement));
     reservationDao = new InventoryReservationDao(AppDataSource.getRepository(InventoryReservation));
     inventoryService = new InventoryService(itemDao, movementDao, reservationDao);
-    repairNoteService = buildRepairNoteService({
-      getDisplayPhoneNumber: async () => null,
-    } as unknown as WhatsappAccountService);
+    repairNoteService = buildRepairNoteServices().notes;
   });
 
   afterAll(async () => {
@@ -306,6 +260,12 @@ describe("RepairNoteService: reserva antes de 'done', consumo real al completar"
     );
     expect(reservation?.status).toBe("consumed");
     expect(reservation?.consumedMovementId).not.toBeNull();
+    const consumed = (
+      await runWithTenant(tenantId, () => inventoryService.getMovements(item.id))
+    ).find((m) => m.id === reservation?.consumedMovementId);
+    expect(consumed).toMatchObject({ relatedEntityType: "repair_note", relatedEntityId: note.id });
+    const { legacy, fixed } = await replayMovementOriginBackfill(consumed!.id);
+    expect({ legacy, fixed }).toEqual({ legacy: noteItem.id, fixed: note.id });
 
     // Guardar la nota otra vez sin salir de "done" no debe consumir una segunda vez.
     await runWithTenant(tenantId, () =>
@@ -501,35 +461,8 @@ describe("RepairNoteService: reserva antes de 'done', consumo real al completar"
 // de caja de otro test del mismo archivo.
 describe("RepairNoteService: anticipo y entrega", () => {
   let repairNoteService: RepairNoteService;
+  let notePayments: RepairNotePaymentService;
   const tenantId = `${Date.now()}7`;
-
-  const buildRepairNoteService = (whatsappAccountService: WhatsappAccountService) => {
-    const itemDao = new InventoryItemDao(AppDataSource.getRepository(InventoryItem));
-    const movementDao = new InventoryMovementDao(AppDataSource.getRepository(InventoryMovement));
-    const reservationDao = new InventoryReservationDao(
-      AppDataSource.getRepository(InventoryReservation),
-    );
-    const inventoryService = new InventoryService(itemDao, movementDao, reservationDao);
-    const inventoryReservationService = new InventoryReservationService(
-      reservationDao,
-      inventoryService,
-    );
-    return new RepairNoteService(
-      new RepairNoteDao(AppDataSource.getRepository(RepairNote)),
-      new LocalService(new LocalDao(AppDataSource.getRepository(Local))),
-      new RepairNoteItemDao(AppDataSource.getRepository(RepairNoteItem)),
-      inventoryService,
-      new RepairNoteServiceTypeDao(AppDataSource.getRepository(RepairNoteServiceType)),
-      new ServiceTypeDao(AppDataSource.getRepository(ServiceType)),
-      whatsappAccountService,
-      inventoryReservationService,
-      new RepairNotePaymentDao(AppDataSource.getRepository(RepairNotePayment)),
-      new RepairNoteDeviceDao(AppDataSource.getRepository(RepairNoteDevice)),
-      notificationQueueStub,
-      itemDao,
-      new PriceListDao(AppDataSource.getRepository(PriceListItem)),
-    );
-  };
 
   const baseNote = (localId: string, overrides: Record<string, unknown> = {}) => ({
     localId,
@@ -542,9 +475,7 @@ describe("RepairNoteService: anticipo y entrega", () => {
 
   beforeAll(async () => {
     await AppDataSource.initialize();
-    repairNoteService = buildRepairNoteService({
-      getDisplayPhoneNumber: async () => null,
-    } as unknown as WhatsappAccountService);
+    ({ notes: repairNoteService, payments: notePayments } = buildRepairNoteServices());
   });
 
   afterAll(async () => {
@@ -580,7 +511,7 @@ describe("RepairNoteService: anticipo y entrega", () => {
       ),
     );
 
-    const payments = await runWithTenant(tenantId, () => repairNoteService.getPayments(note.id));
+    const payments = await runWithTenant(tenantId, () => notePayments.getPayments(note.id));
     expect(payments).toHaveLength(1);
     expect(payments[0]).toMatchObject({ kind: "advance", method: "efectivo" });
     expect(Number(payments[0].amount)).toBe(150);
@@ -629,7 +560,7 @@ describe("RepairNoteService: anticipo y entrega", () => {
 
     await expect(
       runWithTenant(tenantId, () =>
-        repairNoteService.deliver(note.id, { payments: [{ method: "efectivo", amount: 500 }] }),
+        notePayments.deliver(note.id, { payments: [{ method: "efectivo", amount: 500 }] }),
       ),
     ).rejects.toThrow("deben sumar el saldo");
   });
@@ -650,7 +581,7 @@ describe("RepairNoteService: anticipo y entrega", () => {
 
     await expect(
       runWithTenant(tenantId, () =>
-        repairNoteService.deliver(note.id, {
+        notePayments.deliver(note.id, {
           payments: [{ method: "credito", amount: 300, dueDate: "2099-12-31" }],
         }),
       ),
@@ -698,7 +629,7 @@ describe("RepairNoteService: anticipo y entrega", () => {
     );
     await runWithTenant(tenantId, () => repairNoteService.update(otherNote.id, { status: "done" }));
     await runWithTenant(tenantId, () =>
-      repairNoteService.deliver(otherNote.id, {
+      notePayments.deliver(otherNote.id, {
         payments: [{ method: "credito", amount: 200, dueDate: "2099-12-31" }],
       }),
     );
@@ -719,7 +650,7 @@ describe("RepairNoteService: anticipo y entrega", () => {
 
     await expect(
       runWithTenant(tenantId, () =>
-        repairNoteService.deliver(newNote.id, {
+        notePayments.deliver(newNote.id, {
           payments: [{ method: "credito", amount: 200, dueDate: "2099-12-31" }],
         }),
       ),
@@ -734,7 +665,7 @@ describe("RepairNoteService: anticipo y entrega", () => {
 
     await expect(
       runWithTenant(tenantId, () =>
-        repairNoteService.deliver(note.id, { payments: [{ method: "efectivo", amount: 100 }] }),
+        notePayments.deliver(note.id, { payments: [{ method: "efectivo", amount: 100 }] }),
       ),
     ).rejects.toThrow("debe estar Lista");
   });
@@ -846,16 +777,16 @@ describe("RepairNoteService: anticipo y entrega", () => {
 
     await expect(
       runWithTenant(tenantId, () =>
-        repairNoteService.deliver(note.id, { payments: [{ method: "credito", amount: 300 }] }),
+        notePayments.deliver(note.id, { payments: [{ method: "credito", amount: 300 }] }),
       ),
     ).rejects.toThrow("fecha límite");
 
     await runWithTenant(tenantId, () =>
-      repairNoteService.deliver(note.id, {
+      notePayments.deliver(note.id, {
         payments: [{ method: "credito", amount: 300, dueDate: "2099-12-31" }],
       }),
     );
-    const payments = await runWithTenant(tenantId, () => repairNoteService.getPayments(note.id));
+    const payments = await runWithTenant(tenantId, () => notePayments.getPayments(note.id));
     expect(payments.map((p) => [p.method, p.dueDate])).toEqual([["credito", "2099-12-31"]]);
   });
 });

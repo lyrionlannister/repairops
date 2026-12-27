@@ -150,13 +150,14 @@ export class InventoryController {
     try {
       const id = req.params["id"] as string;
       const page = await readPageQuery(req.query);
-      res
-        .status(200)
-        .json(
-          page
-            ? await this.service.getMovementsPage(id, page)
-            : await this.service.getMovements(id),
-        );
+      const movements = page
+        ? await this.service.getMovementsPage(id, page)
+        : await this.service.getMovements(id);
+      if (!movements) {
+        res.status(404).json({ error: "Producto no encontrado" });
+        return;
+      }
+      res.status(200).json(movements);
     } catch (error) {
       sendError(res, error, 500);
     }
@@ -184,7 +185,8 @@ export class InventoryController {
         return;
       }
 
-      res.status(200).json(await this.service.bulkImport(localId, rows));
+      const branchId = await this.branchAccess.resolveWriteBranch(localId);
+      res.status(200).json(await this.service.bulkImport(branchId, rows));
     } catch (error) {
       sendError(res, error, 400);
     }
@@ -203,6 +205,7 @@ export class InventoryController {
         type: dto.type,
         quantity: dto.quantity,
         reason: dto.reason,
+        idempotencyKey: dto.idempotencyKey,
       });
       res.status(201).json(movement);
     } catch (error) {

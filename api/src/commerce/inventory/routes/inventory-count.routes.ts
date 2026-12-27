@@ -11,6 +11,7 @@ export const createInventoryCountRouter = (controller: InventoryCountController)
   router.param("itemId", publicIdParam("inventory_count_items"));
   router.use(authMiddleware, tenantMiddleware);
   router.post("/", requirePermission("inventory.count"), controller.open);
+  router.get("/open", requirePermission("inventory.count"), controller.getOpen);
   router.get("/:id", requirePermission("inventory.count"), controller.getById);
   router.patch("/:id/items/:itemId", requirePermission("inventory.count"), controller.setCounted);
   router.post("/:id/close", requirePermission("inventory.count"), controller.close);

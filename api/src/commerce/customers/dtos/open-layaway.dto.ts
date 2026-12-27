@@ -51,4 +51,9 @@ export class OpenLayawayDto {
   @ValidateNested({ each: true, message: "Renglones contienen un valor inválido" })
   @Type(() => LayawayItemInputDto)
   items!: LayawayItemInputDto[];
+
+  @IsOptional()
+  @IsString({ message: "Clave de idempotencia debe ser texto" })
+  @MaxLength(100, { message: "Clave de idempotencia admite hasta 100 caracteres" })
+  idempotencyKey?: string;
 }

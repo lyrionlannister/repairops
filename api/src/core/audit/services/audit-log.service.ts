@@ -48,6 +48,7 @@ export const AUDIT_ACTIONS = {
   AUTOMATION_N8N_EDITOR_URL_CHANGED: "automation.n8n_editor_url_changed",
   CUSTOMERS_DELETED: "customers.deleted",
   REPAIR_NOTES_DELETED: "repair_notes.deleted",
+  REPAIR_NOTES_DELIVERED_UNCOLLECTED: "repair_notes.delivered_uncollected",
   QUOTES_DELETED: "quotes.deleted",
   INVENTORY_DELETED: "inventory.deleted",
 } as const;

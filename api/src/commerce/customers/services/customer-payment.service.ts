@@ -4,9 +4,10 @@ import AppDataSource from "../../../core/config/data-source.js";
 import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
 import { CustomerPaymentDao } from "../daos/customer-payment.dao.js";
 import { CustomerPayment } from "../entities/customer-payment.entity.js";
-import { Customer } from "../entities/customer.entity.js";
+import { lockCustomer } from "../utils/lock-customer.js";
 import { sumCreditBalance } from "../utils/credit-balance.js";
-import { CashSession } from "../../cash/entities/cash-session.entity.js";
+import { lockOpenCashSession } from "../../cash/utils/lock-open-session.js";
+import { runIdempotent } from "../../../core/database/run-idempotent.js";
 import { CashMovement } from "../../cash/entities/cash-movement.entity.js";
 import type { CashMovementMethod } from "../../cash/entities/cash-movement.entity.js";
 import { toMoney } from "../../../core/common/utils/money.js";
@@ -21,6 +22,7 @@ export interface RegisterCustomerPaymentInput {
   // Se ignora: createdByEmployeeId siempre es el usuario autenticado (ver
   // register()), nunca lo que manda el cliente.
   createdByEmployeeId?: string | null;
+  idempotencyKey?: string | null;
 }
 
 @singleton()
@@ -35,6 +37,19 @@ export class CustomerPaymentService {
   // siempre con caja abierta (entra como ingreso) -- mismo criterio que el
   // anticipo de una nota (RepairNoteService.registerAdvance).
   async register(input: RegisterCustomerPaymentInput): Promise<CustomerPayment> {
+    const { idempotencyKey, createdByEmployeeId: _ignored, ...payload } = input;
+    return runIdempotent(
+      idempotencyKey,
+      payload,
+      (key) => this.dao.findByIdempotencyKey(key),
+      (hash) => this.registerOnce(input, hash),
+    );
+  }
+
+  private async registerOnce(
+    input: RegisterCustomerPaymentInput,
+    idempotencyHash: string | null,
+  ): Promise<CustomerPayment> {
     const amount = new Decimal(input.amount);
     if (!amount.gt(0)) throw new BusinessError("El monto del abono debe ser mayor a 0");
     const tenantId = getCurrentTenantId();
@@ -44,10 +59,7 @@ export class CustomerPaymentService {
     const createdByEmployeeId = currentUserId();
 
     return AppDataSource.transaction(async (manager) => {
-      const customer = await manager.findOneBy(Customer, {
-        id: input.customerId,
-        tenantId,
-      });
+      const customer = await lockCustomer(manager, input.customerId);
       if (!customer) throw new BusinessError("Cliente no encontrado");
 
       const balance = await sumCreditBalance(manager, tenantId, customer.id);
@@ -57,9 +69,7 @@ export class CustomerPaymentService {
         );
       }
 
-      const session = await manager.findOne(CashSession, {
-        where: { tenantId, localId: input.localId, status: "open" },
-      });
+      const session = await lockOpenCashSession(manager, { localId: input.localId });
       if (!session) throw new BusinessError("Abre la caja de la sucursal para registrar el abono");
 
       const payment = manager.create(CustomerPayment, {
@@ -69,6 +79,8 @@ export class CustomerPaymentService {
         amount: toMoney(amount),
         method: input.method,
         createdByEmployeeId,
+        idempotencyKey: input.idempotencyKey ?? null,
+        idempotencyHash,
       });
       const savedPayment = await manager.save(payment);
 

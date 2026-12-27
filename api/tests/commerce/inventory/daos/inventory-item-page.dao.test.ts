@@ -64,6 +64,19 @@ describe("InventoryItemDao.findPage / lookup / stats", () => {
     expect(critical.items.map((i) => i.name)).toEqual(["Mica", "Pantalla A15"]);
   });
 
+  it("ignores accents and filters by kind", async () => {
+    const search = (term: string) =>
+      inTenantA(() => dao.findPage({ branchId: null, search: term }, { page: 1, pageSize: 10 }));
+    expect((await search("BATERIA")).items.map((i) => i.name)).toEqual(["Batería iPhone 11"]);
+    expect((await search("batería")).items.map((i) => i.name)).toEqual(["Batería iPhone 11"]);
+    const accessories = await inTenantA(() =>
+      dao.findPage({ branchId: null, kind: "accessory" }, { page: 1, pageSize: 10 }),
+    );
+    expect(accessories.total).toBe(0);
+    const stats = await inTenantA(() => dao.stats({ branchId: null, search: "bateria" }));
+    expect(stats).toMatchObject({ skuCount: 1, byKind: { accessory: 0, part: 1, device: 0 } });
+  });
+
   it("computes stats over the whole filter with exact money", async () => {
     const stats = await inTenantA(() => dao.stats({ branchId: null }));
     expect(stats.skuCount).toBe(3);

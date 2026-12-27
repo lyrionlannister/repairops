@@ -21,4 +21,9 @@ export class RegisterCustomerPaymentDto {
   @IsString({ message: "Empleado que registra inválido" })
   @MaxLength(64, { message: "Empleado que registra inválido" })
   createdByEmployeeId?: string;
+
+  @IsOptional()
+  @IsString({ message: "Clave de idempotencia debe ser texto" })
+  @MaxLength(100, { message: "Clave de idempotencia admite hasta 100 caracteres" })
+  idempotencyKey?: string;
 }

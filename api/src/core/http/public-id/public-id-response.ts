@@ -133,7 +133,7 @@ function transform(value: unknown, found: PublicIdsByTable): unknown {
   const { isRow, foreignKeys } = keysOf(value);
   const output: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(holder)) {
-    if (isRow && key === "publicId") continue;
+    if (isRow && (key === "publicId" || key === "idempotencyHash")) continue;
     if (isRow && key === "id") {
       output[key] = holder["publicId"];
       continue;

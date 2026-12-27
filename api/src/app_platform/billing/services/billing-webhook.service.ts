@@ -159,7 +159,7 @@ export class BillingWebhookService {
           stripeInvoiceId: invoice.id,
           planKey: subscription.plan.key,
           billingInterval: subscription.billingInterval,
-          amount: (invoice.amount_paid / 100).toFixed(2),
+          amount: toMoney(new Decimal(invoice.amount_paid).dividedBy(100)),
           currency: invoice.currency.toUpperCase(),
           paidAt: new Date((invoice.status_transitions.paid_at ?? invoice.created) * 1000),
         });

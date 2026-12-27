@@ -392,6 +392,9 @@ describe("ReturnService.create", () => {
     const first = await runWithTenant(tenantId, () => returnService.create(payload));
     const second = await runWithTenant(tenantId, () => returnService.create(payload));
     expect(second.id).toBe(first.id);
+    await expect(
+      runWithTenant(tenantId, () => returnService.create({ ...payload, reason: "Otro motivo" })),
+    ).rejects.toMatchObject({ status: 409, errorCode: "IDEMPOTENCY_KEY_REUSED" });
 
     const stock = await runWithTenant(tenantId, () => inventoryService.getById(item.id));
     expect(stock?.quantityOnHand).toBe(5); // solo se revirtio una vez

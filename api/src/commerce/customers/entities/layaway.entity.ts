@@ -21,9 +21,19 @@ export type LayawayStatus = "open" | "completed" | "cancelled" | "expired";
 @Index("IDX_layaways_tenant_created", ["tenantId", "createdAt"])
 @Index("IDX_layaways_tenant_status_expires", ["tenantId", "status", "expiresAt"])
 @Index("IDX_layaways_customer", ["customerId"])
+@Index("UQ_layaways_idempotency", ["tenantId", "idempotencyKey"], {
+  unique: true,
+  where: "idempotency_key IS NOT NULL",
+})
 export class Layaway extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;
+
+  @Column({ type: "varchar", length: 100, nullable: true, name: "idempotency_key" })
+  idempotencyKey?: string | null;
+
+  @Column({ type: "varchar", length: 64, nullable: true, name: "idempotency_hash" })
+  idempotencyHash?: string | null;
 
   @ManyToOne(() => Tenant, { onDelete: "CASCADE" })
   @JoinColumn({ name: "tenant_id", foreignKeyConstraintName: "FK_layaways_tenant" })

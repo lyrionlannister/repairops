@@ -1,4 +1,4 @@
-import { Repository } from "typeorm";
+import { Repository, type SelectQueryBuilder } from "typeorm";
 import { singleton, inject } from "tsyringe";
 import { repositoryToken } from "../../../core/di/repository-token.js";
 import { Layaway } from "../entities/layaway.entity.js";
@@ -13,6 +13,10 @@ import { UNPAGED_LIST_LIMIT } from "../../../core/common/dtos/page-query.dto.js"
 export class LayawayDao extends TenantScopedDao<Layaway> {
   constructor(@inject(repositoryToken(Layaway)) repository: Repository<Layaway>) {
     super(repository);
+  }
+
+  async findByIdempotencyKey(idempotencyKey: string): Promise<Layaway | null> {
+    return this.findByKey(idempotencyKey);
   }
 
   async findPage(filters: LayawayFilters, request: PageRequest): Promise<Page<LayawayListRow>> {

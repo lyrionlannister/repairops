@@ -15,7 +15,7 @@ function makeDao() {
 describe("ServiceTypeService", () => {
   it("seeds the 5 historic types plus Software/Sistema when none exist yet", async () => {
     const dao = makeDao();
-    vi.mocked(dao.findByName).mockResolvedValue(null);
+    vi.mocked(dao.findAllOrdered).mockResolvedValue([]);
 
     const service = new ServiceTypeService(dao);
     await service.seed();
@@ -27,7 +27,11 @@ describe("ServiceTypeService", () => {
 
   it("is idempotent: skips types that already exist", async () => {
     const dao = makeDao();
-    vi.mocked(dao.findByName).mockResolvedValue(mockEntity<ServiceType>({ id: "existing" }));
+    vi.mocked(dao.findAllOrdered).mockResolvedValue(
+      ["Reparación", "Mantenimiento", "Diagnóstico", "Revisión", "Mojado", "Software", "Sistema"].map(
+        (name, index) => mockEntity<ServiceType>({ id: String(index), name }),
+      ),
+    );
 
     const service = new ServiceTypeService(dao);
     await service.seed();

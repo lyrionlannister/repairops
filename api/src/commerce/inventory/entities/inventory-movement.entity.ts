@@ -10,9 +10,19 @@ export type RelatedEntityType = "sale" | "repair_note" | "return" | "transfer" |
 @Check("CHK_inventory_movements_tipo", `"tipo" IN ('in', 'out', 'adjustment')`)
 @Index("IDX_inventory_movements_tenant", ["tenantId"])
 @Index("IDX_inventory_movements_item_created", ["inventoryItemId", "createdAt"])
+@Index("UQ_inventory_movements_idempotency", ["tenantId", "idempotencyKey"], {
+  unique: true,
+  where: "idempotency_key IS NOT NULL",
+})
 export class InventoryMovement extends BaseEntity {
   @Column({ type: "bigint", nullable: false, name: "tenant_id" })
   tenantId!: string;
+
+  @Column({ type: "varchar", length: 100, nullable: true, name: "idempotency_key" })
+  idempotencyKey?: string | null;
+
+  @Column({ type: "varchar", length: 64, nullable: true, name: "idempotency_hash" })
+  idempotencyHash?: string | null;
 
   @ManyToOne(() => Tenant, { onDelete: "CASCADE" })
   @JoinColumn({ name: "tenant_id", foreignKeyConstraintName: "FK_inventory_movements_tenant" })

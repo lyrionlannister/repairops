@@ -11,6 +11,10 @@ export class InventoryMovementDao extends TenantScopedDao<InventoryMovement> {
     super(repository);
   }
 
+  async findByIdempotencyKey(idempotencyKey: string): Promise<InventoryMovement | null> {
+    return this.findByKey(idempotencyKey);
+  }
+
   async findByItem(inventoryItemId: string): Promise<InventoryMovement[]> {
     return this.byItem(inventoryItemId).getMany();
   }

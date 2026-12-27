@@ -110,6 +110,7 @@ export class CreateSaleDto {
 
   @IsOptional()
   @IsString({ message: "Clave de idempotencia debe ser texto" })
+  @MaxLength(100, { message: "Clave de idempotencia admite hasta 100 caracteres" })
   idempotencyKey?: string;
 
   // El IVA no se asume: solo se cobra el taxRatePercent del local si se pide.

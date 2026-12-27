@@ -124,6 +124,7 @@ export class CashController {
         note: dto.note,
         relatedEntityType: dto.relatedEntityType,
         relatedEntityId: dto.relatedEntityId,
+        idempotencyKey: dto.idempotencyKey,
       });
       res.status(201).json(movement);
     } catch (error) {

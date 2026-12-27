@@ -2,7 +2,10 @@
   "mcpServers": {
     "chrome-devtools": {
       "command": "npx",
-      "args": ["-y", "chrome-devtools-mcp@latest"]
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest"
+      ]
     },
     "meta-whatsapp-business": {
       "type": "http",
@@ -16,13 +19,16 @@
       "type": "http",
       "url": "https://mcp.stripe.com/"
     },
-    "n8n": {
-      "command": "npx",
-      "args": ["-y", "n8n-mcp"],
-      "env": {
-        "N8N_API_URL": "http://localhost:5678",
-        "N8N_API_KEY": "${N8N_API_KEY}"
+    "n8n-mcp": {
+      "type": "http",
+      "url": "http://localhost:5678/mcp-server/http",
+      "headers": {
+        "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYmUzYmE2Zi01OWE2LTQyOGQtYjAxMy1hYmRmMDdkNzEzMzEiLCJpc3MiOiJuOG4iLCJqdGkiOiIxZTNjYmNhNS1kZGNjLTQ2ZDAtYWRhYS1hNTA0NDFlOWIzOGUiLCJpYXQiOjE3OTUzODE3NzQsImF1ZCI6Im1jcC1zZXJ2ZXItYXBpIn0.JV1-wS6dS9HRUmit2M1kckBSteOQp045yv2m44Kcsjs"
       }
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
     }
   }
 }

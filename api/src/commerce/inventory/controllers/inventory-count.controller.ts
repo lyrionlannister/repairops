@@ -9,11 +9,28 @@ import {
 import { OpenInventoryCountDto } from "../dtos/open-inventory-count.dto.js";
 import { SetCountedInventoryCountItemDto } from "../dtos/set-counted-inventory-count-item.dto.js";
 import { flattenValidationErrors } from "../../../core/common/utils/validation-errors.js";
-import { sendError } from "../../../core/http/error-response.js";
+import { sendError, queryString } from "../../../core/http/error-response.js";
+import { BranchAccessService } from "../../../identity/branches/services/branch-access.service.js";
 
 @singleton()
 export class InventoryCountController {
-  constructor(private service: InventoryCountService) {}
+  constructor(
+    private service: InventoryCountService,
+    private branchAccess: BranchAccessService,
+  ) {}
+
+  getOpen = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const branchId = await this.branchAccess.resolveReadBranch(queryString(req.query["branchId"]));
+      if (!branchId) {
+        res.status(400).json({ error: "Se requiere la sucursal" });
+        return;
+      }
+      res.status(200).json(await this.service.getOpenByBranch(branchId));
+    } catch (error) {
+      sendError(res, error, 500);
+    }
+  };
 
   getById = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -37,7 +54,11 @@ export class InventoryCountController {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
       }
-      res.status(201).json(await this.service.open(dto.branchId));
+      // El personal solo lee el inventario de su sucursal principal: en otra, el conteo
+      // se sembraría sin productos y no podría volver a abrirlo.
+      await this.branchAccess.resolveReadBranch(dto.branchId);
+      const branchId = await this.branchAccess.resolveWriteBranch(dto.branchId);
+      res.status(201).json(await this.service.open(branchId));
     } catch (error) {
       sendError(res, error, 400);
     }
@@ -52,6 +73,7 @@ export class InventoryCountController {
         return;
       }
       const updated = await this.service.setCounted(
+        req.params["id"] as string,
         req.params["itemId"] as string,
         dto.countedQuantity,
         dto.reason,

@@ -16,7 +16,8 @@ export interface ReserveInput {
 // Discriminador de la reserva -> discriminador del movimiento real que deja
 // al consumirla. Una entrada por origen (mismo criterio que el resto de
 // discriminadores de este modulo: nunca un "manual" generico cuando hay un
-// origen real que nombrar).
+// origen real que nombrar). El movimiento apunta al documento (nota, apartado), no
+// al renglon reservado: su id sale de `originId` en consume().
 const MOVEMENT_RELATED_ENTITY_TYPE: Record<InventoryReservationRelatedEntityType, InventoryMovementRelatedEntityType> = {
   repair_note_item: "repair_note",
   layaway_item: "layaway",
@@ -78,6 +79,7 @@ export class InventoryReservationService {
     manager: EntityManager,
     relatedEntityType: InventoryReservationRelatedEntityType,
     relatedEntityId: string,
+    originId: string,
     createdByEmployeeId?: string | null,
   ): Promise<void> {
     const reservation = await manager.findOneBy(InventoryReservation, {
@@ -92,7 +94,7 @@ export class InventoryReservationService {
       type: "out",
       quantity: reservation.quantity,
       relatedEntityType: MOVEMENT_RELATED_ENTITY_TYPE[relatedEntityType],
-      relatedEntityId,
+      relatedEntityId: originId,
       createdByEmployeeId: createdByEmployeeId ?? null,
     });
 

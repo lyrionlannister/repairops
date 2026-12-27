@@ -24,6 +24,8 @@ import { roundCashAmount } from "../utils/round-cash-amount.js";
 import { buildCashSummary, buildVarianceStats, cashMethodTotals } from "../utils/cash-summary.js";
 import type { CashCutRow, CashSummary, CashVarianceStats } from "../types/cash-report.types.js";
 import type { CashMovementView } from "../types/cash-movement-view.types.js";
+import { runIdempotent } from "../../../core/database/run-idempotent.js";
+import { lockOpenCashSession } from "../utils/lock-open-session.js";
 import { BusinessError } from "../../../core/http/business-error.js";
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
 
@@ -35,6 +37,7 @@ export interface RegisterCashMovementInput {
   note?: string | null;
   relatedEntityType?: CashMovementRelatedEntityType;
   relatedEntityId?: string | null;
+  idempotencyKey?: string | null;
 }
 
 export interface CashCut {
@@ -113,46 +116,45 @@ export class CashService {
     if (!session) throw new BusinessError("Sesión de caja no encontrada");
     if (session.status === "closed") throw new BusinessError("La sesión ya está cerrada");
 
-    const cash = cashMethodTotals(await this.movementDao.findBySession(id)).efectivo;
-    const expectedCashBalance = new Decimal(session.openingBalance)
-      .plus(cash.income)
-      .minus(cash.expense);
-    const variance = new Decimal(closingBalance).minus(expectedCashBalance);
-
-    if (!variance.isZero() && !reason) {
-      throw new BusinessError("Hay una diferencia de caja: se requiere un motivo para cerrar");
-    }
-
     const local = await this.localService.getConfig();
     const maxUnauthorized = new Decimal(local.maxUnauthorizedCashVariance);
-    if (variance.abs().greaterThan(maxUnauthorized)) {
-      if (!authorizedByEmployeeId) {
-        throw new BusinessError(
-          `La diferencia supera el límite sin autorizar (${maxUnauthorized.toFixed(2)}): requiere autorización`,
-        );
-      }
-      const authorizer = await this.userDao.findById(authorizedByEmployeeId);
-      const authorizerRoles = authorizer?.isActive
-        ? await this.userRoleDao.findRolesOf(authorizer.id)
-        : [];
-      const authorizerPermissions = effectivePermissionsFromSets(
-        [
-          toPermissions(
-            authorizerRoles.flatMap((role) =>
-              (role.rolePermissions ?? []).map((rolePermission) => rolePermission.permission),
-            ),
-          ),
-        ],
-        false,
-      );
-      if (!authorizerPermissions.has("cash.authorize-variance")) {
-        throw new BusinessError(
-          "Quien autoriza la diferencia debe poder autorizar diferencias de caja",
-        );
-      }
-    }
+    const canAuthorize = authorizedByEmployeeId
+      ? await this.canAuthorizeVariance(authorizedByEmployeeId)
+      : false;
 
-    const { cutNumber, updated } = await AppDataSource.transaction(async (manager) => {
+    const { cutNumber, updated, variance } = await AppDataSource.transaction(async (manager) => {
+      const locked = await manager.findOne(CashSession, {
+        where: { id: session.id, tenantId: session.tenantId },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (locked?.status !== "open") throw new BusinessError("La sesión ya está cerrada", 409);
+
+      const cash = cashMethodTotals(
+        await manager.findBy(CashMovement, {
+          tenantId: session.tenantId,
+          cashSessionId: session.id,
+        }),
+      ).efectivo;
+      const expectedCashBalance = new Decimal(session.openingBalance)
+        .plus(cash.income)
+        .minus(cash.expense);
+      const variance = new Decimal(closingBalance).minus(expectedCashBalance);
+      if (!variance.isZero() && !reason) {
+        throw new BusinessError("Hay una diferencia de caja: se requiere un motivo para cerrar");
+      }
+      if (variance.abs().greaterThan(maxUnauthorized)) {
+        if (!authorizedByEmployeeId) {
+          throw new BusinessError(
+            `La diferencia supera el límite sin autorizar (${maxUnauthorized.toFixed(2)}): requiere autorización`,
+          );
+        }
+        if (!canAuthorize) {
+          throw new BusinessError(
+            "Quien autoriza la diferencia debe poder autorizar diferencias de caja",
+          );
+        }
+      }
+
       const cutNumber = await this.localService.consumeFolio("cut", manager);
       const updated = await this.sessionDao.closeIfOpen(
         id,
@@ -169,7 +171,7 @@ export class CashService {
         manager,
       );
       if (!updated) throw new BusinessError("La sesión ya está cerrada");
-      return { cutNumber, updated };
+      return { cutNumber, updated, variance };
     });
     await this.auditLogService.recordForCurrentActor({
       action: AUDIT_ACTIONS.CASH_SESSION_CLOSED,
@@ -198,6 +200,17 @@ export class CashService {
     return updated;
   }
 
+  private async canAuthorizeVariance(employeeId: string): Promise<boolean> {
+    const authorizer = await this.userDao.findById(employeeId);
+    const roles = authorizer?.isActive ? await this.userRoleDao.findRolesOf(authorizer.id) : [];
+    const granted = roles.flatMap((role) =>
+      (role.rolePermissions ?? []).map((rolePermission) => rolePermission.permission),
+    );
+    return effectivePermissionsFromSets([toPermissions(granted)], false).has(
+      "cash.authorize-variance",
+    );
+  }
+
   // El redondeo solo se aplica en efectivo -- tarjeta/transferencia siempre
   // liquidan el monto exacto. El monto ya redondeado es lo que se persiste,
   // para que el total de la sesion siempre cuadre con la suma registrada.
@@ -214,16 +227,33 @@ export class CashService {
       amount = roundCashAmount(amount, local.cashRoundingUnit);
     }
 
-    return this.movementDao.create({
-      cashSessionId: input.cashSessionId,
-      type: input.type,
-      method: input.method,
-      amount,
-      note: input.note ?? null,
-      relatedEntityType: input.relatedEntityType ?? "manual",
-      relatedEntityId: input.relatedEntityId ?? null,
-      createdByEmployeeId: currentUserId(),
-    });
+    const { idempotencyKey, ...payload } = input;
+    return runIdempotent(
+      idempotencyKey,
+      payload,
+      (key) => this.movementDao.findByIdempotencyKey(key),
+      (idempotencyHash) =>
+        AppDataSource.transaction(async (manager) => {
+          if (!(await lockOpenCashSession(manager, { id: session.id }))) {
+            throw new BusinessError("No se pueden registrar movimientos en una sesión cerrada");
+          }
+          return manager.save(
+            manager.create(CashMovement, {
+              tenantId: session.tenantId,
+              cashSessionId: session.id,
+              type: input.type,
+              method: input.method,
+              amount,
+              note: input.note ?? null,
+              relatedEntityType: input.relatedEntityType ?? "manual",
+              relatedEntityId: input.relatedEntityId ?? null,
+              createdByEmployeeId: currentUserId(),
+              idempotencyKey: input.idempotencyKey ?? null,
+              idempotencyHash,
+            }),
+          );
+        }),
+    );
   }
 
   async getMovements(cashSessionId: string): Promise<CashMovementView[] | null> {

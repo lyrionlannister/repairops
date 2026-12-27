@@ -156,4 +156,20 @@ describe("sale routes: permisos por rol (modulo POS)", () => {
     expect(res.status).toBe(201);
     expect(res.body.saleNumber).toBeGreaterThan(0);
   });
+
+  it("filters sales and their stats by period and rejects an unknown one", async () => {
+    const get = (path: string) =>
+      request(app).get(path).set("Authorization", `Bearer ${tokenFor("owner")}`);
+
+    const today = await get("/sales?page=1&period=today");
+    expect(today.status).toBe(200);
+    expect(today.body.total).toBe(1);
+
+    const stats = await get("/sales/stats?period=week");
+    expect(stats.body).toEqual({ count: 1, total: "29.00" });
+
+    const invalid = await get("/sales?page=1&period=siglo");
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error).toBe("El periodo debe ser hoy, semana o mes");
+  });
 });
