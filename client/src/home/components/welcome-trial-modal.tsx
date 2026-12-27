@@ -5,7 +5,7 @@ import type { WelcomeTrialModalProps } from "../props/welcome-trial-modal-props"
 
 export const WelcomeTrialModal: React.FC<WelcomeTrialModalProps> = ({ isOpen, onClose }) => {
   return (
-    <Modal isOpen={isOpen} onClose={onClose} className="max-w-md p-6 sm:p-8">
+    <Modal label="Bienvenido a RepairOps" isOpen={isOpen} onClose={onClose} className="max-w-md p-6 sm:p-8">
       <div className="flex flex-col items-center gap-4 text-center">
         <span className="flex size-16 items-center justify-center rounded-full bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400">
           <PartyPopper className="size-8" />

@@ -1,6 +1,7 @@
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
-import { EyeIcon, EyeCloseIcon } from "@common/icons";
+import { PasswordToggle } from "@ui/inputs/password-toggle";
 
 import type { UserAccountSectionProps } from "../props/user-account-section-props";
 
@@ -13,7 +14,7 @@ export const UserAccountSection: React.FC<UserAccountSectionProps> = ({
   onChange,
 }) => (
   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-    <div>
+    <Field>
       <Label className="text-gray-500">
         Nombre <span className="text-error-500">*</span>
       </Label>
@@ -25,9 +26,9 @@ export const UserAccountSection: React.FC<UserAccountSectionProps> = ({
         disabled={disabled}
         required
       />
-    </div>
+    </Field>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">
         Apellido <span className="text-error-500">*</span>
       </Label>
@@ -39,9 +40,9 @@ export const UserAccountSection: React.FC<UserAccountSectionProps> = ({
         disabled={disabled}
         required
       />
-    </div>
+    </Field>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">
         Email <span className="text-error-500">*</span>
       </Label>
@@ -54,9 +55,9 @@ export const UserAccountSection: React.FC<UserAccountSectionProps> = ({
         disabled={disabled}
         required
       />
-    </div>
+    </Field>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">
         Contraseña {!isEdit && <span className="text-error-500">*</span>}
       </Label>
@@ -70,19 +71,8 @@ export const UserAccountSection: React.FC<UserAccountSectionProps> = ({
           disabled={disabled}
           required={!isEdit}
         />
-        <button
-          type="button"
-          onClick={onTogglePassword}
-          aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-          className="absolute top-1/2 right-1 z-30 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg"
-        >
-          {showPassword ? (
-            <EyeIcon className="size-5 fill-gray-500 dark:fill-gray-400" />
-          ) : (
-            <EyeCloseIcon className="size-5 fill-gray-500 dark:fill-gray-400" />
-          )}
-        </button>
+        <PasswordToggle visible={showPassword} onToggle={onTogglePassword} />
       </div>
-    </div>
+    </Field>
   </div>
 );

@@ -17,6 +17,7 @@ export const TablePaginationFooter: FC<TablePaginationFooterProps> = ({
     <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
       <span>Mostrar</span>
       <select
+        aria-label="Registros por página"
         value={pageSize}
         onChange={(event) => onPageSizeChange(Number(event.target.value))}
         className="h-11 rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-700 md:h-9 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"

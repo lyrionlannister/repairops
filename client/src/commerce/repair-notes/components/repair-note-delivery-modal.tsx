@@ -3,6 +3,7 @@ import { describeDevices } from "../utils/devices";
 import { Plus, Trash2 } from "lucide-react";
 import { Modal } from "@ui/modal/modal";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { DatePicker } from "@ui/date-picker/date-picker";
@@ -59,7 +60,7 @@ export const RepairNoteDeliveryModal: FC<RepairNoteDeliveryModalProps> = ({
   onRemovePayment,
   onSubmit,
 }) => (
-  <Modal isOpen={isOpen} onClose={onClose} className="max-w-lg p-6">
+  <Modal label={`Entregar nota #${note?.controlNumber ?? ""}`} isOpen={isOpen} onClose={onClose} className="max-w-lg p-6">
     <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
       Entregar nota #{note?.controlNumber}
     </h3>
@@ -83,7 +84,7 @@ export const RepairNoteDeliveryModal: FC<RepairNoteDeliveryModalProps> = ({
       </p>
     ) : (
       <div className="mt-4 space-y-3">
-        <Label className="text-gray-500">Pago</Label>
+        <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Pago</p>
         {payments.map((payment, index) => (
           <div key={index} className="space-y-2">
           <div className="flex items-center gap-2">
@@ -92,6 +93,7 @@ export const RepairNoteDeliveryModal: FC<RepairNoteDeliveryModalProps> = ({
                 value={payment.method}
                 onChange={(value) => onPaymentChange(index, { method: value as DeliveryMethod })}
                 options={METHOD_OPTIONS}
+                label={`Método del pago ${index + 1}`}
                 disabled={saving}
               />
             </div>
@@ -101,6 +103,7 @@ export const RepairNoteDeliveryModal: FC<RepairNoteDeliveryModalProps> = ({
                 min="0"
                 step="0.01"
                 placeholder="Monto"
+                ariaLabel={`Monto del pago ${index + 1}`}
                 value={payment.amount}
                 onChange={(e) => onPaymentChange(index, { amount: e.target.value })}
                 disabled={saving}
@@ -111,21 +114,21 @@ export const RepairNoteDeliveryModal: FC<RepairNoteDeliveryModalProps> = ({
                 type="button"
                 onClick={() => onRemovePayment(index)}
                 aria-label="Quitar pago"
-                className="rounded-lg p-2.5 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
               >
                 <Trash2 className="size-4" />
               </button>
             )}
           </div>
           {payment.method === "credito" && (
-            <div>
+            <Field>
               <Label className="text-gray-500">Fecha límite de pago</Label>
               <DatePicker
                 value={payment.dueDate ?? ""}
                 onChange={(dueDate) => onPaymentChange(index, { dueDate })}
                 disabled={saving}
               />
-            </div>
+            </Field>
           )}
           </div>
         ))}
@@ -143,15 +146,15 @@ export const RepairNoteDeliveryModal: FC<RepairNoteDeliveryModalProps> = ({
         )}
 
         {hasCashPayment && (
-          <div>
+          <Field>
             <Label className="text-gray-500">Cobra</Label>
             <EmployeeSelect value={employeeId} onChange={onEmployeeChange} disabled={saving} />
             {!hasCashSession && (
-              <p className="mt-1.5 text-sm text-red-500">
+              <p role="alert" className="mt-1.5 text-sm text-red-500">
                 No hay una caja abierta en esta sucursal. Ábrela en Caja para cobrar.
               </p>
             )}
-          </div>
+          </Field>
         )}
 
         <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -162,7 +165,7 @@ export const RepairNoteDeliveryModal: FC<RepairNoteDeliveryModalProps> = ({
       </div>
     )}
 
-    {(problem || error) && <p className="mt-3 text-sm text-red-500">{error ?? problem}</p>}
+    {(problem || error) && <p role={error ? "alert" : "status"} className="mt-3 text-sm text-red-500">{error ?? problem}</p>}
 
     <div className="mt-5 flex justify-end gap-2">
       <Button type="button" variant="outline" onClick={onClose} disabled={saving}>

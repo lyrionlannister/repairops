@@ -27,7 +27,7 @@ export const PdfPreview: React.FC<PdfPreviewProps> = ({ url, loading, error, tit
         </button>
       </div>
       {loading && <p className="text-sm text-gray-500 dark:text-gray-400">Generando PDF...</p>}
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
       {isDesktop && url && (
         <iframe title={title} src={url} className="min-h-0 w-full flex-1 rounded-2xl border border-gray-200 bg-white dark:border-gray-700" />
       )}

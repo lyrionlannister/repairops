@@ -8,7 +8,7 @@ export const NotFound: React.FC = () => {
   return (
     <>
       <PageMeta title="Página no encontrada" description="La página que buscas no existe" />
-      <div className="relative flex flex-col items-center justify-center min-h-screen p-6 overflow-hidden z-1">
+      <main className="relative flex flex-col items-center justify-center min-h-screen p-6 overflow-hidden z-1">
         <div className="mx-auto w-full max-w-60.5 text-center sm:max-w-118">
           <h1 className="mb-4 font-bold text-gray-800 text-title-md dark:text-white/90 xl:text-title-2xl">
             404
@@ -35,7 +35,7 @@ export const NotFound: React.FC = () => {
         <p className="absolute text-sm text-center text-gray-500 -translate-x-1/2 bottom-6 left-1/2 dark:text-gray-400">
           &copy; {new Date().getFullYear()} - RepairOps
         </p>
-      </div>
+      </main>
     </>
   );
 };

@@ -2,6 +2,7 @@ import type { FC } from "react";
 
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { ROLE_LABELS } from "@identity/users/hooks/use-users";
 import { CAPPED_ROLES } from "../utils/discount-caps";
@@ -25,7 +26,7 @@ export const DiscountCapsCard: FC<DiscountCapsCardProps> = ({ form, loading, sav
 
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
       {CAPPED_ROLES.map((role) => (
-        <div key={role}>
+        <Field key={role}>
           <Label className="text-gray-500">{ROLE_LABELS[role]} (%)</Label>
           <Input
             type="number"
@@ -38,7 +39,7 @@ export const DiscountCapsCard: FC<DiscountCapsCardProps> = ({ form, loading, sav
             onChange={(event) => onChange(role, event.target.value)}
             disabled={loading || saving}
           />
-        </div>
+        </Field>
       ))}
     </div>
 

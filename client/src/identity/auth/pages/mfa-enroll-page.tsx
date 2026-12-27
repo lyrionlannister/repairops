@@ -30,6 +30,7 @@ export const MfaEnrollPage: React.FC = () => {
       <AuthLayout>
         <div className="flex flex-col flex-1">
           <div className="flex flex-col justify-center flex-1 w-full max-w-md mx-auto py-8">
+            <h1 className="sr-only">Verificación en dos pasos</h1>
             <MfaEnrollForm onDone={handleDone} doneLabel="Continuar" />
           </div>
         </div>

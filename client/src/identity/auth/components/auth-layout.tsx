@@ -4,7 +4,7 @@ import type { AuthLayoutProps } from "../props/auth-layout-props";
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => {
   return (
-    <div className="relative z-1 flex flex-col justify-center w-full h-dvh p-6 bg-white dark:bg-gray-900 lg:flex-row sm:p-0">
+    <main className="relative z-1 flex flex-col justify-center w-full h-dvh p-6 bg-white dark:bg-gray-900 lg:flex-row sm:p-0">
       {children}
       <div className="items-center hidden w-full h-full lg:w-1/2 bg-brand-950 dark:bg-white/5 lg:grid">
         <div className="relative flex items-center justify-center z-1">
@@ -19,6 +19,6 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => {
       <div className="fixed z-50 hidden bottom-6 right-6 sm:block">
         <ThemeToggler />
       </div>
-    </div>
+    </main>
   );
 };

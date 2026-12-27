@@ -55,7 +55,7 @@ export const BranchesPage = () => {
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder="Buscar sucursal"
+            ariaLabel="Buscar sucursal" placeholder="Buscar sucursal"
             className="pl-9"
           />
         </div>
@@ -140,12 +140,12 @@ export const BranchesPage = () => {
                 {branch.phone || "—"}
               </td>
               <td className="px-4 py-4">
-                <Toggle checked={branch.isActive} onChange={() => handleToggleActive(branch)} />
+                <Toggle ariaLabel={`Sucursal ${branch.name} activa`} checked={branch.isActive} onChange={() => handleToggleActive(branch)} />
               </td>
               <td className="px-4 py-4 text-right">
                 <button
                   onClick={() => navigate(`/identity/branches/${branch.id}/edit`)}
-                  className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
+                  className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
                   title="Editar"
                 >
                   <Pencil className="size-4" />

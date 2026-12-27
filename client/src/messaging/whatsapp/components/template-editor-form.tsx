@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { TextArea } from "@ui/textarea/textarea";
 
@@ -42,7 +43,7 @@ export const TemplateEditorForm: FC<TemplateEditorFormProps> = ({
             <TemplateEditorCard title="Contenido">
               <div className="space-y-4">
                 <TemplateHeaderFields {...fields} uploading={uploading} onUpload={onUpload} />
-                <div>
+                <Field>
                   <Label>Cuerpo</Label>
                   <TextArea
                     rows={5}
@@ -52,12 +53,12 @@ export const TemplateEditorForm: FC<TemplateEditorFormProps> = ({
                     required
                     hint="Hasta 1024 caracteres. Variables con nombre, ej. {{nombre}}"
                   />
-                </div>
+                </Field>
                 <TemplateParamExamples {...fields} variables={variables} />
-                <div>
+                <Field>
                   <Label>Pie (opcional)</Label>
                   <Input value={form.footerText} onChange={(event) => setField("footerText", event.target.value)} disabled={saving} hint="Hasta 60 caracteres, sin variables" />
-                </div>
+                </Field>
               </div>
             </TemplateEditorCard>
             <TemplateEditorCard title="Botones (opcional)">

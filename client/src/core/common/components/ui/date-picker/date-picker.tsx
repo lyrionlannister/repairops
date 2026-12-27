@@ -6,6 +6,7 @@ import { Spanish } from "flatpickr/dist/l10n/es.js";
 import "flatpickr/dist/flatpickr.css";
 import "./date-picker.css";
 import { Calendar } from "lucide-react";
+import { useFieldId } from "../../../hooks/use-field-id";
 import type { DatePickerProps } from "../../../props/date-picker-props";
 import { clearNativeValidity, handleNativeInvalid } from "../../../utils/native-validation";
 
@@ -24,9 +25,10 @@ export const DatePicker: FC<DatePickerProps> = ({
   className = "",
   disabled = false,
   required = false,
+  ariaLabel,
 }) => {
   const generatedId = useId();
-  const inputId = id ?? generatedId;
+  const inputId = useFieldId(id) ?? generatedId;
   const instanceRef = useRef<Instance | null>(null);
 
   useEffect(() => {
@@ -61,6 +63,7 @@ export const DatePicker: FC<DatePickerProps> = ({
       <input
         id={inputId}
         type="text"
+        aria-label={ariaLabel}
         inputMode="numeric"
         autoComplete="off"
         placeholder={placeholder}

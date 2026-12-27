@@ -51,7 +51,7 @@ export const MessageTemplatesPage = () => {
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder="Buscar plantilla"
+            ariaLabel="Buscar plantilla" placeholder="Buscar plantilla"
             className="pl-9"
           />
         </div>
@@ -137,14 +137,14 @@ export const MessageTemplatesPage = () => {
                 <div className="flex items-center justify-end gap-1">
                   <button
                     onClick={() => navigate(`/messaging/message-templates/${template.id}/edit`)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
                     title="Editar"
                   >
                     <Pencil className="size-4" />
                   </button>
                   <button
                     onClick={() => setDeleteConfirmId(template.id)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
                     title="Eliminar"
                   >
                     <Trash2 className="size-4" />

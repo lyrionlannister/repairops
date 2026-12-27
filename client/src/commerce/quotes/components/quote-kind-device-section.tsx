@@ -1,5 +1,6 @@
 import type { FC } from "react";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { TextArea } from "@ui/textarea/textarea";
 import { ServiceTypeMultiSelect } from "@common/components/service-type-multi-select";
@@ -33,7 +34,7 @@ export const QuoteKindDeviceSection: FC<QuoteKindDeviceSectionProps> = ({
           type="button"
           disabled={disabled || saving}
           onClick={() => onKindChange(option.value)}
-          className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+          className={`min-h-11 rounded-lg px-4 py-2 text-sm font-medium transition-colors lg:min-h-0 ${
             kind === option.value
               ? "bg-brand-600 text-white"
               : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
@@ -47,7 +48,7 @@ export const QuoteKindDeviceSection: FC<QuoteKindDeviceSectionProps> = ({
     {kind === "repair" && (
       <div className="space-y-4 border-t border-gray-100 pt-4 dark:border-gray-800">
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
+          <Field>
             <Label className="text-gray-500">
               Marca <span className="text-red-500">*</span>
             </Label>
@@ -58,8 +59,8 @@ export const QuoteKindDeviceSection: FC<QuoteKindDeviceSectionProps> = ({
               onChange={(e) => onBrandChange(e.target.value)}
               disabled={saving}
             />
-          </div>
-          <div>
+          </Field>
+          <Field>
             <Label className="text-gray-500">
               Modelo <span className="text-red-500">*</span>
             </Label>
@@ -70,8 +71,8 @@ export const QuoteKindDeviceSection: FC<QuoteKindDeviceSectionProps> = ({
               onChange={(e) => onModelChange(e.target.value)}
               disabled={saving}
             />
-          </div>
-          <div className="sm:col-span-2">
+          </Field>
+          <Field className="sm:col-span-2">
             <Label className="text-gray-500">
               Falla reportada <span className="text-red-500">*</span>
             </Label>
@@ -84,12 +85,12 @@ export const QuoteKindDeviceSection: FC<QuoteKindDeviceSectionProps> = ({
               disabled={saving}
               className="mt-1.5"
             />
-          </div>
+          </Field>
         </div>
-        <div>
+        <Field group>
           <Label className="text-gray-500">Tipos de servicio</Label>
           <ServiceTypeMultiSelect value={serviceTypeIds} onChange={onServiceTypeIdsChange} disabled={saving} />
-        </div>
+        </Field>
       </div>
     )}
   </div>

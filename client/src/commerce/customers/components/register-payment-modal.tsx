@@ -3,6 +3,7 @@ import { EmployeeSelect } from "@common/components/employee-select";
 import { Modal } from "@ui/modal/modal";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { METHOD_LABELS } from "../utils/format";
@@ -19,14 +20,14 @@ export const RegisterPaymentModal: FC<RegisterPaymentModalProps> = ({
   onClose,
   onSubmit,
 }) => (
-  <Modal isOpen={isOpen} onClose={onClose} className="max-w-md p-6 sm:p-8 mx-4">
+  <Modal label="Registrar abono" isOpen={isOpen} onClose={onClose} className="max-w-md p-6 sm:p-8 mx-4">
     <h2 className="mb-1 text-lg font-semibold text-gray-800 dark:text-gray-100">Registrar abono</h2>
     <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">
       Debe {Number(balance).toLocaleString("es-MX", { style: "currency", currency: "MXN" })}.
     </p>
     <form onSubmit={onSubmit} className="space-y-4">
-      {error && <p className="text-sm text-red-500">{error}</p>}
-      <div>
+      {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+      <Field>
         <Label className="text-gray-500">Monto</Label>
         <Input
           type="number"
@@ -38,8 +39,8 @@ export const RegisterPaymentModal: FC<RegisterPaymentModalProps> = ({
           required
           disabled={saving}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Método</Label>
         <Select
           value={form.method}
@@ -49,8 +50,8 @@ export const RegisterPaymentModal: FC<RegisterPaymentModalProps> = ({
           disabled={saving}
           options={Object.entries(METHOD_LABELS).map(([value, label]) => ({ value, label }))}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Quién cobra</Label>
         <EmployeeSelect
           value={form.createdByEmployeeId}
@@ -59,7 +60,7 @@ export const RegisterPaymentModal: FC<RegisterPaymentModalProps> = ({
           }
           disabled={saving}
         />
-      </div>
+      </Field>
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
           Cancelar

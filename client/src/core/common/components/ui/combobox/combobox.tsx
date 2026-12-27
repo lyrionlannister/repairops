@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FC } from "react";
+import { useFieldId } from "../../../hooks/use-field-id";
 import type { ComboboxProps } from "../../../props/combobox-props";
 import { clearNativeValidity, handleNativeInvalid } from "../../../utils/native-validation";
 
@@ -14,6 +15,7 @@ export const Combobox: FC<ComboboxProps> = ({
   required,
   className = "",
 }) => {
+  const id = useFieldId();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -34,6 +36,7 @@ export const Combobox: FC<ComboboxProps> = ({
     <div className="relative" ref={containerRef}>
       <input
         type="text"
+        id={id}
         value={value}
         onChange={(e) => {
           onChange(e.target.value);

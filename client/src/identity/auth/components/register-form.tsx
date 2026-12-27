@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useRegister } from "../../../core/common/hooks/use-register";
 import { Input } from "../../../core/common/components/ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "../../../core/common/components/ui/inputs/label";
 import { Button } from "../../../core/common/components/ui/button/button";
-import { EyeCloseIcon, EyeIcon } from "../../../core/common/icons";
+import { PasswordToggle } from "@ui/inputs/password-toggle";
 import { INITIAL_REGISTER_FORM_DATA } from "../constants/auth.constants";
 import { updateRegisterFormField } from "../helpers/auth-form.helpers";
 import type { RegisterPayload } from "../../../core/common/types/register";
@@ -60,7 +61,7 @@ export const RegisterForm: React.FC = () => {
 
           <form onSubmit={handleSubmit}>
             <div className="space-y-6">
-              <div>
+              <Field>
                 <Label className="text-gray-500">
                   Nombre <span className="text-error-500">*</span>
                 </Label>
@@ -71,9 +72,9 @@ export const RegisterForm: React.FC = () => {
                   onChange={handleChange}
                   disabled={loading}
                 />
-              </div>
+              </Field>
 
-              <div>
+              <Field>
                 <Label className="text-gray-500">
                   Apellido <span className="text-error-500">*</span>
                 </Label>
@@ -84,9 +85,9 @@ export const RegisterForm: React.FC = () => {
                   onChange={handleChange}
                   disabled={loading}
                 />
-              </div>
+              </Field>
 
-              <div>
+              <Field>
                 <Label className="text-gray-500">
                   Email <span className="text-error-500">*</span>
                 </Label>
@@ -98,9 +99,9 @@ export const RegisterForm: React.FC = () => {
                   onChange={handleChange}
                   disabled={loading}
                 />
-              </div>
+              </Field>
 
-              <div>
+              <Field>
                 <Label className="text-gray-500">
                   Contraseña <span className="text-error-500">*</span>
                 </Label>
@@ -113,23 +114,14 @@ export const RegisterForm: React.FC = () => {
                     onChange={handleChange}
                     disabled={loading}
                   />
-                  <span
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute z-30 -translate-y-1/2 cursor-pointer right-4 top-1/2"
-                  >
-                    {showPassword ? (
-                      <EyeIcon className="fill-gray-500 dark:fill-gray-400 size-5" />
-                    ) : (
-                      <EyeCloseIcon className="fill-gray-500 dark:fill-gray-400 size-5" />
-                    )}
-                  </span>
+                  <PasswordToggle visible={showPassword} onToggle={() => setShowPassword(!showPassword)} />
                 </div>
-              </div>
+              </Field>
 
               {TURNSTILE_SITE_KEY && (
                 <TurnstileWidget key={captchaKey} action="register" onTokenChange={setCaptchaToken} />
               )}
-              {error && <p className="text-center text-sm text-error-500">{error}</p>}
+              {error && <p role="alert" className="text-center text-sm text-error-500">{error}</p>}
               <div>
                 <Button
                   type="submit"

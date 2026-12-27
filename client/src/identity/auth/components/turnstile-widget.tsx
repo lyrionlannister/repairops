@@ -1,3 +1,4 @@
+import type { TurnstileApi } from "../types/turnstile";
 import { useEffect, useRef } from "react";
 import { useTheme } from "../../../core/common/hooks/use-theme";
 import type { TurnstileWidgetProps } from "../props/turnstile-widget-props";
@@ -10,22 +11,6 @@ import { TURNSTILE_SITE_KEY } from "../utils/turnstile";
 // ni se carga el script: en desarrollo el registro/login van sin captcha, y
 // en producción sin claves la API cae a registro por invitación.
 const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-
-interface TurnstileApi {
-  render: (
-    container: HTMLElement,
-    options: {
-      sitekey: string;
-      theme: "light" | "dark";
-      language: string;
-      action: string;
-      callback: (token: string) => void;
-      "expired-callback": () => void;
-      "error-callback": () => void;
-    },
-  ) => string;
-  remove: (widgetId: string) => void;
-}
 
 declare global {
   interface Window {

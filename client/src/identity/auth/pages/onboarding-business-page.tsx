@@ -13,7 +13,7 @@ export const OnboardingBusinessPage: React.FC = () => {
         title="Datos de tu taller"
         description="Cuéntanos sobre tu taller antes de elegir un plan"
       />
-      <div className="min-h-screen bg-gray-50 px-4 py-10 dark:bg-gray-950 sm:px-6">
+      <main className="min-h-screen bg-gray-50 px-4 py-10 dark:bg-gray-950 sm:px-6">
         <div className="mx-auto max-w-lg">
           <div className="mb-8 flex flex-col items-center gap-2 text-center">
             <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-600 text-white">
@@ -43,7 +43,7 @@ export const OnboardingBusinessPage: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
+      </main>
     </>
   );
 };

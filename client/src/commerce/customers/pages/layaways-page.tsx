@@ -196,7 +196,7 @@ export const LayawaysPage: React.FC = () => {
         </tbody>
       </DataTable>
 
-      <Modal
+      <Modal label="Completar apartado"
         isOpen={Boolean(completingId)}
         onClose={() => setCompletingId(null)}
         className="max-w-md p-6"

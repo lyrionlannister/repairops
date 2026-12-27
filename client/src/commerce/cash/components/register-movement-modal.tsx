@@ -2,6 +2,7 @@ import type { FC } from "react";
 import { Modal } from "@ui/modal/modal";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { METHOD_LABELS } from "../utils/format";
@@ -16,13 +17,13 @@ export const RegisterMovementModal: FC<RegisterMovementModalProps> = ({
   onFormChange,
   onSubmit,
 }) => (
-  <Modal isOpen={isOpen} onClose={onClose} className="max-w-md p-6 sm:p-8 mx-4">
+  <Modal label="Registrar movimiento" isOpen={isOpen} onClose={onClose} className="max-w-md p-6 sm:p-8 mx-4">
     <h2 className="mb-5 text-lg font-semibold text-gray-800 dark:text-gray-100">
       Registrar movimiento
     </h2>
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <div>
+        <Field>
           <Label className="text-gray-500">Tipo</Label>
           <Select
             value={movementForm.type}
@@ -35,8 +36,8 @@ export const RegisterMovementModal: FC<RegisterMovementModalProps> = ({
               { value: "expense", label: "Egreso" },
             ]}
           />
-        </div>
-        <div>
+        </Field>
+        <Field>
           <Label className="text-gray-500">Método</Label>
           <Select
             value={movementForm.method}
@@ -46,9 +47,9 @@ export const RegisterMovementModal: FC<RegisterMovementModalProps> = ({
             disabled={saving}
             options={Object.entries(METHOD_LABELS).map(([value, label]) => ({ value, label }))}
           />
-        </div>
+        </Field>
       </div>
-      <div>
+      <Field>
         <Label className="text-gray-500">Monto</Label>
         <Input
           type="number"
@@ -64,8 +65,8 @@ export const RegisterMovementModal: FC<RegisterMovementModalProps> = ({
             Se redondeará al múltiplo de {cashRoundingUnit} más cercano.
           </p>
         )}
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Nota</Label>
         <Input
           placeholder="Opcional"
@@ -73,7 +74,7 @@ export const RegisterMovementModal: FC<RegisterMovementModalProps> = ({
           onChange={(event) => onFormChange((prev) => ({ ...prev, note: event.target.value }))}
           disabled={saving}
         />
-      </div>
+      </Field>
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
           Cancelar

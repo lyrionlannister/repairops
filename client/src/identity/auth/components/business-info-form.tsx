@@ -55,7 +55,7 @@ export const BusinessInfoForm: FC<BusinessInfoFormProps> = ({
       />
     </div>
 
-    {error && <p className="text-sm text-error-500">{error}</p>}
+    {error && <p role="alert" className="text-sm text-error-500">{error}</p>}
 
     <Button type="submit" variant="primary" className="w-full" disabled={saving}>
       {saving ? "Guardando..." : "Continuar"}

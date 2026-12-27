@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { MailCheck } from "lucide-react";
 import { OtpInput } from "../../../core/common/components/ui/inputs/otp-input";
 import { Input } from "../../../core/common/components/ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "../../../core/common/components/ui/inputs/label";
 import { Button } from "../../../core/common/components/ui/button/button";
 import type { EmailVerificationStatusProps } from "../props/email-verification-status-props";
@@ -43,7 +44,7 @@ export const EmailVerificationStatus: React.FC<EmailVerificationStatusProps> = (
         correo.
       </p>
 
-      <div className="w-full max-w-xs text-left">
+      <Field className="w-full max-w-xs text-left">
         <Label className="text-gray-500">Correo</Label>
         <Input
           type="email"
@@ -53,7 +54,7 @@ export const EmailVerificationStatus: React.FC<EmailVerificationStatusProps> = (
           onChange={(e) => setEmail(e.target.value)}
           disabled={status === "verifying"}
         />
-      </div>
+      </Field>
 
       <OtpInput
         value={code}
@@ -71,7 +72,7 @@ export const EmailVerificationStatus: React.FC<EmailVerificationStatusProps> = (
         {status === "verifying" ? "Verificando..." : "Confirmar correo"}
       </Button>
 
-      {error && <p className="text-sm text-error-500">{error}</p>}
+      {error && <p role="alert" className="text-sm text-error-500">{error}</p>}
 
       <Button onClick={resend} disabled={resending} variant="outline">
         {resending ? "Reenviando..." : "Reenviar código"}
@@ -82,7 +83,7 @@ export const EmailVerificationStatus: React.FC<EmailVerificationStatusProps> = (
 
       <Link
         to="/identity/sign-in"
-        className="text-sm text-brand-500 hover:text-brand-600 dark:text-brand-400"
+        className="inline-flex min-h-11 items-center justify-center text-sm text-brand-500 hover:text-brand-600 dark:text-brand-400"
       >
         Volver a iniciar sesión
       </Link>

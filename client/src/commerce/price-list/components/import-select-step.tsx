@@ -1,3 +1,5 @@
+import { Select } from "@ui/select/select";
+import { Field } from "@ui/field/field";
 import type { FC } from "react";
 import { Upload, FileText, X } from "lucide-react";
 import { Button } from "@ui/button/button";
@@ -24,33 +26,27 @@ export const ImportSelectStep: FC<ImportSelectStepProps> = ({
   <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3 space-y-6">
     <div>
       <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Proveedor</p>
-      <div className="max-w-sm">
+      <Field className="max-w-sm">
         <Label className="text-gray-500">Proveedor</Label>
-        <select
+        <Select
           value={supplierId}
-          onChange={(e) => onSupplierIdChange(e.target.value)}
+          onChange={onSupplierIdChange}
           disabled={loadingSuppliers}
-          className="w-full rounded-lg border border-gray-300 bg-white py-2.5 px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 disabled:opacity-50"
-        >
-          {suppliers.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </div>
+          options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))}
+        />
+      </Field>
     </div>
 
     <hr className="border-gray-100 dark:border-gray-800" />
 
     <div>
       <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Archivo (PDF o Excel)</p>
-      <div
+      <div className="relative">
+      <label
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
-        onClick={() => fileInputRef.current?.click()}
-        className={`relative flex flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed p-12 cursor-pointer transition-colors ${
+        className={`relative flex focus-within:ring-3 focus-within:ring-brand-500/20 flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed p-12 cursor-pointer transition-colors ${
           isDragging
             ? "border-brand-400 bg-brand-50 dark:border-brand-500 dark:bg-brand-950/20"
             : "border-gray-300 hover:border-brand-300 hover:bg-gray-50 dark:border-gray-700 dark:hover:border-brand-700 dark:hover:bg-white/2"
@@ -60,7 +56,7 @@ export const ImportSelectStep: FC<ImportSelectStepProps> = ({
           ref={fileInputRef}
           type="file"
           accept="application/pdf,.xlsx,.xls"
-          className="hidden"
+          className="sr-only"
           onChange={onFileInputChange}
         />
         {selectedFile ? (
@@ -70,15 +66,6 @@ export const ImportSelectStep: FC<ImportSelectStepProps> = ({
               <p className="font-medium text-gray-800 dark:text-gray-200">{selectedFile.name}</p>
               <p className="text-sm text-gray-500 mt-0.5">{(selectedFile.size / 1024 / 1024).toFixed(2)} MB</p>
             </div>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onClearFile();
-              }}
-              className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-            >
-              <X className="size-4" />
-            </button>
           </>
         ) : (
           <>
@@ -91,6 +78,17 @@ export const ImportSelectStep: FC<ImportSelectStepProps> = ({
             </div>
           </>
         )}
+      </label>
+      {selectedFile && (
+        <button
+          type="button"
+          onClick={onClearFile}
+          aria-label="Quitar archivo"
+          className="absolute right-2 top-2 flex size-11 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
+        >
+          <X className="size-4" />
+        </button>
+      )}
       </div>
     </div>
 

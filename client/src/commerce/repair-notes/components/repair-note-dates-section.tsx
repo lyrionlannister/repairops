@@ -1,5 +1,6 @@
 import type { FC } from "react";
 import { DatePicker } from "@ui/date-picker/date-picker";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { TextArea } from "@ui/textarea/textarea";
 import { EmployeeSelect } from "@common/components/employee-select";
@@ -23,17 +24,17 @@ export const RepairNoteDatesSection: FC<RepairNoteDatesSectionProps> = ({
   <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3 space-y-4">
     <SectionTitle>Fechas y técnico</SectionTitle>
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <div>
+      <Field>
         <Label className="text-gray-500">
           Fecha de recibido <span className="text-red-500">*</span>
         </Label>
         <DatePicker required value={receivedAt} onChange={onReceivedAtChange} disabled={saving} />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Fecha de entrega estimada</Label>
         <DatePicker value={deliveryDate} onChange={onDeliveryDateChange} disabled={saving} />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Técnico a cargo</Label>
         <EmployeeSelect
           value={assignedEmployeeId}
@@ -42,8 +43,8 @@ export const RepairNoteDatesSection: FC<RepairNoteDatesSectionProps> = ({
           roles={["technician", "owner"]}
           disabled={saving}
         />
-      </div>
-      <div className="sm:col-span-2 lg:col-span-3">
+      </Field>
+      <Field className="sm:col-span-2 lg:col-span-3">
         <Label className="text-gray-500">Notas del técnico</Label>
         <TextArea
           rows={2}
@@ -53,9 +54,9 @@ export const RepairNoteDatesSection: FC<RepairNoteDatesSectionProps> = ({
           disabled={saving}
           className="mt-1.5"
         />
-      </div>
+      </Field>
       {isEdit && (
-        <div className="sm:col-span-2 lg:col-span-3">
+        <Field className="sm:col-span-2 lg:col-span-3">
           <Label className="text-gray-500">Hallazgos adicionales</Label>
           <p className="mb-1.5 text-xs text-gray-400">
             Fallas nuevas encontradas durante el servicio, distintas a la falla reportada por el cliente.
@@ -67,7 +68,7 @@ export const RepairNoteDatesSection: FC<RepairNoteDatesSectionProps> = ({
             onChange={(e) => onAdditionalFindingsChange(e.target.value)}
             disabled={saving}
           />
-        </div>
+        </Field>
       )}
     </div>
   </div>

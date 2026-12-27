@@ -69,7 +69,7 @@ export const RoleFormModal: FC<RoleFormModalProps> = ({
   const title = readOnly ? (role?.name ?? "Rol") : role ? "Editar rol" : "Nuevo rol";
 
   return (
-    <Modal
+    <Modal label={title}
       isOpen={isOpen}
       onClose={onClose}
       className="max-h-[90dvh] max-w-2xl overflow-y-auto p-5 sm:p-6"
@@ -134,7 +134,7 @@ export const RoleFormModal: FC<RoleFormModalProps> = ({
                 name="permission-search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar permiso"
+                ariaLabel="Buscar permiso" placeholder="Buscar permiso"
                 className="pl-9"
               />
             </div>
@@ -220,7 +220,7 @@ export const RoleFormModal: FC<RoleFormModalProps> = ({
           )}
         </div>
 
-        {error && <p className="text-sm text-error-500">{error}</p>}
+        {error && <p role="alert" className="text-sm text-error-500">{error}</p>}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>

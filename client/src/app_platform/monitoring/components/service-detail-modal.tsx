@@ -10,7 +10,7 @@ export const ServiceDetailModal: FC<ServiceDetailModalProps> = ({ service, onClo
   const meta = service ? serviceMeta(service.name) : null;
 
   return (
-    <Modal isOpen={service !== null} onClose={onClose} className="max-w-md p-6">
+    <Modal label={meta?.name ?? "Detalle del servicio"} isOpen={service !== null} onClose={onClose} className="max-w-md p-6">
       {service && meta && (
         <div className="flex flex-col gap-5 pr-10">
           <div>

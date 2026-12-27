@@ -2,6 +2,7 @@ import type { FC } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { PAYMENT_LABELS, formatMoney } from "../utils/format";
@@ -35,7 +36,7 @@ export const ReturnLinesForm: FC<ReturnLinesFormProps> = ({
       </span>
     </div>
 
-    <div className="space-y-3">
+    <Field group className="space-y-3">
       <Label className="text-gray-500">Líneas a devolver</Label>
       {sale.items.map((item) => {
         const returned = alreadyReturned[item.id] ?? 0;
@@ -52,6 +53,7 @@ export const ReturnLinesForm: FC<ReturnLinesFormProps> = ({
               <Input
                 type="number"
                 placeholder="Cant."
+                ariaLabel={`Cantidad a devolver de ${item.itemName ?? "la línea"}`}
                 value={line.quantity}
                 max={String(remaining)}
                 onChange={(e) => onLineChange(item.id, { quantity: e.target.value })}
@@ -61,6 +63,7 @@ export const ReturnLinesForm: FC<ReturnLinesFormProps> = ({
               <Input
                 type="number"
                 placeholder="Reembolso"
+                ariaLabel={`Reembolso de ${item.itemName ?? "la línea"}`}
                 value={line.refundAmount}
                 onChange={(e) => onLineChange(item.id, { refundAmount: e.target.value })}
               />
@@ -69,25 +72,25 @@ export const ReturnLinesForm: FC<ReturnLinesFormProps> = ({
           </div>
         );
       })}
-    </div>
+    </Field>
 
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <div>
+      <Field>
         <Label className="text-gray-500">Método de reembolso</Label>
         <Select
           value={refundMethod}
           onChange={(value) => onRefundMethodChange(value as RefundMethod)}
           options={Object.entries(PAYMENT_LABELS).map(([value, label]) => ({ value, label }))}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Motivo</Label>
         <Input
           placeholder="Motivo de la devolución"
           value={reason}
           onChange={(e) => onReasonChange(e.target.value)}
         />
-      </div>
+      </Field>
     </div>
 
     <div className="flex items-center justify-between border-t border-gray-100 pt-4 dark:border-gray-800">

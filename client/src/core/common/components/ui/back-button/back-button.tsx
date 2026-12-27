@@ -10,7 +10,7 @@ export const BackButton: FC = () => {
       type="button"
       onClick={() => navigate(-1)}
       aria-label="Regresar"
-      className="rounded-lg p-2.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 md:p-1.5 dark:hover:bg-gray-800 dark:hover:text-white"
+      className="rounded-lg p-3 text-gray-400 hover:bg-gray-100 hover:text-gray-700 lg:p-1.5 dark:hover:bg-gray-800 dark:hover:text-white"
     >
       <ArrowLeft className="size-5" />
     </button>

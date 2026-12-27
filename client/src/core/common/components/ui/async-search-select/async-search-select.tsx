@@ -1,12 +1,14 @@
 import { useId } from "react";
 import { Search } from "lucide-react";
 import { useAsyncSearchSelect } from "../../../hooks/use-async-search-select";
+import { useFieldId } from "../../../hooks/use-field-id";
 import type { AsyncSearchSelectProps } from "../../../props/async-search-select-props";
 
 // Selector con busqueda en el servidor: sustituye a un <select> con el catalogo entero
 // (clientes, productos) cuando el catalogo puede tener miles de filas.
 export const AsyncSearchSelect = <T,>(props: AsyncSearchSelectProps<T>) => {
   const { getId, getLabel, isDisabled, placeholder, disabled, className = "", ariaLabel } = props;
+  const fieldId = useFieldId();
   const listId = useId();
   const {
     containerRef,
@@ -36,7 +38,8 @@ export const AsyncSearchSelect = <T,>(props: AsyncSearchSelectProps<T>) => {
       <input
         type="text"
         role="combobox"
-        aria-label={ariaLabel ?? placeholder}
+        id={fieldId}
+        aria-label={fieldId ? undefined : (ariaLabel ?? placeholder)}
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"

@@ -1,5 +1,6 @@
 import type { FC } from "react";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Toggle } from "@ui/toggle/toggle";
 import { Select } from "@ui/select/select";
@@ -24,7 +25,7 @@ export const RepairNoteCostSection: FC<RepairNoteCostSectionProps> = ({
   <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3 space-y-4">
     <SectionTitle>Costo</SectionTitle>
     <div className="grid gap-4 sm:grid-cols-3">
-      <div>
+      <Field>
         <Label className="text-gray-500">Valor total ($)</Label>
         <Input
           type="number"
@@ -35,15 +36,15 @@ export const RepairNoteCostSection: FC<RepairNoteCostSectionProps> = ({
           onChange={(e) => onTotalValueChange(e.target.value)}
           disabled={saving}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Requiere anticipo</Label>
         <div className="mt-1.5 flex h-10.5 items-center">
           <Toggle checked={requiresAdvance} onChange={onRequiresAdvanceToggle} disabled={saving || advanceLocked} />
         </div>
-      </div>
+      </Field>
       {requiresAdvance && (
-        <div>
+        <Field>
           <Label className="text-gray-500">Valor de anticipo ($)</Label>
           <Input
             type="number"
@@ -57,12 +58,12 @@ export const RepairNoteCostSection: FC<RepairNoteCostSectionProps> = ({
           {advanceLocked && (
             <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">El anticipo ya se cobró y no se puede modificar.</p>
           )}
-        </div>
+        </Field>
       )}
     </div>
     {requiresAdvance && onAdvanceMethodChange && onAdvanceEmployeeChange && (
       <div className="grid gap-4 border-t border-gray-100 pt-4 dark:border-gray-800 sm:grid-cols-2">
-        <div>
+        <Field>
           <Label className="text-gray-500">Método del anticipo</Label>
           <Select
             value={advanceMethod ?? "efectivo"}
@@ -74,13 +75,13 @@ export const RepairNoteCostSection: FC<RepairNoteCostSectionProps> = ({
               { value: "transferencia", label: "Transferencia" },
             ]}
           />
-        </div>
-        <div>
+        </Field>
+        <Field>
           <Label className="text-gray-500">
             Cobra <span className="text-red-500">*</span>
           </Label>
           <EmployeeSelect value={advanceEmployeeId ?? ""} onChange={onAdvanceEmployeeChange} disabled={saving} />
-        </div>
+        </Field>
         <p className="text-xs text-gray-500 dark:text-gray-400 sm:col-span-2">
           El anticipo se registra como ingreso en la caja abierta con la descripción «Anticipo nota #N».
         </p>
@@ -100,20 +101,20 @@ export const RepairNoteWarrantySection: FC<RepairNoteWarrantySectionProps> = ({
   <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3 space-y-4">
     <SectionTitle>Garantía</SectionTitle>
     <div className="grid gap-4 sm:grid-cols-3">
-      <div>
+      <Field>
         <Label className="text-gray-500">Con garantía</Label>
         <div className="mt-1.5 flex h-10.5 items-center">
           <Toggle checked={hasWarranty} onChange={onHasWarrantyToggle} disabled={saving} />
         </div>
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Garantía extendida</Label>
         <div className="mt-1.5 flex h-10.5 items-center">
           <Toggle checked={hasExtendedWarranty} onChange={onHasExtendedWarrantyToggle} disabled={saving} />
         </div>
-      </div>
+      </Field>
       {hasExtendedWarranty && (
-        <div>
+        <Field>
           <Label className="text-gray-500">Días de garantía extendida</Label>
           <Input
             type="number"
@@ -123,7 +124,7 @@ export const RepairNoteWarrantySection: FC<RepairNoteWarrantySectionProps> = ({
             onChange={(e) => onExtendedWarrantyDaysChange(e.target.value)}
             disabled={saving}
           />
-        </div>
+        </Field>
       )}
     </div>
   </div>

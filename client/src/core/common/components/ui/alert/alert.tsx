@@ -13,6 +13,7 @@ export const Alert: FC<AlertProps> = ({
 }) => {
   return (
     <div
+      role={variant === "error" || variant === "warning" ? "alert" : "status"}
       className={`rounded-xl border p-4 ${variantClasses[variant].container}`}
     >
       <div className="flex items-start gap-3">

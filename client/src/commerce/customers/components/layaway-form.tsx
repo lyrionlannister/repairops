@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
 import { DatePicker } from "@ui/date-picker/date-picker";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { InventoryItemSelect } from "@commerce/inventory/components/inventory-item-select";
@@ -40,21 +41,21 @@ export const LayawayForm: FC<LayawayFormProps> = ({
     className={hasContext ? `${FORM_CARD_CLASS} lg:col-span-2` : FORM_CARD_CLASS}
   >
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <div>
+      <Field>
         <Label className="text-gray-500">Cliente</Label>
         <CustomerSelect
           value={customerId}
           onChange={(id) => onCustomerIdChange(id)}
           placeholder="Busca un cliente por nombre o teléfono"
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Vence el</Label>
         <DatePicker value={expiresAt} onChange={onExpiresAtChange} />
-      </div>
+      </Field>
     </div>
 
-    <div className="space-y-3">
+    <Field group className="space-y-3">
       <Label className="text-gray-500">Productos</Label>
       {lines.map((line, index) => (
         <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-end">
@@ -70,6 +71,7 @@ export const LayawayForm: FC<LayawayFormProps> = ({
             <Input
               type="number"
               placeholder="Cant."
+              ariaLabel="Cantidad"
               value={line.quantity}
               onChange={(e) => onUpdateLine(index, { quantity: e.target.value })}
             />
@@ -78,6 +80,7 @@ export const LayawayForm: FC<LayawayFormProps> = ({
             <Input
               type="number"
               placeholder="Precio"
+              ariaLabel="Precio unitario"
               value={line.unitPrice}
               onChange={(e) => onUpdateLine(index, { unitPrice: e.target.value })}
             />
@@ -88,25 +91,25 @@ export const LayawayForm: FC<LayawayFormProps> = ({
         <Plus className="mr-1.5 size-4" />
         Agregar producto
       </Button>
-    </div>
+    </Field>
 
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <div>
+      <Field>
         <Label className="text-gray-500">Anticipo</Label>
         <Input
           type="number"
           value={depositAmount}
           onChange={(e) => onDepositAmountChange(e.target.value)}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Método del anticipo</Label>
         <Select
           value={depositMethod}
           onChange={(value) => onDepositMethodChange(value as LayawayMethod)}
           options={Object.entries(METHOD_LABELS).map(([value, label]) => ({ value, label }))}
         />
-      </div>
+      </Field>
     </div>
 
     <div className="flex items-center justify-between border-t border-gray-100 pt-4 dark:border-gray-800">

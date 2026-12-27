@@ -8,3 +8,5 @@ export interface VerifyEmailResponse {
 export interface ResendVerificationResponse {
   message: string;
 }
+
+export type EmailVerificationStatus = "idle" | "verifying" | "verified" | "error";

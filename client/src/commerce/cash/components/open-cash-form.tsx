@@ -2,6 +2,7 @@ import type { FC } from "react";
 import { Unlock, UserRound } from "lucide-react";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { formatMoney } from "../utils/format";
 import type { OpenCashFormProps } from "../props/open-cash-form-props";
@@ -27,7 +28,7 @@ export const OpenCashForm: FC<OpenCashFormProps> = ({
       </div>
     </div>
     <form onSubmit={onSubmit} className="mt-5 space-y-4">
-      <div>
+      <Field>
         <Label className="text-gray-500">Fondo inicial en efectivo</Label>
         <div className="relative">
           <span className="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-sm text-gray-400">
@@ -57,7 +58,7 @@ export const OpenCashForm: FC<OpenCashFormProps> = ({
             )}
           </p>
         )}
-      </div>
+      </Field>
       <p className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2.5 text-sm text-gray-600 dark:bg-white/5 dark:text-gray-300">
         <UserRound className="size-4 shrink-0 text-gray-400" aria-hidden />
         Se abrirá a nombre de <span className="font-medium">{openerName}</span>

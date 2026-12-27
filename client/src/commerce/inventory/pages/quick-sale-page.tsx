@@ -10,6 +10,7 @@ import { useBranch } from "@common/hooks/use-branch";
 import { EmployeeSelect } from "@common/components/employee-select";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Alert } from "@ui/alert/alert";
 import { PageShell } from "@common/components/page-shell/page-shell";
@@ -176,7 +177,7 @@ export const QuickSalePage: React.FC = () => {
           main={
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
+                <Field>
                   <Label className="text-gray-500">
                     Nombre del cliente (opcional, solo para el ticket)
                   </Label>
@@ -185,14 +186,14 @@ export const QuickSalePage: React.FC = () => {
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                   />
-                </div>
-                <div>
+                </Field>
+                <Field>
                   <Label className="text-gray-500">Empleado</Label>
                   <EmployeeSelect value={createdByEmployeeId} onChange={setCreatedByEmployeeId} />
-                </div>
+                </Field>
               </div>
 
-              <div>
+              <Field>
                 <Label className="text-gray-500">
                   Cliente registrado (requerido para vender a crédito)
                 </Label>
@@ -201,7 +202,7 @@ export const QuickSalePage: React.FC = () => {
                   onChange={(id) => setCustomerId(id)}
                   placeholder="Busca un cliente (opcional)"
                 />
-              </div>
+              </Field>
 
               <SaleCartLinesSection
                 lines={lines}

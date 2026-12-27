@@ -24,7 +24,7 @@ export const WhatsappPackagesSection: FC<WhatsappPackagesSectionProps> = ({
       al mes siguiente.
     </p>
 
-    {error && <p className="mb-4 text-sm text-error-500">{error}</p>}
+    {error && <p role="alert" className="mb-4 text-sm text-error-500">{error}</p>}
 
     {loading ? (
       <p className="text-sm text-gray-400">Cargando paquetes...</p>

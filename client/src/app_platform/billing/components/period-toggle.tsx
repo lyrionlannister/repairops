@@ -16,7 +16,7 @@ export const PeriodToggle: FC<PeriodToggleProps> = ({ value, disabled, onChange 
         type="button"
         disabled={disabled}
         onClick={() => onChange(option.value)}
-        className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+        className={`min-h-11 min-w-11 rounded-md px-3 py-1.5 lg:min-h-0 text-sm font-medium transition-colors ${
           value === option.value
             ? "bg-brand-500 text-white"
             : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white/90"

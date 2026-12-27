@@ -15,6 +15,7 @@ export const ManualReplyInput: React.FC<ManualReplyInputProps> = ({ onSend, send
     <div className="flex items-end gap-2 border-t border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-[#1F2C33]">
       <textarea
         rows={1}
+        aria-label="Escribe un mensaje"
         placeholder="Escribe un mensaje..."
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -30,7 +31,8 @@ export const ManualReplyInput: React.FC<ManualReplyInputProps> = ({ onSend, send
         type="button"
         onClick={() => handleSend().catch(console.error)}
         disabled={!text.trim() || sending}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-[#25D366] text-white transition-opacity disabled:opacity-40 dark:bg-[#00a884]"
+        aria-label="Enviar mensaje"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white transition-opacity disabled:opacity-40 dark:bg-[#00a884]"
       >
         <Send className="h-4 w-4" />
       </button>

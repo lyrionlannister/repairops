@@ -3,6 +3,7 @@ import { EmployeeSelect } from "@common/components/employee-select";
 import { Modal } from "@ui/modal/modal";
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import type { CloseCashModalProps } from "../props/close-cash-modal-props";
 
@@ -20,10 +21,10 @@ export const CloseCashModal: FC<CloseCashModalProps> = ({
   onCancel,
   onSubmit,
 }) => (
-  <Modal isOpen={isOpen} onClose={onCancel} className="max-w-md p-6 sm:p-8 mx-4">
+  <Modal label="Cerrar caja" isOpen={isOpen} onClose={onCancel} className="max-w-md p-6 sm:p-8 mx-4">
     <h2 className="mb-5 text-lg font-semibold text-gray-800 dark:text-gray-100">Cerrar caja</h2>
     <form onSubmit={onSubmit} className="space-y-4">
-      <div>
+      <Field>
         <Label className="text-gray-500">Saldo de cierre (conteo físico)</Label>
         <Input
           type="number"
@@ -34,9 +35,9 @@ export const CloseCashModal: FC<CloseCashModalProps> = ({
           required
           disabled={saving}
         />
-      </div>
+      </Field>
       {showCloseReasonField && (
-        <div>
+        <Field>
           <Label className="text-gray-500">Motivo de la diferencia</Label>
           <Input
             placeholder="¿Por qué no cuadra la caja?"
@@ -45,17 +46,17 @@ export const CloseCashModal: FC<CloseCashModalProps> = ({
             required
             disabled={saving}
           />
-        </div>
+        </Field>
       )}
       {showCloseAuthorizerField && (
-        <div>
+        <Field>
           <Label className="text-gray-500">Autorizado por (owner)</Label>
           <EmployeeSelect
             value={closeAuthorizedByEmployeeId}
             onChange={onCloseAuthorizedByEmployeeIdChange}
             disabled={saving}
           />
-        </div>
+        </Field>
       )}
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>

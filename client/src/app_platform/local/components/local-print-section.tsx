@@ -1,4 +1,5 @@
 import type { FC } from "react";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import { TextArea } from "@ui/textarea/textarea";
@@ -19,7 +20,7 @@ export const LocalPrintSection: FC<LocalOperationSectionProps> = ({
     description="Formato de los tickets, texto de garantía y la zona horaria del taller."
   >
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-      <div>
+      <Field>
         <Label className="text-gray-500">Tamaño de ticket por defecto</Label>
         <Select
           value={form.defaultTicketSize}
@@ -27,8 +28,8 @@ export const LocalPrintSection: FC<LocalOperationSectionProps> = ({
           options={TICKET_SIZE_OPTIONS}
           disabled={saving}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Zona horaria</Label>
         <Select
           value={form.timeZone}
@@ -39,7 +40,7 @@ export const LocalPrintSection: FC<LocalOperationSectionProps> = ({
         <p className="mt-1 text-xs text-gray-400">
           Define qué es “hoy”, la semana y el mes en el panel y los reportes.
         </p>
-      </div>
+      </Field>
       <div className="md:col-span-2 xl:col-span-1">
         <Label htmlFor="warrantyClause" className="text-gray-500">
           Cláusula de garantía

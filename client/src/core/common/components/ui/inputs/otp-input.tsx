@@ -54,6 +54,8 @@ export const OtpInput: React.FC<OtpInputProps> = ({
             inputRefs.current[index] = el;
           }}
           type="text"
+          aria-label={`Dígito ${index + 1} de ${length}`}
+          aria-invalid={error || undefined}
           inputMode="numeric"
           autoComplete={index === 0 ? "one-time-code" : "off"}
           maxLength={1}

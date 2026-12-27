@@ -42,7 +42,7 @@ export const ServiceTypeMultiSelect: FC<ServiceTypeMultiSelectProps> = ({ value,
           <p className="text-xs text-gray-400">Cargando tipos de servicio...</p>
         ) : (
           serviceTypes.map((type) => (
-            <label key={type.id} className="flex cursor-pointer items-center gap-2">
+            <label key={type.id} className="flex min-h-11 cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
                 checked={value.includes(type.id)}
@@ -58,13 +58,15 @@ export const ServiceTypeMultiSelect: FC<ServiceTypeMultiSelectProps> = ({ value,
       {canCreateTypes && (
       <div className="flex items-center gap-2">
         <Input
+          ariaLabel="Nuevo tipo de servicio"
           placeholder="Nuevo tipo de servicio (ej. Software)"
           value={newTypeName}
           onChange={(e) => setNewTypeName(e.target.value)}
           disabled={disabled || adding}
         />
         <Button type="button" variant="outline" onClick={handleAdd} disabled={disabled || adding || !newTypeName.trim()}>
-          <Plus className="size-4" />
+          <Plus className="mr-1.5 size-4" aria-hidden />
+          Agregar
         </Button>
       </div>
       )}

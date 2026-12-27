@@ -2,6 +2,7 @@ import type { FC } from "react";
 
 import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
+import { Field } from "@ui/field/field";
 import { Label } from "@ui/inputs/label";
 import { Select } from "@ui/select/select";
 import type { InventoryItemKind } from "../types/inventory";
@@ -28,7 +29,7 @@ export const InventoryItemForm: FC<InventoryItemFormProps> = ({
     onSubmit={onSubmit}
     className="space-y-4 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
   >
-    <div>
+    <Field>
       <Label className="text-gray-500">Nombre</Label>
       <Input
         name="name"
@@ -38,10 +39,10 @@ export const InventoryItemForm: FC<InventoryItemFormProps> = ({
         required
         disabled={loading}
       />
-    </div>
+    </Field>
 
     <div className="grid grid-cols-2 gap-3">
-      <div>
+      <Field>
         <Label className="text-gray-500">SKU</Label>
         <Input
           name="sku"
@@ -50,8 +51,8 @@ export const InventoryItemForm: FC<InventoryItemFormProps> = ({
           onChange={onChange}
           disabled={loading}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Tipo</Label>
         <Select
           value={form.kind}
@@ -59,11 +60,11 @@ export const InventoryItemForm: FC<InventoryItemFormProps> = ({
           disabled={loading}
           options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))}
         />
-      </div>
+      </Field>
     </div>
 
     <div className="grid grid-cols-3 gap-3">
-      <div>
+      <Field>
         <Label className="text-gray-500">Precio de costo</Label>
         <Input
           name="costPrice"
@@ -74,8 +75,8 @@ export const InventoryItemForm: FC<InventoryItemFormProps> = ({
           required
           disabled={loading}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Precio de venta</Label>
         <Input
           name="salePrice"
@@ -86,8 +87,8 @@ export const InventoryItemForm: FC<InventoryItemFormProps> = ({
           required
           disabled={loading}
         />
-      </div>
-      <div>
+      </Field>
+      <Field>
         <Label className="text-gray-500">Stock mínimo</Label>
         <Input
           name="minStock"
@@ -97,10 +98,10 @@ export const InventoryItemForm: FC<InventoryItemFormProps> = ({
           onChange={onChange}
           disabled={loading}
         />
-      </div>
+      </Field>
     </div>
 
-    <div>
+    <Field>
       <Label className="text-gray-500">Proveedor</Label>
       <Select
         value={form.supplierId}
@@ -109,7 +110,7 @@ export const InventoryItemForm: FC<InventoryItemFormProps> = ({
         placeholder="Sin proveedor (opcional)"
         options={suppliers.map((s) => ({ value: s.id, label: s.name }))}
       />
-    </div>
+    </Field>
 
     <div className="flex justify-end gap-2 pt-1">
       <Button type="button" variant="outline" onClick={onCancel}>
