@@ -17,6 +17,7 @@ import type { RegisterWompiPaymentSourceDto } from "../dtos/register-wompi-payme
 import {
   apiUrl,
   getAcceptanceTokens,
+  getTokenizationKey,
   wompiPublicKey,
   type WompiAcceptanceTokens,
 } from "../clients/wompi.client.js";
@@ -91,9 +92,15 @@ export class WompiPaymentService {
 
   // apiUrl: el navegador tokeniza la tarjeta directo contra Wompi (sandbox o
   // producción según la configuración); el número nunca pasa por este API.
-  async acceptance(): Promise<WompiAcceptanceTokens & { publicKey: string; apiUrl: string }> {
+  async acceptance(): Promise<
+    WompiAcceptanceTokens & { publicKey: string; apiUrl: string; tokenizationKey: string }
+  > {
     await this.requireWompiSubscription();
-    return { publicKey: wompiPublicKey(), apiUrl: apiUrl(), ...(await getAcceptanceTokens()) };
+    const [tokens, tokenizationKey] = await Promise.all([
+      getAcceptanceTokens(),
+      getTokenizationKey(),
+    ]);
+    return { publicKey: wompiPublicKey(), apiUrl: apiUrl(), tokenizationKey, ...tokens };
   }
 
   async activeSource(): Promise<WompiPaymentSourceSummary | null> {

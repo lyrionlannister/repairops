@@ -116,6 +116,16 @@ export async function getAcceptanceTokens(): Promise<WompiAcceptanceTokens> {
   };
 }
 
+// Wompi la sirve sin cabecera CORS: el navegador no puede pedirla y la recibe de este API.
+export async function getTokenizationKey(): Promise<string> {
+  const data = await request<{ publicKey: string }>("/tokens/keys/tokenization", {
+    method: "GET",
+    auth: "public",
+    headers: { Authorization: `Bearer ${wompiPublicKey()}` },
+  });
+  return data.publicKey;
+}
+
 export interface CreatePaymentSourceInput {
   type: "CARD" | "NEQUI";
   token: string;

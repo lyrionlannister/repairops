@@ -1,5 +1,5 @@
 import { EncryptJWT, importSPKI } from "jose";
-import type { WompiCardForm, WompiCardToken } from "../types/wompi";
+import type { WompiAcceptance, WompiCardForm, WompiCardToken } from "../types/wompi";
 
 const digitsOnly = (value: string): string => value.replace(/\D/g, "");
 
@@ -8,24 +8,16 @@ const authHeaders = (publicKey: string): HeadersInit => ({
   "Content-Type": "application/json",
 });
 
-const tokenizationKey = async (apiUrl: string, publicKey: string): Promise<string> => {
-  const response = await fetch(`${apiUrl}/tokens/keys/tokenization`, {
-    headers: authHeaders(publicKey),
-  });
-  if (!response.ok) throw new Error("No se pudo conectar con Wompi");
-  const body = (await response.json()) as { data?: { publicKey?: string } };
-  if (!body.data?.publicKey) throw new Error("No se pudo conectar con Wompi");
-  return body.data.publicKey;
-};
-
 // La tarjeta viaja cifrada (JWE) del navegador directo a Wompi; RepairOps solo
 // recibe el token resultante, nunca el número ni el CVC.
 export const tokenizeCard = async (
-  apiUrl: string,
-  publicKey: string,
+  { apiUrl, publicKey, tokenizationKey }: Pick<
+    WompiAcceptance,
+    "apiUrl" | "publicKey" | "tokenizationKey"
+  >,
   card: WompiCardForm,
 ): Promise<WompiCardToken> => {
-  const key = await importSPKI(await tokenizationKey(apiUrl, publicKey), "RSA-OAEP-256");
+  const key = await importSPKI(tokenizationKey, "RSA-OAEP-256");
   const payload = await new EncryptJWT({
     number: digitsOnly(card.number),
     cvc: digitsOnly(card.cvc),

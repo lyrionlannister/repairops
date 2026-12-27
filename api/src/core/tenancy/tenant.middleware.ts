@@ -76,7 +76,11 @@ export async function loadAccess(
 // pantalla de planes -- /billing/select-plan genera un Checkout nuevo
 // (BillingService.selectPlan) sin importar el estado actual de la suscripción.
 const BLOCKING_STATUSES = new Set(["past_due", "canceled"]);
-const SUBSCRIPTION_RECOVERY_BASE_URLS = new Set(["/api/v1/auth", "/api/v1/billing"]);
+const SUBSCRIPTION_RECOVERY_BASE_URLS = new Set([
+  "/api/v1/auth",
+  "/api/v1/billing",
+  "/api/v1/billing/wompi",
+]);
 
 // A diferencia del bloqueo de suscripción, acá /billing NO es ruta de
 // recuperación: el plan se elige después de verificar correo, no antes
