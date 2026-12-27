@@ -23,7 +23,7 @@ export const ReturnPage: React.FC = () => {
     getReturnedQuantities,
     create,
   } = useReturns();
-  const { workingBranchId } = useBranch();
+  const { workingBranchId, workingBranchName } = useBranch();
   const {
     session: cashSession,
     loading: loadingCashSession,
@@ -140,7 +140,7 @@ export const ReturnPage: React.FC = () => {
         <Alert
           variant="warning"
           title="Sin sesión de caja"
-          message="No hay una sesión de caja abierta para este local. Ábrela en Caja antes de devolver."
+          message={`No hay una sesión de caja abierta en ${workingBranchName}. Ábrela en Caja antes de devolver.`}
         />
       )}
 

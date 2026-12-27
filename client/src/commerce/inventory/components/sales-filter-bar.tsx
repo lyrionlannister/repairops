@@ -1,16 +1,31 @@
 import type { FC } from "react";
-import { Search } from "lucide-react";
+import { FilterChips } from "@ui/list/filter-chips";
+import { ListToolbar } from "@ui/list/list-toolbar";
+import { formatMoney } from "../utils/format";
+import { SALE_PERIOD_OPTIONS } from "../utils/sale-record";
 import type { SalesFilterBarProps } from "../props/sales-filter-bar-props";
 
-export const SalesFilterBar: FC<SalesFilterBarProps> = ({ search, onSearchChange }) => (
-  <div className="relative">
-    <Search className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 size-4 text-gray-400" />
-    <input
-      type="text"
-      placeholder="Buscar por cliente o folio..."
-      value={search}
-      onChange={(e) => onSearchChange(e.target.value)}
-      className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-4 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-gray-500"
+export const SalesFilterBar: FC<SalesFilterBarProps> = ({
+  search,
+  onSearchChange,
+  period,
+  onPeriodChange,
+  stats,
+}) => (
+  <ListToolbar
+    search={{ value: search, onChange: onSearchChange, placeholder: "Buscar por cliente o folio" }}
+  >
+    <FilterChips
+      label="Filtrar por periodo"
+      options={SALE_PERIOD_OPTIONS}
+      value={period}
+      onChange={onPeriodChange}
     />
-  </div>
+    {stats && (
+      <p className="text-sm text-gray-600 tabular-nums xl:ml-auto dark:text-gray-300">
+        {stats.count} {stats.count === 1 ? "venta" : "ventas"} ·{" "}
+        <span className="font-semibold">{formatMoney(Number(stats.total))}</span>
+      </p>
+    )}
+  </ListToolbar>
 );

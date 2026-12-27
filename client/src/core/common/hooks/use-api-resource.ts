@@ -3,7 +3,7 @@ import { useApiClient } from "./use-api-client";
 
 // Lectura simple de un recurso (resumen, estadisticas). Con path null no pide nada;
 // una respuesta de un path anterior que llega tarde se descarta.
-export const useApiResource = <T,>(path: string | null) => {
+export const useApiResource = <T,>(path: string | null, refreshKey = 0) => {
   const { apiClient } = useApiClient();
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(false);
@@ -29,7 +29,7 @@ export const useApiResource = <T,>(path: string | null) => {
     return () => {
       cancelled = true;
     };
-  }, [apiClient, path]);
+  }, [apiClient, path, refreshKey]);
 
   return { data, loading };
 };

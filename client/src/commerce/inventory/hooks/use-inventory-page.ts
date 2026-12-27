@@ -1,6 +1,16 @@
+import { useIdempotencyKey } from "@common/hooks/use-idempotency-key";
 import { useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useListParams } from "@common/hooks/use-list-params";
+import { useListStats } from "@common/hooks/use-list-stats";
+import { usePermissions } from "@common/hooks/use-permissions";
 import { useServerList } from "@common/hooks/use-server-list";
+import {
+  inventoryFilterOptions,
+  inventoryFilterParams,
+  readInventoryFilter,
+} from "../utils/inventory-filter";
+import type { InventoryFilter } from "../types/inventory-filter";
+import type { InventoryStats } from "../types/inventory-stats";
 import type { InventoryItem } from "../types/inventory";
 import type { InventoryMovementForm } from "../types/inventory-page";
 
@@ -27,12 +37,14 @@ export const useInventoryPage = ({
       quantity: number;
       reason?: string;
       createdByEmployeeId?: string;
+      idempotencyKey?: string;
     },
   ) => Promise<boolean>;
 }) => {
-  const [searchParams] = useSearchParams();
-  const [search, setSearch] = useState("");
-  const [criticalOnly, setCriticalOnly] = useState(() => searchParams.get("stock") === "critical");
+  const { search, setSearch, param, setFilters, paging } = useListParams();
+  const filter = readInventoryFilter(param("stock"), param("kind"));
+  const { can } = usePermissions();
+  const { idempotencyKey, renewIdempotencyKey } = useIdempotencyKey();
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -44,10 +56,15 @@ export const useInventoryPage = ({
   // Solo productos de la sucursal activa: vender o ajustar de otra sucursal afectaria
   // stock que esta pantalla no muestra.
   const list = useServerList<InventoryItem>("/inventory", {
-    search,
-    filters: { branchId: branchId || undefined, stock: criticalOnly ? "critical" : undefined },
+    paging,
+    filters: { branchId: branchId || undefined, ...inventoryFilterParams(filter) },
     errorText: "No pudimos cargar el inventario.",
   });
+  const stats = useListStats<InventoryStats>(
+    "/inventory/stats",
+    { branchId: branchId || undefined, search: paging.query.trim() },
+    { refreshKey: list.refreshKey, enabled: can("inventory.read") },
+  );
 
   const notify = (message: string) => {
     setSuccessMsg(message);
@@ -81,6 +98,7 @@ export const useInventoryPage = ({
   };
 
   const openMovement = (item: InventoryItem) => {
+    renewIdempotencyKey();
     setMovementItem(item);
     setMovementForm(emptyMovementForm);
   };
@@ -101,6 +119,7 @@ export const useInventoryPage = ({
       quantity: signedQuantity,
       reason: movementForm.reason || undefined,
       createdByEmployeeId: movementForm.createdByEmployeeId || undefined,
+      idempotencyKey,
     });
 
     if (ok) {
@@ -114,9 +133,10 @@ export const useInventoryPage = ({
     list,
     search,
     setSearch,
-    criticalOnly,
-    setCriticalOnly,
-    hasFilters: list.hasSearch || criticalOnly,
+    filter,
+    setFilter: (value: InventoryFilter) => setFilters(inventoryFilterParams(value)),
+    filterOptions: inventoryFilterOptions(stats),
+    hasFilters: list.hasSearch || filter !== "all",
     deleteConfirmId,
     setDeleteConfirmId,
     successMsg,

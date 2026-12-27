@@ -51,7 +51,7 @@ export const ReportsPage = () => {
 
       <div className={`flex flex-col gap-6 transition-opacity ${loading ? "opacity-60" : ""}`}>
         <ReportSummaryCards summary={summary} currency={currency} />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <NotesByTypePanel report={repairNotesByType} currency={currency} />
           <CounterSalesPanel report={accessorySales} currency={currency} />
         </div>

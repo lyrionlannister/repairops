@@ -66,6 +66,9 @@ const NO_REFRESH_PREFIXES = [
   "/auth/reset-password",
 ];
 
+// Captura renglón por renglón: un aviso por cada producto contado estorba al siguiente.
+const SILENT_SUCCESS_PATTERN = /^\/inventory\/counts\/[^/]+\/items\//;
+
 const SUCCESS_TITLE: Record<string, string> = {
   POST: "Creado correctamente",
   PUT: "Cambios guardados",
@@ -137,7 +140,9 @@ export const useApiClient = () => {
       const isMutation = method in SUCCESS_TITLE;
       const notify = !SILENT_PREFIXES.some((prefix) => endpoint.startsWith(prefix));
       const notifySuccess =
-        isMutation && !SILENT_SUCCESS_PREFIXES.some((prefix) => endpoint.startsWith(prefix));
+        isMutation &&
+        !SILENT_SUCCESS_PATTERN.test(endpoint) &&
+        !SILENT_SUCCESS_PREFIXES.some((prefix) => endpoint.startsWith(prefix));
 
       // La sesion viaja en una cookie httpOnly (nunca legible por JS, ver
       // OWASP Session Management Cheat Sheet): no hay header Authorization

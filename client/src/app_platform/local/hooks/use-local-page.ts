@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import type { LocalRecord, TicketSize } from "../types/local";
+import type { LocalRecord } from "../types/local";
 import type { LocalFormState, AttributionBasis, LocalTabKey } from "../types/local-page";
 import { dirtyLocalTabs, toLocalTab } from "../utils/local-tabs";
 import { EMPTY_LOCAL_FORM, isSameForm, toLocalForm, toLocalUpdate } from "../utils/local-form";
-
-export type { TicketSize };
 
 export const useLocalPage = ({
   local,

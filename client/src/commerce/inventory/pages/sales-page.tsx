@@ -8,7 +8,7 @@ import { SalesTable } from "../components/sales-table";
 
 export const SalesPage: React.FC = () => {
   const navigate = useNavigate();
-  const { search, setSearch, list } = useSalesPage();
+  const { search, setSearch, period, setPeriod, list, stats, hasFilters } = useSalesPage();
 
   return (
     <PageShell
@@ -24,13 +24,19 @@ export const SalesPage: React.FC = () => {
         </Button>
       }
     >
-      <SalesFilterBar search={search} onSearchChange={setSearch} />
+      <SalesFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        period={period}
+        onPeriodChange={setPeriod}
+        stats={stats}
+      />
 
       <SalesTable
         error={list.items.length === 0 ? list.error : null}
         onRetry={() => void list.refetch()}
         loading={list.loading}
-        hasFilters={list.hasSearch}
+        hasFilters={hasFilters}
         pageItems={list.items}
         page={list.page}
         pageSize={list.pageSize}

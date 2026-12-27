@@ -404,6 +404,10 @@
   .ui-table td > .flex {
     justify-content: center;
   }
+  .stack-table td {
+    height: 3rem;
+    padding-block: 0.375rem;
+  }
 }
 
 /* ScrollTable en < xl: cada fila se vuelve una tarjeta; la etiqueta sale de data-label (la pone el componente desde el <thead>). */

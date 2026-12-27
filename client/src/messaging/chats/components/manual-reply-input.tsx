@@ -25,7 +25,7 @@ export const ManualReplyInput: React.FC<ManualReplyInputProps> = ({ onSend, send
             handleSend().catch(console.error);
           }
         }}
-        className="flex-1 resize-none rounded-lg bg-[#f0f2f5] px-3 py-2 text-sm text-gray-800 placeholder-gray-400 outline-none dark:bg-[#2A3942] dark:text-white dark:placeholder-gray-500"
+        className="flex-1 resize-none rounded-lg bg-[#f0f2f5] px-3 py-3 text-base sm:text-sm text-gray-800 placeholder-gray-400 outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:bg-[#2A3942] dark:text-white dark:placeholder-gray-500"
       />
       <button
         type="button"

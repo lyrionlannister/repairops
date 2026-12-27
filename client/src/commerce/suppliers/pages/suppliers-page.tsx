@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Plus, Pencil, Search, Trash2, Truck } from "lucide-react";
+import { Plus, Pencil, Trash2, Truck } from "lucide-react";
 
 import { Button } from "@ui/button/button";
-import { Input } from "@ui/inputs/input";
+import { ListToolbar } from "@ui/list/list-toolbar";
 import { ConfirmModal } from "@ui/modal/confirm-modal";
 import { DataTable } from "@ui/table/data-table";
 import { PageShell } from "@common/components/page-shell/page-shell";
-import { usePaginatedList } from "@common/hooks/use-paginated-list";
 
 import { useSuppliers } from "../hooks/use-suppliers";
+import { toSupplierRecord } from "../utils/supplier-record";
 import { useSuppliersPage } from "../hooks/use-suppliers-page";
 
 export const SuppliersPage = () => {
   const navigate = useNavigate();
   const { suppliers, loading, saving, error, fetchAll, remove } = useSuppliers();
-  const { search, setSearch, filteredSuppliers } = useSuppliersPage(suppliers);
+  const { search, setSearch, pagination } = useSuppliersPage(suppliers);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -23,7 +23,7 @@ export const SuppliersPage = () => {
   }, [fetchAll]);
 
   const { page, setPage, pageSize, setPageSize, totalPages, totalItems, startIndex, pageItems } =
-    usePaginatedList(filteredSuppliers);
+    pagination;
 
   const handleDelete = async (id: string) => {
     await remove(id);
@@ -41,21 +41,9 @@ export const SuppliersPage = () => {
         </Button>
       }
     >
-      <div className="shrink-0 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
-        <div className="relative max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-gray-400" />
-          <Input
-            name="search"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Buscar proveedor"
-            className="pl-9"
-          />
-        </div>
-      </div>
+      <ListToolbar
+        search={{ value: search, onChange: setSearch, placeholder: "Buscar proveedor" }}
+      />
 
       <DataTable
         loading={loading}
@@ -92,6 +80,13 @@ export const SuppliersPage = () => {
           onPageChange: setPage,
           onPageSizeChange: setPageSize,
         }}
+        records={pageItems.map((supplier) =>
+          toSupplierRecord(
+            supplier,
+            (id) => navigate(`/commerce/suppliers/${id}/edit`),
+            setDeleteConfirmId,
+          ),
+        )}
         className="min-w-125"
         colgroup={
           <colgroup>
@@ -130,14 +125,14 @@ export const SuppliersPage = () => {
                 <div className="flex items-center justify-end gap-1">
                   <button
                     onClick={() => navigate(`/commerce/suppliers/${supplier.id}/edit`)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
                     title="Editar"
                   >
                     <Pencil className="size-4" />
                   </button>
                   <button
                     onClick={() => setDeleteConfirmId(supplier.id)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
                     title="Eliminar"
                   >
                     <Trash2 className="size-4" />

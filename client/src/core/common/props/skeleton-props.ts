@@ -1,4 +1,6 @@
+import type { SkeletonVariant } from "../types/skeleton";
+
 export interface SkeletonProps {
-  variant?: "text" | "block" | "circle";
+  variant?: SkeletonVariant;
   className?: string;
 }

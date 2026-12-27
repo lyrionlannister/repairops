@@ -34,6 +34,7 @@ export const TemplateButtonsFields: FC<TemplateEditorFieldsProps> = ({ form, set
                 value={button.type}
                 onChange={(value) => update(index, { type: value as TemplateButtonKind })}
                 options={BUTTON_KIND_OPTIONS}
+                label={`Tipo del botón ${index + 1}`}
                 disabled={disabled}
               />
             </div>

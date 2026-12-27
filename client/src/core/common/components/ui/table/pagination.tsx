@@ -25,7 +25,10 @@ export const Pagination: FC<PaginationProps> = ({ currentPage, totalPages, onPag
       >
         <ChevronLeft className="size-4" />
       </button>
-      <ul className="flex items-center gap-1">
+      <span className="text-sm text-gray-600 tabular-nums sm:hidden dark:text-gray-300">
+        Página {currentPage} de {totalPages}
+      </span>
+      <ul className="hidden items-center gap-1 sm:flex">
         {startPage > 1 && (
           <li>
             <span className="flex size-11 items-center justify-center text-sm text-gray-700 dark:text-gray-400">…</span>

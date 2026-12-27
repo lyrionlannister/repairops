@@ -5,6 +5,7 @@ import { Button } from "@ui/button/button";
 import { DataTable } from "@ui/table/data-table";
 import { CustomerCreditStatus } from "./customer-credit-status";
 import { formatMoney } from "../utils/format";
+import { toCustomerRecord } from "../utils/customer-record";
 import type { CustomersTableProps } from "../props/customers-table-props";
 
 export const CustomersTable: FC<CustomersTableProps> = ({
@@ -58,6 +59,9 @@ export const CustomersTable: FC<CustomersTableProps> = ({
         onPageChange,
         onPageSizeChange,
       }}
+      records={pageItems.map((customer) =>
+        toCustomerRecord(customer, { canEdit, canDelete, onOpen: navigate, onRequestDelete }),
+      )}
       className="min-w-175"
       colgroup={
         <colgroup>
@@ -122,23 +126,26 @@ export const CustomersTable: FC<CustomersTableProps> = ({
               <div className="flex items-center justify-end gap-1">
                 <button
                   onClick={() => navigate(`/commerce/customers/${customer.id}`)}
-                  className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
+                  className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
                   title="Ver cliente"
+                  aria-label="Ver cliente"
                 >
                   <Eye className="size-4" />
                 </button>
                 <button
                   onClick={() => navigate(`/commerce/customers/${customer.id}/devices`)}
-                  className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
+                  className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
                   title="Historial de equipos"
+                  aria-label="Historial de equipos"
                 >
                   <Smartphone className="size-4" />
                 </button>
                 {canEdit && (
                   <button
                     onClick={() => navigate(`/commerce/customers/${customer.id}/edit`)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
                     title="Editar"
+                    aria-label="Editar"
                   >
                     <Pencil className="size-4" />
                   </button>
@@ -146,8 +153,9 @@ export const CustomersTable: FC<CustomersTableProps> = ({
                 {canDelete && (
                   <button
                     onClick={() => onRequestDelete(customer.id)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
                     title="Eliminar"
+                    aria-label="Eliminar"
                   >
                     <Trash2 className="size-4" />
                   </button>

@@ -1,13 +1,9 @@
+import type { IndexedStagingRow } from "../types/import-staging";
 import { useMemo, useState } from "react";
 import { usePaginatedList } from "@common/hooks/use-paginated-list";
 import type { StagingRow } from "../types/import-staging";
 
 const ALL_BRANDS = "Todas";
-
-export interface IndexedStagingRow {
-  row: StagingRow;
-  index: number;
-}
 
 // `index` siempre refiere al arreglo completo de `rows`, nunca a la pagina
 // local -- onUpdateRow/onRemoveRow del caller dependen de eso.
@@ -33,7 +29,7 @@ export const useImportPreview = (rows: StagingRow[]) => {
   }, [rows, search, activeBrand]);
 
   const { page, setPage, pageSize, setPageSize, totalPages, totalItems, startIndex, pageItems } =
-    usePaginatedList(filtered, 25);
+    usePaginatedList(filtered);
 
   const setSearch = (value: string) => {
     setSearchState(value);

@@ -1,9 +1,8 @@
+import type { SkeletonVariant } from "../../../types/skeleton";
 import type { FC } from "react";
 import type { SkeletonProps } from "../../../props/skeleton-props";
 
-type Variant = NonNullable<SkeletonProps["variant"]>;
-
-const VARIANT_DEFAULTS: Record<Variant, { width: string; height: string; radius: string }> = {
+const VARIANT_DEFAULTS: Record<SkeletonVariant, { width: string; height: string; radius: string }> = {
   text: { width: "w-full", height: "h-4", radius: "rounded" },
   block: { width: "w-full", height: "h-full", radius: "rounded-xl" },
   circle: { width: "w-10", height: "h-10", radius: "rounded-full" },

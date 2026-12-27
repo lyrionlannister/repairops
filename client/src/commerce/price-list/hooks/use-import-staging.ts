@@ -1,9 +1,8 @@
+import type { StagingEvent } from "../types/import-staging";
 import { useState, useCallback } from "react";
 import { useApiClient, API_BASE_URL } from "@common/hooks/use-api-client";
-import type { StagingRow, StagingRecord } from "../types/import-staging";
+import type { StagingRow } from "../types/import-staging";
 import { readApiError, apiErrorText } from "@common/utils/api-error";
-
-type StagingEvent = StagingRecord | { status: "error"; error: string };
 
 export const useImportStaging = () => {
   const { apiClient } = useApiClient();

@@ -22,3 +22,10 @@ export interface StagingRecord {
 }
 
 export type StagingStatus = "processing" | "ready" | "error";
+
+export interface IndexedStagingRow {
+  row: StagingRow;
+  index: number;
+}
+
+export type StagingEvent = StagingRecord | { status: "error"; error: string };

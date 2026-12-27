@@ -70,7 +70,8 @@ export const BranchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         : lastSpecificBranchId && branches.some((b) => b.id === lastSpecificBranchId)
           ? lastSpecificBranchId
           : firstActive;
-    return { branches, activeBranchId, workingBranchId, ready, canSwitch: isOwner, setActiveBranchId, refreshBranches };
+    const workingBranchName = branches.find((b) => b.id === workingBranchId)?.name ?? "esta sucursal";
+    return { branches, activeBranchId, workingBranchId, workingBranchName, ready, canSwitch: isOwner, setActiveBranchId, refreshBranches };
   }, [branches, activeBranchId, lastSpecificBranchId, ready, isOwner, setActiveBranchId, refreshBranches]);
 
   return <BranchContext.Provider value={value}>{children}</BranchContext.Provider>;

@@ -7,6 +7,7 @@ export interface LayawayItemRecord {
 
 export interface LayawayRecord {
   id: string;
+  localId: string;
   customerId: string;
   customerName?: string | null;
   status: LayawayStatus;

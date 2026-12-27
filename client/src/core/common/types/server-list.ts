@@ -1,3 +1,5 @@
+import type { ServerListPaging } from "./list-params";
+
 export interface PageResponse<T> {
   items: T[];
   total: number;
@@ -13,6 +15,8 @@ export interface ServerListOptions {
   errorText: string;
   enabled?: boolean;
   initialPageSize?: number;
+  // Página y búsqueda controladas desde fuera (useListParams); sin esto son estado local.
+  paging?: ServerListPaging;
 }
 
 export interface AsyncSearchOptions {

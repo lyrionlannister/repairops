@@ -3,8 +3,15 @@ import { Link } from "react-router";
 import { ArrowDownCircle, ArrowUpCircle, ExternalLink, Plus, Wallet, X } from "lucide-react";
 import { Button } from "@ui/button/button";
 import { Select } from "@ui/select/select";
+import { FilterChips } from "@ui/list/filter-chips";
 import { DataTable } from "@ui/table/data-table";
-import { METHOD_LABELS, ORIGIN_LABELS, formatMoney, formatTime } from "../utils/format";
+import { METHOD_LABELS, ORIGIN_LABELS, formatTime } from "../utils/format";
+import {
+  MOVEMENT_TYPE_OPTIONS,
+  amountTone,
+  movementSubtitle,
+  signedAmount,
+} from "../utils/movement-record";
 import type { CashMovementsTableProps } from "../props/cash-movements-table-props";
 
 const HEADER =
@@ -36,7 +43,7 @@ export const CashMovementsTable: FC<CashMovementsTableProps> = ({
   onRegisterIncome,
 }) => (
   <DataTable
-    containerClassName="min-h-128 shrink-0"
+    containerClassName="shrink-0 xl:min-h-128"
     isEmpty={rows.length === 0}
     empty={{
       icon: <Wallet />,
@@ -66,40 +73,39 @@ export const CashMovementsTable: FC<CashMovementsTableProps> = ({
       onPageSizeChange,
     }}
     toolbar={
-      <div className="flex flex-col gap-3 border-b border-gray-100 p-5 lg:flex-row lg:items-center lg:justify-between dark:border-gray-800">
-        <div>
+      <div className="flex flex-col gap-3 border-b border-gray-100 p-4 xl:flex-row xl:items-center dark:border-gray-800">
+        <div className="xl:mr-auto">
           <h3 className="text-base font-semibold text-gray-800 dark:text-white/90">Movimientos</h3>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             {hasFilters ? `${rows.length} de ${totalMovements}` : `${totalMovements}`} en este turno
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:items-center lg:[&>*]:w-52">
+        <FilterChips
+          label="Filtrar por tipo"
+          options={MOVEMENT_TYPE_OPTIONS}
+          value={filters.type || "all"}
+          onChange={(value) => onFilterChange("type", value === "all" ? "" : value)}
+        />
+        <div className="grid grid-cols-2 gap-2 xl:flex xl:items-center xl:[&>*]:w-48">
           <Select
-            value={filters.type}
-            onChange={(value) => onFilterChange("type", value)}
-            placeholder="Todos los tipos"
-            options={[
-              { value: "income", label: "Ingresos" },
-              { value: "expense", label: "Egresos" },
-            ]}
-          />
-          <Select
+            label="Método"
             value={filters.method}
             onChange={(value) => onFilterChange("method", value)}
-            placeholder="Todos los métodos"
+            placeholder="Método"
             options={Object.entries(METHOD_LABELS).map(([value, label]) => ({ value, label }))}
           />
           <Select
+            label="Origen"
             value={filters.origin}
             onChange={(value) => onFilterChange("origin", value)}
-            placeholder="Todos los orígenes"
+            placeholder="Origen"
             options={ORIGIN_OPTIONS.map((value) => ({ value, label: ORIGIN_LABELS[value] }))}
           />
           {hasFilters && (
             <button
               type="button"
               onClick={onClearFilters}
-              className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg px-3 text-sm lg:w-auto! text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
+              className="col-span-2 inline-flex min-h-11 items-center justify-center gap-1 rounded-lg px-3 text-sm xl:w-auto! text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
             >
               <X className="size-4" aria-hidden />
               Limpiar
@@ -108,7 +114,36 @@ export const CashMovementsTable: FC<CashMovementsTableProps> = ({
         </div>
       </div>
     }
-
+    records={pageItems.map((movement) => ({
+      id: movement.id,
+      title: movement.originLabel,
+      subtitle: movementSubtitle(movement, formatTime(movement.createdAt)),
+      amount: <span className={amountTone(movement)}>{signedAmount(movement)}</span>,
+      details: [
+        { label: "Tipo", value: movement.type === "income" ? "Ingreso" : "Egreso" },
+        { label: "Hora", value: formatTime(movement.createdAt) },
+        { label: "Método", value: METHOD_LABELS[movement.method] },
+        { label: "Registró", value: movement.createdByName },
+        { label: "Nota", value: movement.note ?? "—" },
+        ...(movement.originHref
+          ? [
+              {
+                label: "Origen",
+                value: (
+                  <Link
+                    to={movement.originHref}
+                    className="inline-flex min-h-11 items-center gap-1 text-brand-600 underline dark:text-brand-400"
+                  >
+                    {movement.originLabel}
+                    <ExternalLink className="size-3.5" aria-hidden />
+                  </Link>
+                ),
+              },
+            ]
+          : []),
+      ],
+      actions: [],
+    }))}
     header={
       <tr>
         <th className={HEADER}>Hora</th>
@@ -160,17 +195,9 @@ export const CashMovementsTable: FC<CashMovementsTableProps> = ({
             {movement.note ?? "—"}
           </td>
           <td
-            className={`px-5 py-3 text-sm font-semibold tabular-nums ${
-              movement.amount === null
-                ? "text-gray-400"
-                : movement.type === "income"
-                  ? "text-success-600 dark:text-success-400"
-                  : "text-error-500 dark:text-error-400"
-            }`}
+            className={`px-5 py-3 text-sm font-semibold tabular-nums ${amountTone(movement)}`}
           >
-            {movement.amount === null
-              ? "Oculto"
-              : `${movement.type === "income" ? "+" : "−"}${formatMoney(movement.amount)}`}
+            {signedAmount(movement)}
           </td>
         </tr>
       ))}

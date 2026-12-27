@@ -26,7 +26,7 @@ export const QuickSalePage: React.FC = () => {
   const { queue: offlineQueue, isOnline, syncing, submitOrQueue, sync } = useOfflineSalesQueue();
   const { showToast } = useToast();
   const [creating, setCreating] = useState(false);
-  const { workingBranchId } = useBranch();
+  const { workingBranchId, workingBranchName } = useBranch();
   const {
     session: cashSession,
     loading: loadingCashSession,
@@ -164,7 +164,7 @@ export const QuickSalePage: React.FC = () => {
         <Alert
           variant="warning"
           title="Sin sesión de caja"
-          message="No hay una sesión de caja abierta para este local. Ábrela en Caja antes de cobrar."
+          message={`No hay una sesión de caja abierta en ${workingBranchName}. Ábrela en Caja antes de cobrar.`}
         />
       )}
 

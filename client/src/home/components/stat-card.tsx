@@ -16,7 +16,6 @@ export const StatCard: FC<StatCardProps> = ({ icon, iconTone, label, value, tren
         </div>
         {trend !== undefined && <TrendBadge trend={trend} />}
       </div>
-      {trend !== undefined && <TrendBadge trend={trend} />}
     </div>
   </div>
 );

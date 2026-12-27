@@ -3,6 +3,7 @@ import { useApiClient } from "./use-api-client";
 import { useBranch } from "./use-branch";
 import { readApiError } from "../utils/api-error";
 import { SEARCH_DEBOUNCE_MS, buildQuery, serverListUrl } from "../utils/server-list";
+import { DEFAULT_PAGE_SIZE } from "../utils/list-params";
 import type { PageResponse, ServerListOptions } from "../types/server-list";
 
 // Lista paginada y filtrada en el servidor: una pantalla con miles de filas descarga
@@ -10,14 +11,19 @@ import type { PageResponse, ServerListOptions } from "../types/server-list";
 // se descarta, y si el total se reduce la pagina actual se recorta a la ultima valida.
 export const useServerList = <T>(path: string, options: ServerListOptions) => {
   const { apiClient } = useApiClient();
-  const { search = "", filters, errorText, initialPageSize = 10 } = options;
+  const { search = "", filters, errorText, initialPageSize = DEFAULT_PAGE_SIZE, paging } = options;
   const { ready: branchReady } = useBranch();
   // Con filtro de sucursal se espera a /branches: antes se pedía la lista sin branchId y
   // otra vez al resolverse la sucursal activa.
   const enabled = (options.enabled ?? true) && (!(filters && "branchId" in filters) || branchReady);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSizeState] = useState(initialPageSize);
-  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  const [localPage, setLocalPage] = useState(1);
+  const [localPageSize, setLocalPageSize] = useState(initialPageSize);
+  const [localSearch, setLocalSearch] = useState(search);
+  const page = paging?.page ?? localPage;
+  const pageSize = paging?.pageSize ?? localPageSize;
+  const setPage = paging?.setPage ?? setLocalPage;
+  const debouncedSearch = paging?.query ?? localSearch;
+  const [refreshKey, setRefreshKey] = useState(0);
   const [items, setItems] = useState<T[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(options.enabled ?? true);
@@ -26,15 +32,23 @@ export const useServerList = <T>(path: string, options: ServerListOptions) => {
   const filterKey = useMemo(() => buildQuery(filters ?? {}), [filters]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search), SEARCH_DEBOUNCE_MS);
+    const timer = setTimeout(() => setLocalSearch(search), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [search]);
 
+  // La primera consulta respeta la página que trae la URL; solo un cambio posterior de
+  // filtro, búsqueda o sucursal regresa a la primera.
+  const listKey = `${path}?${filterKey}&${debouncedSearch}`;
+  const lastListKey = useRef<string | null>(null);
   useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, filterKey, path]);
+    if (!enabled) return;
+    const changed = lastListKey.current !== null && lastListKey.current !== listKey;
+    lastListKey.current = listKey;
+    if (changed && page !== 1) setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listKey, enabled]);
 
-  const refetch = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!enabled) return;
     const seq = ++requestSeq.current;
     setLoading(true);
@@ -57,16 +71,25 @@ export const useServerList = <T>(path: string, options: ServerListOptions) => {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
+    // setPage cambia con cada navegación: como dependencia repetiría la consulta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiClient, path, filterKey, page, pageSize, debouncedSearch, errorText, enabled]);
 
   useEffect(() => {
-    void refetch();
-  }, [refetch]);
+    void load();
+  }, [load]);
 
-  const setPageSize = (size: number) => {
-    setPageSizeState(size);
-    setPage(1);
-  };
+  const refetch = useCallback(() => {
+    setRefreshKey((key) => key + 1);
+    return load();
+  }, [load]);
+
+  const setPageSize =
+    paging?.setPageSize ??
+    ((size: number) => {
+      setLocalPageSize(size);
+      setLocalPage(1);
+    });
 
   return {
     items,
@@ -75,6 +98,7 @@ export const useServerList = <T>(path: string, options: ServerListOptions) => {
     loading,
     error,
     refetch,
+    refreshKey,
     page,
     setPage,
     pageSize,

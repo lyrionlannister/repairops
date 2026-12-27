@@ -1,9 +1,9 @@
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import { Button } from "@ui/button/button";
-import { Input } from "@ui/inputs/input";
-import { Select } from "@ui/select/select";
+import { FilterChips } from "@ui/list/filter-chips";
+import { ListToolbar } from "@ui/list/list-toolbar";
 import { ConfirmModal } from "@ui/modal/confirm-modal";
 import { PageShell } from "@common/components/page-shell/page-shell";
 import { usePermissions } from "@common/hooks/use-permissions";
@@ -11,7 +11,7 @@ import { usePermissions } from "@common/hooks/use-permissions";
 import { useCustomers } from "../hooks/use-customers";
 import { useCustomersPage } from "../hooks/use-customers-page";
 import { CustomersTable } from "../components/customers-table";
-import { CREDIT_FILTER_OPTIONS, parseCreditFilter } from "../utils/overdue";
+import { CREDIT_FILTER_OPTIONS } from "../utils/overdue";
 
 export const CustomersPage = () => {
   const navigate = useNavigate();
@@ -42,26 +42,16 @@ export const CustomersPage = () => {
         )
       }
     >
-      <div className="shrink-0 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-gray-400" />
-            <Input
-              name="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por nombre, teléfono o correo"
-              className="pl-9"
-            />
-          </div>
-          <Select
-            value={creditFilter}
-            onChange={(value) => setCreditFilter(parseCreditFilter(value))}
-            options={CREDIT_FILTER_OPTIONS}
-            className="w-full sm:w-60"
-          />
-        </div>
-      </div>
+      <ListToolbar
+        search={{ value: search, onChange: setSearch, placeholder: "Nombre, teléfono o correo" }}
+      >
+        <FilterChips
+          label="Filtrar por crédito"
+          options={CREDIT_FILTER_OPTIONS}
+          value={creditFilter}
+          onChange={setCreditFilter}
+        />
+      </ListToolbar>
 
       <CustomersTable
         error={list.items.length === 0 ? list.error : null}

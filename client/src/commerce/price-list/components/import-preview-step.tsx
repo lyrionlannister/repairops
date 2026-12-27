@@ -65,7 +65,7 @@ export const ImportPreviewStep: FC<ImportPreviewStepProps> = ({
                 type="button"
                 aria-pressed={activeBrand === brand}
                 onClick={() => setActiveBrand(brand)}
-                className={`rounded-full px-3 py-3 text-xs md:py-1 font-medium transition-colors ${
+                className={`rounded-full px-3 py-3 text-xs lg:py-1 font-medium transition-colors ${
                   activeBrand === brand
                     ? "bg-brand-600 text-white dark:bg-brand-500"
                     : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"

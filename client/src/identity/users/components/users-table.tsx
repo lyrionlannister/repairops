@@ -6,6 +6,8 @@ import { Button } from "@ui/button/button";
 import { DataTable } from "@ui/table/data-table";
 import { formatRoles } from "../utils/roles";
 import { formatDate } from "../utils/format";
+import { confirmResetMfa } from "../utils/confirm-reset-mfa";
+import { toUserRecord } from "../utils/user-record";
 import type { UsersTableProps } from "../props/users-table-props";
 
 export const UsersTable: FC<UsersTableProps> = ({
@@ -52,6 +54,15 @@ export const UsersTable: FC<UsersTableProps> = ({
       onPageChange,
       onPageSizeChange,
     }}
+    records={pageItems.map((user) =>
+      toUserRecord(user, {
+        tenantRoles,
+        togglingId,
+        onEdit,
+        onToggleStatus,
+        onResetMfa: (target) => confirmResetMfa(target, onResetMfa),
+      }),
+    )}
     className="min-w-200"
     colgroup={
       <colgroup>
@@ -108,6 +119,7 @@ export const UsersTable: FC<UsersTableProps> = ({
           </td>
           <td className="px-4 py-4">
             <Toggle
+              ariaLabel={`Usuario ${user.firstName} ${user.lastName} activo`}
               checked={user.isActive}
               onChange={() => onToggleStatus(user.id)}
               disabled={togglingId === user.id}
@@ -119,25 +131,19 @@ export const UsersTable: FC<UsersTableProps> = ({
           <td className="px-4 py-4 text-right">
             {user.mfaEnrolled && (
               <button
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      `¿Resetear la verificación en dos pasos de ${user.firstName} ${user.lastName}? Podrá enrolar un dispositivo nuevo desde su perfil.`,
-                    )
-                  ) {
-                    onResetMfa(user.id);
-                  }
-                }}
-                className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
+                onClick={() => confirmResetMfa(user, onResetMfa)}
+                className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
                 title="Resetear verificación en dos pasos"
+                aria-label="Resetear verificación en dos pasos"
               >
                 <ShieldOff className="size-4" />
               </button>
             )}
             <button
               onClick={() => onEdit(user.id)}
-              className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
+              className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
               title="Editar"
+              aria-label="Editar"
             >
               <Pencil className="size-4" />
             </button>

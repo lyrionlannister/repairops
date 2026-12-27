@@ -23,6 +23,9 @@ export const RepairNotesPage: React.FC = () => {
     setSearch,
     statusFilter,
     setStatusFilter,
+    statusOptions,
+    hasFilters,
+    onShowAll,
     deletingId,
     cancellingId,
     confirmDeleteId,
@@ -55,13 +58,15 @@ export const RepairNotesPage: React.FC = () => {
         search={search}
         onSearchChange={setSearch}
         statusFilter={statusFilter}
+        statusOptions={statusOptions}
         onStatusFilterChange={setStatusFilter}
       />
 
       <RepairNotesTable
         loading={list.loading}
         error={list.error}
-        hasFilters={list.hasFilters}
+        hasFilters={hasFilters}
+        onShowAll={onShowAll}
         pageItems={list.items}
         canEditNotes={canEditNotes}
         canCreateNotes={canCreateNotes}

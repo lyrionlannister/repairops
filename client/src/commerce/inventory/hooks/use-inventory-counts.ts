@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useApiClient } from "@common/hooks/use-api-client";
-import type { InventoryCountRecord } from "../types/inventory-counts";
+import type { InventoryCountItemRecord, InventoryCountRecord } from "../types/inventory-counts";
 import { readApiError } from "@common/utils/api-error";
 
 async function readError(res: Response, fallback: string): Promise<{ message: string; missingReasonItemIds?: string[] }> {
@@ -72,7 +72,17 @@ export const useInventoryCounts = () => {
           body: JSON.stringify({ countedQuantity, reason }),
         });
         if (!res.ok) throw new Error((await readError(res, "Error al capturar la cantidad")).message);
-        await fetchById(count.id);
+        const updated = (await res.json()) as InventoryCountItemRecord;
+        setCount((prev) =>
+          prev && {
+            ...prev,
+            items: prev.items?.map((item) =>
+              item.id === countItemId
+                ? { ...item, countedQuantity: updated.countedQuantity, reason: updated.reason }
+                : item,
+            ),
+          },
+        );
         return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : "Algo salió mal. Intenta de nuevo.");
@@ -81,7 +91,7 @@ export const useInventoryCounts = () => {
         setSaving(false);
       }
     },
-    [apiClient, count, fetchById],
+    [apiClient, count],
   );
 
   const close = useCallback(async (): Promise<boolean> => {

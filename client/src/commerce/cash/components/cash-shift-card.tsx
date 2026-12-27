@@ -1,23 +1,16 @@
 import type { FC } from "react";
 import {
-  ArrowDownCircle,
-  ArrowUpCircle,
   Clock,
-  Lock,
   MapPin,
   Receipt,
   UserRound,
 } from "lucide-react";
-import { Button } from "@ui/button/button";
 import { formatTime } from "../utils/format";
 import type { CashShiftCardProps } from "../props/cash-shift-card-props";
 
 export const CashShiftCard: FC<CashShiftCardProps> = ({
   shift,
   branchName,
-  onIncome,
-  onExpense,
-  onClose,
 }) => (
   <section className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
     <div className="flex items-center justify-between gap-3">
@@ -44,24 +37,9 @@ export const CashShiftCard: FC<CashShiftCardProps> = ({
             <Icon className="size-4" aria-hidden />
           </span>
           <dt className="w-24 shrink-0 text-gray-500 dark:text-gray-400">{label}</dt>
-          <dd className="truncate font-medium text-gray-800 dark:text-white/90">{value}</dd>
+          <dd className="min-w-0 font-medium break-words text-gray-800 dark:text-white/90">{value}</dd>
         </div>
       ))}
     </dl>
-
-    <div className="mt-5 grid grid-cols-2 gap-2">
-      <Button variant="outline" onClick={onIncome} className="min-h-11">
-        <ArrowUpCircle className="size-4 text-success-500" />
-        Ingreso
-      </Button>
-      <Button variant="outline" onClick={onExpense} className="min-h-11">
-        <ArrowDownCircle className="size-4 text-error-500" />
-        Egreso
-      </Button>
-      <Button variant="primary" onClick={onClose} className="col-span-2 min-h-11">
-        <Lock className="size-4" />
-        Hacer corte y cerrar caja
-      </Button>
-    </div>
   </section>
 );

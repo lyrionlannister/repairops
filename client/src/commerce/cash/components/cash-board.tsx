@@ -1,14 +1,15 @@
+import { useState } from "react";
 import type { FC } from "react";
+import { ChevronDown } from "lucide-react";
+import { useMediaQuery } from "@common/hooks/use-media-query";
 import { useCashScreen } from "../hooks/use-cash-screen";
 import type { CashBoardProps } from "../props/cash-board-props";
 import { OpenCashForm } from "./open-cash-form";
 import { LastCutCard } from "./last-cut-card";
 import { VarianceStatsRow } from "./variance-stats-row";
 import { CutHistoryTable } from "./cut-history-table";
-import { CashShiftCard } from "./cash-shift-card";
-import { CashKpiRow } from "./cash-kpi-row";
-import { CashFlowChart } from "./cash-flow-chart";
-import { CashBreakdownCard } from "./cash-breakdown-card";
+import { CashShiftBreakdown } from "./cash-shift-breakdown";
+import { CashSummaryBar } from "./cash-summary-bar";
 import { CashMovementsTable } from "./cash-movements-table";
 import { RegisterMovementModal } from "./register-movement-modal";
 import { CloseCashModal } from "./close-cash-modal";
@@ -16,23 +17,8 @@ import { CloseCashModal } from "./close-cash-modal";
 export const CashBoard: FC<CashBoardProps> = ({ branchId }) => {
   const screen = useCashScreen(branchId);
   const { insights, cuts, pagination } = screen;
-  const breakdowns = (
-    <>
-      <CashBreakdownCard
-        title="Por método"
-        subtitle="Cómo se cobró y pagó"
-        rows={insights.methods}
-        emptyText="Sin movimientos todavía."
-      />
-      <CashBreakdownCard
-        title="Por origen"
-        subtitle="De dónde vino el dinero"
-        rows={insights.origins}
-        emptyText="Sin movimientos todavía."
-      />
-    </>
-  );
-
+  const isWide = useMediaQuery("(min-width: 80rem)");
+  const [showBreakdown, setShowBreakdown] = useState(false);
   if (screen.loading && !screen.session) {
     return (
       <div className="p-8 text-center text-sm text-gray-500 dark:text-gray-400">
@@ -42,32 +28,34 @@ export const CashBoard: FC<CashBoardProps> = ({ branchId }) => {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 xl:gap-6">
       {screen.session && insights.shift ? (
         <>
-          <div className="shrink-0">
-            <CashKpiRow openingBalance={screen.session.openingBalance} summary={screen.summary} />
-          </div>
+          <CashSummaryBar
+            shift={insights.shift}
+            summary={screen.summary}
+            amountsHidden={insights.amountsHidden}
+            onIncome={screen.openIncome}
+            onExpense={screen.openExpense}
+            onClose={() => screen.setIsCloseOpen(true)}
+          />
 
-          <div className="grid shrink-0 grid-cols-1 gap-6 lg:grid-cols-3">
-            <CashShiftCard
-              shift={insights.shift}
-              branchName={screen.branchName}
-              onIncome={screen.openIncome}
-              onExpense={screen.openExpense}
-              onClose={() => screen.setIsCloseOpen(true)}
-            />
-            {insights.amountsHidden ? (
-              breakdowns
-            ) : (
-              <div className="min-w-0 lg:col-span-2">
-                <CashFlowChart flow={insights.flow} />
-              </div>
-            )}
-          </div>
-
-          {!insights.amountsHidden && (
-            <div className="grid shrink-0 grid-cols-1 gap-6 lg:grid-cols-2">{breakdowns}</div>
+          {!isWide && (
+            <>
+              <button
+                type="button"
+                aria-expanded={showBreakdown}
+                onClick={() => setShowBreakdown((shown) => !shown)}
+                className="flex min-h-11 items-center justify-center gap-1.5 self-start rounded-lg px-3 text-sm font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+              >
+                {showBreakdown ? "Ocultar desglose" : "Ver desglose"}
+                <ChevronDown
+                  aria-hidden
+                  className={`size-4 transition-transform ${showBreakdown ? "rotate-180" : ""}`}
+                />
+              </button>
+              {showBreakdown && <CashShiftBreakdown screen={screen} />}
+            </>
           )}
 
           <CashMovementsTable
@@ -87,6 +75,8 @@ export const CashBoard: FC<CashBoardProps> = ({ branchId }) => {
             onPageSizeChange={pagination.setPageSize}
             onRegisterIncome={screen.openIncome}
           />
+
+          {isWide && <CashShiftBreakdown screen={screen} />}
         </>
       ) : (
         <div

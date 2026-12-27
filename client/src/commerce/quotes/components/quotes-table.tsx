@@ -5,6 +5,7 @@ import { Button } from "@ui/button/button";
 import { TableBody, TableRow, TableCell } from "@ui/table/table";
 import { DataTable } from "@ui/table/data-table";
 import { STATUS_CONFIG, formatDate, formatCurrency } from "../utils/format";
+import { toQuoteRecord } from "../utils/quote-record";
 import type { QuotesTableProps } from "../props/quotes-table-props";
 
 export const QuotesTable: FC<QuotesTableProps> = ({
@@ -60,6 +61,15 @@ export const QuotesTable: FC<QuotesTableProps> = ({
         onPageChange,
         onPageSizeChange,
       }}
+      records={pageItems.map((quote) =>
+        toQuoteRecord(quote, {
+          canEdit,
+          canDelete,
+          onOpen: navigate,
+          onStatusChange,
+          onRequestDelete,
+        }),
+      )}
       className="min-w-175"
       colgroup={
         <colgroup>
@@ -127,15 +137,17 @@ export const QuotesTable: FC<QuotesTableProps> = ({
                     <>
                       <button
                         title="Aceptar"
+                        aria-label="Aceptar"
                         onClick={() => onStatusChange(quote.id, "accepted")}
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20"
+                        className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20"
                       >
                         <Check className="size-4" />
                       </button>
                       <button
                         title="Rechazar"
+                        aria-label="Rechazar"
                         onClick={() => onStatusChange(quote.id, "rejected")}
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                        className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
                       >
                         <X className="size-4" />
                       </button>
@@ -144,24 +156,27 @@ export const QuotesTable: FC<QuotesTableProps> = ({
                   {quote.status === "accepted" && quote.kind === "repair" && quote.repairNoteId && (
                     <button
                       title="Ver nota de reparación"
+                      aria-label="Ver nota de reparación"
                       onClick={() => navigate(`/commerce/repair-notes/${quote.repairNoteId}`)}
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-900/20"
+                      className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-900/20"
                     >
                       <Wrench className="size-4" />
                     </button>
                   )}
                   <button
                     title="Ver / Descargar PDF"
+                    aria-label="Ver / Descargar PDF"
                     onClick={() => navigate(`/commerce/quotes/${quote.id}/print`)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
                   >
                     <FileText className="size-4" />
                   </button>
                   {canEdit && (
                     <button
                       title="Editar"
+                      aria-label="Editar"
                       onClick={() => navigate(`/commerce/quotes/${quote.id}/edit`)}
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
+                      className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
                     >
                       <Pencil className="size-4" />
                     </button>
@@ -169,9 +184,10 @@ export const QuotesTable: FC<QuotesTableProps> = ({
                   {canDelete && (
                     <button
                       title="Eliminar"
+                      aria-label="Eliminar"
                       onClick={() => onRequestDelete(quote.id)}
                       disabled={deletingId === quote.id}
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 disabled:opacity-50"
+                      className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 disabled:opacity-50"
                     >
                       <Trash2 className="size-4" />
                     </button>

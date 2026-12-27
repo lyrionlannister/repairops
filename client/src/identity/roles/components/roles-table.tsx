@@ -96,7 +96,7 @@ export const RolesTable: FC<RolesTableProps> = ({
                 {owner || !canManage ? (
                   <button
                     onClick={() => onView(role)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
                     title="Ver permisos"
                     aria-label={`Ver permisos de ${role.name}`}
                   >
@@ -105,7 +105,7 @@ export const RolesTable: FC<RolesTableProps> = ({
                 ) : (
                   <button
                     onClick={() => onEdit(role)}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
                     title="Editar"
                     aria-label={`Editar ${role.name}`}
                   >
@@ -116,7 +116,7 @@ export const RolesTable: FC<RolesTableProps> = ({
                   <button
                     onClick={() => onDelete(role)}
                     disabled={!deletable || deletingId === role.publicId}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-error-50 hover:text-error-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-error-500/10 dark:hover:text-error-400"
+                    className="inline-flex size-11 items-center justify-center rounded-lg xl:size-8 text-gray-400 hover:bg-error-50 hover:text-error-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-error-500/10 dark:hover:text-error-400"
                     title={
                       deletable
                         ? "Eliminar"

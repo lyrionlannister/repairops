@@ -37,7 +37,7 @@ export const matchesCreditFilter = (customer: Customer, filter: CustomerCreditFi
 };
 
 export const CREDIT_FILTER_OPTIONS: Array<{ value: CustomerCreditFilter; label: string }> = [
-  { value: "all", label: "Todos los clientes" },
-  { value: "pending", label: "Con crédito pendiente" },
-  { value: "overdue", label: "Con pagos vencidos" },
+  { value: "all", label: "Todos" },
+  { value: "pending", label: "Con saldo" },
+  { value: "overdue", label: "Vencidos" },
 ];

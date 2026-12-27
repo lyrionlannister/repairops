@@ -37,7 +37,7 @@ export const ServiceTypeMultiSelect: FC<ServiceTypeMultiSelectProps> = ({ value,
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-x-6 gap-y-3">
+      <div className="flex flex-wrap gap-x-6">
         {loading && serviceTypes.length === 0 ? (
           <p className="text-xs text-gray-400">Cargando tipos de servicio...</p>
         ) : (

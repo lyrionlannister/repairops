@@ -1,17 +1,18 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useListParams } from "@common/hooks/use-list-params";
+import { usePaginatedList } from "@common/hooks/use-paginated-list";
+import { matchesSearch } from "@common/utils/fold-text";
 import type { Supplier } from "../types/suppliers";
 
 export const useSuppliersPage = (suppliers: Supplier[]) => {
-  const [search, setSearch] = useState("");
+  const { search, setSearch, paging } = useListParams();
 
   const filteredSuppliers = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return suppliers;
-    return suppliers.filter(
-      (supplier) =>
-        supplier.name.toLowerCase().includes(term) || supplier.phone.toLowerCase().includes(term),
+    return suppliers.filter((supplier) =>
+      matchesSearch(paging.query, supplier.name, supplier.phone),
     );
-  }, [search, suppliers]);
+  }, [paging.query, suppliers]);
+  const pagination = usePaginatedList(filteredSuppliers, paging);
 
-  return { search, setSearch, filteredSuppliers };
+  return { search, setSearch, pagination };
 };

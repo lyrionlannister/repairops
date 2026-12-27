@@ -1,26 +1,13 @@
 import type { FC } from "react";
-import { CheckCircle2, HandCoins, Receipt, Wrench } from "lucide-react";
+import { CheckCircle2, Receipt, Wrench } from "lucide-react";
 import { formatDay, formatMoney, isOverdue } from "../utils/format";
-import { Button } from "@ui/button/button";
 import type { CustomerDebtsCardProps } from "../props/customer-debts-card-props";
 
 // Deudas: cada venta o nota que se dejó (en parte) a crédito. "balance" ya
 // resta los abonos registrados (ver CustomerPaymentsCard, junto a esta).
-export const CustomerDebtsCard: FC<CustomerDebtsCardProps> = ({ debts, balance, onRegisterPayment }) => (
+export const CustomerDebtsCard: FC<CustomerDebtsCardProps> = ({ debts }) => (
   <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
-    <div className="flex items-center justify-between gap-3">
-      <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">Deudas</h3>
-      <div className="flex items-center gap-2">
-        {balance > 0 && (
-          <span className="rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600 dark:bg-red-500/10 dark:text-red-400">
-            Debe {formatMoney(balance)}
-          </span>
-        )}
-        <Button type="button" variant="outline" startIcon={<HandCoins className="size-4" />} onClick={onRegisterPayment} disabled={balance <= 0}>
-          Registrar abono
-        </Button>
-      </div>
-    </div>
+    <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">Deudas</h3>
 
     {debts.length === 0 ? (
       <div className="mt-6 flex flex-col items-center gap-2 py-6 text-center text-gray-400">

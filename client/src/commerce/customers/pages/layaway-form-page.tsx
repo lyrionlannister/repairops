@@ -15,7 +15,7 @@ import type { LayawayMethod } from "../types/layaways";
 export const LayawayFormPage: React.FC = () => {
   const navigate = useNavigate();
   const { saving, error, open } = useLayaways();
-  const { workingBranchId } = useBranch();
+  const { workingBranchId, workingBranchName } = useBranch();
   const {
     session: cashSession,
     loading: loadingCashSession,
@@ -100,7 +100,7 @@ export const LayawayFormPage: React.FC = () => {
         <Alert
           variant="warning"
           title="Sin sesión de caja"
-          message="Abre una sesión de caja en Caja antes de apartar."
+          message={`Abre una sesión de caja de ${workingBranchName} en Caja antes de apartar.`}
         />
       )}
 

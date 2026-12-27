@@ -55,7 +55,7 @@ export const formatDay = (value: string): string => {
 };
 
 export const LAYAWAY_STATUS_FILTER_OPTIONS: Array<{ value: LayawayStatusFilter; label: string }> = [
-  { value: "all", label: "Todos los estados" },
+  { value: "all", label: "Todos" },
   { value: "open", label: "Abiertos" },
   { value: "completed", label: "Completados" },
   { value: "expired", label: "Vencidos" },
