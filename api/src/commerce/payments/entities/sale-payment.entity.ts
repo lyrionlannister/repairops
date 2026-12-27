@@ -11,6 +11,7 @@ export type SalePaymentMethod = "efectivo" | "tarjeta" | "transferencia" | "cred
 // filas cuya suma es el total (pago dividido) y empieza a llenar los
 // campos de proveedor.
 @Entity("sale_payments")
+@Check("CHK_sale_payments_metodo", `"metodo" IN ('efectivo', 'tarjeta', 'transferencia', 'credito')`)
 @Index("IDX_sale_payments_tenant", ["tenantId"])
 @Index("IDX_sale_payments_id_venta", ["saleId"])
 @Check("CHK_sale_payments_fecha_vencimiento", `"metodo" = 'credito' OR "fecha_vencimiento" IS NULL`)

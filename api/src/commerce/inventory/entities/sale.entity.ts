@@ -1,4 +1,4 @@
-import { Entity, Column, CreateDateColumn, Index, Unique, ManyToOne, JoinColumn } from "typeorm";
+import { Entity, Column, CreateDateColumn, Index, Unique, ManyToOne, JoinColumn, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { Branch } from "../../../identity/branches/entities/branch.entity.js";
@@ -6,6 +6,7 @@ import { Branch } from "../../../identity/branches/entities/branch.entity.js";
 export type SaleOrigin = "counter" | "repair_note" | "quote";
 
 @Entity("sales")
+@Check("CHK_sales_origen", `"origen" IN ('counter', 'repair_note', 'quote')`)
 @Index("IDX_sales_tenant_created", ["tenantId", "createdAt"])
 @Unique(["tenantId", "saleNumber"])
 @Unique(["tenantId", "idempotencyKey"])

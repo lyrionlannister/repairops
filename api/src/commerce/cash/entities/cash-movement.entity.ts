@@ -1,4 +1,4 @@
-import { Entity, Column, CreateDateColumn, Index, ManyToOne, JoinColumn } from "typeorm";
+import { Entity, Column, CreateDateColumn, Index, ManyToOne, JoinColumn, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { CashSession } from "./cash-session.entity.js";
@@ -8,6 +8,9 @@ export type CashMovementMethod = "efectivo" | "tarjeta" | "transferencia";
 export type CashMovementRelatedEntityType = "repair_note" | "quote" | "sale" | "return" | "layaway" | "customer_payment" | "manual";
 
 @Entity("cash_movements")
+@Check("CHK_cash_movements_tipo_entidad_relacionada", `"tipo_entidad_relacionada" IN ('repair_note', 'quote', 'sale', 'return', 'layaway', 'customer_payment', 'manual')`)
+@Check("CHK_cash_movements_tipo", `"tipo" IN ('income', 'expense')`)
+@Check("CHK_cash_movements_metodo", `"metodo" IN ('efectivo', 'tarjeta', 'transferencia')`)
 @Index("IDX_cash_movements_tenant_created", ["tenantId", "createdAt"])
 @Index("IDX_cash_movements_id_sesion_caja", ["cashSessionId"])
 export class CashMovement extends BaseEntity {

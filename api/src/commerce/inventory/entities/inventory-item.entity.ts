@@ -5,8 +5,7 @@ import {
   UpdateDateColumn,
   ManyToOne,
   JoinColumn,
-  Index,
-} from "typeorm";
+  Index, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Supplier } from "../../suppliers/entities/supplier.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
@@ -15,6 +14,8 @@ import { Branch } from "../../../identity/branches/entities/branch.entity.js";
 export type InventoryItemKind = "accessory" | "part" | "device";
 
 @Entity("inventory_items")
+@Check("CHK_inventory_items_tipo", `"tipo" IN ('accessory', 'part', 'device')`)
+@Index("IDX_inventory_items_id_proveedor", ["supplierId"])
 @Index("IDX_inventory_items_tenant", ["tenantId"])
 @Index("IDX_inventory_items_local", ["localId"])
 @Index("IDX_inventory_items_tenant_name", ["tenantId", "name"])

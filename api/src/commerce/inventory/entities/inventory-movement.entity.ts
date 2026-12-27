@@ -1,4 +1,4 @@
-import { Entity, Column, CreateDateColumn, ManyToOne, JoinColumn, Index } from "typeorm";
+import { Entity, Column, CreateDateColumn, ManyToOne, JoinColumn, Index, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 
@@ -6,6 +6,8 @@ export type MovementType = "in" | "out" | "adjustment";
 export type RelatedEntityType = "sale" | "repair_note" | "return" | "transfer" | "count" | "layaway" | "manual";
 
 @Entity("inventory_movements")
+@Check("CHK_inventory_movements_tipo_entidad_relacionada", `"tipo_entidad_relacionada" IN ('sale', 'repair_note', 'return', 'transfer', 'count', 'layaway', 'manual')`)
+@Check("CHK_inventory_movements_tipo", `"tipo" IN ('in', 'out', 'adjustment')`)
 @Index("IDX_inventory_movements_tenant", ["tenantId"])
 @Index("IDX_inventory_movements_item_created", ["inventoryItemId", "createdAt"])
 export class InventoryMovement extends BaseEntity {

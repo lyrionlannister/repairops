@@ -9,6 +9,8 @@ import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 // InventoryItem.quantityOnHand EN VIVO al momento de cerrar el conteo
 // (InventoryCountService.close), mismo criterio que CashService.closeSession.
 @Entity("inventory_count_items")
+@Index("IDX_inventory_count_items_id_movimiento_aplicado", ["appliedMovementId"])
+@Index("IDX_inventory_count_items_id_item_inventario", ["inventoryItemId"])
 @Index("IDX_inventory_count_items_tenant", ["tenantId"])
 @Index("IDX_inventory_count_items_conteo", ["countId"])
 export class InventoryCountItem extends BaseEntity {

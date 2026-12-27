@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, Index, Unique } from "typeorm";
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, Index, Unique, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Branch } from "../../../identity/branches/entities/branch.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
@@ -9,6 +9,8 @@ export type InventoryCountStatus = "open" | "closed";
 // a diferencia de InventoryItem.localId/Sale.localId (legado sin FK, no se
 // retrofitea aqui).
 @Entity("inventory_counts")
+@Check("CHK_inventory_counts_estado", `"estado" IN ('open', 'closed')`)
+@Index("IDX_inventory_counts_branch_id", ["branchId"])
 @Index("IDX_inventory_counts_tenant", ["tenantId"])
 @Index("UQ_inventory_counts_one_open_per_branch", ["tenantId", "branchId"], {
   unique: true,

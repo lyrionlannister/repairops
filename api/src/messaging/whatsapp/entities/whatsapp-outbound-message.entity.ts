@@ -22,6 +22,7 @@ export type WhatsappOutboundMessageStatus =
 // `Sale` (ver SPEC-pos-sale-cycle.md) -- así una misma causa (ej. la misma
 // nota pasando a "terminada") nunca manda el mensaje dos veces.
 @Entity("whatsapp_outbound_messages")
+@Check("CHK_whatsapp_outbound_messages_status", `"status" IN ('sending', 'sent', 'failed', 'blocked_not_approved', 'blocked_catalog_missing')`)
 @Unique(["tenantId", "idempotencyKey"])
 @Index("IDX_whatsapp_outbound_messages_account_id", ["accountId"])
 @Index("IDX_whatsapp_outbound_messages_meta_message_id", ["metaMessageId"])

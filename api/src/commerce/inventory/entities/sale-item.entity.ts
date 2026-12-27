@@ -1,4 +1,4 @@
-import { Entity, Column, ManyToOne, JoinColumn, Index } from "typeorm";
+import { Entity, Column, ManyToOne, JoinColumn, Index, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 import { Sale } from "./sale.entity.js";
@@ -6,6 +6,7 @@ import { Sale } from "./sale.entity.js";
 export type SaleItemLineType = "inventory_item" | "service_type";
 
 @Entity("sale_items")
+@Check("CHK_sale_items_tipo_linea", `"tipo_linea" IN ('inventory_item', 'service_type')`)
 @Index("IDX_sale_items_tenant", ["tenantId"])
 @Index("IDX_sale_items_id_venta", ["saleId"])
 export class SaleItem extends BaseEntity {

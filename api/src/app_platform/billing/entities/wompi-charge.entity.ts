@@ -33,6 +33,7 @@ export type WompiChargeStatus = (typeof WOMPI_CHARGE_STATUSES)[number];
 // Plan, extras e intervalo se copian del momento del cobro: la factura debe
 // reflejar lo que se cobró aunque la suscripción cambie después.
 @Entity("wompi_charges")
+@Index("IDX_wompi_charges_payment_source_id", ["paymentSourceId"])
 @Index("IDX_wompi_charges_subscription_period", ["tenantId", "subscriptionId", "periodStart"])
 @Index("UQ_wompi_charges_open", ["subscriptionId"], {
   unique: true,

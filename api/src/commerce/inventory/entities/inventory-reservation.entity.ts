@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, Unique } from "typeorm";
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, Unique, Check } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 import { InventoryItem } from "./inventory-item.entity.js";
 import { InventoryMovement } from "./inventory-movement.entity.js";
@@ -14,6 +14,9 @@ export type InventoryReservationStatus = "active" | "released" | "consumed";
 export type InventoryReservationRelatedEntityType = "repair_note_item" | "layaway_item";
 
 @Entity("inventory_reservations")
+@Check("CHK_inventory_reservations_tipo_entidad_relacionada", `"tipo_entidad_relacionada" IN ('repair_note_item', 'layaway_item')`)
+@Check("CHK_inventory_reservations_estado", `"estado" IN ('active', 'released', 'consumed')`)
+@Index("IDX_inventory_reservations_id_movimiento_consumo", ["consumedMovementId"])
 @Unique("UQ_inventory_reservations_related_entity", ["relatedEntityType", "relatedEntityId"])
 @Index("IDX_inventory_reservations_tenant", ["tenantId"])
 export class InventoryReservation extends BaseEntity {

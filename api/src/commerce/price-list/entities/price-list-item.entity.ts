@@ -4,6 +4,7 @@ import { Supplier } from "../../suppliers/entities/supplier.entity.js";
 import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
 
 @Entity("price_list_items")
+@Index("IDX_price_list_items_id_proveedor", ["supplierId"])
 @Index("IDX_price_list_items_tenant", ["tenantId"])
 @Index("IDX_price_list_items_tenant_brand_model", ["tenantId", "brand", "model"])
 // Indices GIN trigram (pg_trgm, migracion 029): TypeORM no sabe declararlos, se ignoran en la sincronizacion.
