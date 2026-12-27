@@ -4,6 +4,7 @@ import { Outlet, useLocation } from "react-router";
 import { useSidebar } from "../hooks/use-sidebar";
 import { useAuthGuard } from "../hooks/use-auth-guard";
 import { AsideMenu } from "../components/menu/aside-menu";
+import { BottomNav } from "../components/menu/bottom-nav";
 import { NavbarMenu } from "../components/menu/navbar-menu";
 import { SidebarProvider } from "../contexts/providers/sidebar-provider";
 import { BranchProvider } from "../contexts/providers/branch-provider";
@@ -31,7 +32,7 @@ const LayoutContent: React.FC = () => {
   const notifyLayoutResize = useLayoutResizeNotifier();
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+    <div className="flex h-dvh overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
       <div>
         <AsideMenu navItems={navItems} />
         <Backdrop />
@@ -43,7 +44,7 @@ const LayoutContent: React.FC = () => {
         onTransitionEnd={notifyLayoutResize}
       >
         <NavbarMenu />
-        <div className="custom-scrollbar flex w-full flex-1 flex-col overflow-y-auto p-4 md:p-6">
+        <main className="custom-scrollbar flex min-h-0 w-full flex-1 flex-col overflow-y-auto p-4 md:p-6">
           {denied ? (
             <AccessDenied />
           ) : (
@@ -51,7 +52,8 @@ const LayoutContent: React.FC = () => {
               <Outlet />
             </Suspense>
           )}
-        </div>
+        </main>
+        <BottomNav />
       </div>
     </div>
   );
