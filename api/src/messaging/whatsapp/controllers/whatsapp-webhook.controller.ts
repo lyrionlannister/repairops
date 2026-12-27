@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { Request, Response } from "express";
 import { WhatsappInboundQueueService } from "../services/whatsapp-inbound-queue.service.js";
@@ -27,7 +28,7 @@ export class WhatsappWebhookController {
         return;
       }
     } catch (error) {
-      console.error("Error validando el handshake del webhook de WhatsApp:", error);
+      logger.error("Error validando el handshake del webhook de WhatsApp", error);
       res.sendStatus(500);
       return;
     }
@@ -51,7 +52,7 @@ export class WhatsappWebhookController {
       }
       await this.whatsappInboundQueueService.enqueuePayload(req.body);
     } catch (error) {
-      console.error("Error recibiendo webhook de WhatsApp:", error);
+      logger.error("Error recibiendo webhook de WhatsApp", error);
       res.sendStatus(500);
       return;
     }

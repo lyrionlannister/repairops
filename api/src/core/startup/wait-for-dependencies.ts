@@ -1,3 +1,4 @@
+import { logger } from "../logging/logger.js";
 import net from "node:net";
 import http from "node:http";
 import { optionalEnv, optionalEnvNumber } from "../config/env.js";
@@ -26,7 +27,7 @@ async function waitForTcp(host: string, port: number, label: string): Promise<vo
       });
     });
     if (ok) {
-      console.log(`${label} listo (${host}:${port})`);
+      logger.info(`${label} listo (${host}:${port})`);
       return;
     }
     await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
@@ -49,7 +50,7 @@ async function waitForHttp(url: string, label: string): Promise<void> {
       });
     });
     if (ok) {
-      console.log(`${label} listo (${url})`);
+      logger.info(`${label} listo (${url})`);
       return;
     }
     await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
@@ -74,6 +75,6 @@ try {
   );
   process.exit(0);
 } catch (error) {
-  console.error(String(error));
+  logger.error(String(error));
   process.exit(1);
 }

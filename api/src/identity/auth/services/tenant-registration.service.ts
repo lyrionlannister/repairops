@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton, inject } from "tsyringe";
 import { randomBytes } from "node:crypto";
 import { Repository } from "typeorm";
@@ -142,7 +143,7 @@ export class TenantRegistrationService {
       // El registro ya terminó (tenant, owner y sesión existen); un fallo acá
       // (DB de tokens caída, etc.) no debe tirar abajo la respuesta -- el
       // owner puede pedir el correo de nuevo con POST /auth/resend-verification.
-      console.error("[auth] No se pudo emitir la verificación de correo:", error);
+      logger.error("[auth] No se pudo emitir la verificación de correo", error);
     }
     // Sin esto, sessionStorage queda con un User a secas (sin roles/permisos/
     // subscriptionStatus) hasta que useAuthGuard lo refresque de forma

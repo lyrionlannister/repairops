@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { WhatsappAccountDao } from "../daos/whatsapp-account.dao.js";
 import { WhatsappAccount } from "../entities/whatsapp-account.entity.js";
@@ -58,7 +59,7 @@ export class WhatsappAccountService {
     try {
       account = await this.getOrCreateForTenant();
     } catch (error) {
-      console.warn("No se pudo preparar la cuenta de WhatsApp del taller", error);
+      logger.warn("No se pudo preparar la cuenta de WhatsApp del taller", error);
       return null;
     }
     if (account.ownedByPlatform) return this.whatsappPlatformAccountService.getDisplayPhoneNumber();
@@ -69,7 +70,7 @@ export class WhatsappAccountService {
       await this.whatsappAccountDao.update(account.id, { displayPhoneNumber });
       return displayPhoneNumber;
     } catch {
-      console.warn("No se pudo obtener el número de WhatsApp de la cuenta", {
+      logger.warn("No se pudo obtener el número de WhatsApp de la cuenta", {
         tenantId: account.tenantId,
       });
       return null;

@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { Response } from "express";
 import { WompiWebhookService } from "../services/wompi-webhook.service.js";
@@ -13,7 +14,7 @@ export class WompiWebhookController {
     try {
       await this.wompiWebhookService.handle(req.wompiEvent!);
     } catch (error) {
-      console.error("Error procesando evento de Wompi:", error);
+      logger.error("Error procesando evento de Wompi", error);
       res.sendStatus(500);
       return;
     }

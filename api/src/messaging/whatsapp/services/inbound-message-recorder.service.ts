@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { ChatsService } from "../../chats/services/chats.service.js";
 import { ChatMediaService } from "../../chats/services/chat-media.service.js";
@@ -42,7 +43,7 @@ export class InboundMessageRecorder {
     if (message.contactName) {
       this.chatsService
         .saveContactName(message.from, message.contactName)
-        .catch((err) => console.warn("Error guardando nombre de contacto:", err));
+        .catch((err) => logger.warn("Error guardando nombre de contacto", err));
     }
   }
 }

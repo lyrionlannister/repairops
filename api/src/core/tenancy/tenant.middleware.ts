@@ -5,6 +5,9 @@ import {
   isSystemRoleKey,
   toPermissions,
 } from "../../identity/authz/permissions.js";
+import { identifyRequest } from "../http/request-context.js";
+import { logger } from "../logging/logger.js";
+import { rememberTenantPublicId } from "./tenant-public-ids.js";
 import { runWithTenant, type BranchScope } from "./tenant-context.js";
 import { preparedQuery } from "../database/prepared-query.js";
 import { mfaRequiredForPrivileged } from "../config/env.js";
@@ -162,6 +165,8 @@ export const tenantMiddleware = async (
       res.status(401).json({ error: "No autenticado" });
       return;
     }
+    rememberTenantPublicId(access.tenantId, user.tenantPublicId);
+    identifyRequest(user.tenantPublicId, user.publicId);
     if (isEmailVerificationBlocked(access.emailVerified, req.baseUrl)) {
       res.status(403).json({
         error: "Verifica tu correo para continuar.",
@@ -202,7 +207,7 @@ export const tenantMiddleware = async (
         container
           .resolve(PresenceService)
           .touch(user.id)
-          .catch(() => {});
+          .catch((error) => logger.debug("No se pudo actualizar la presencia", error));
         try {
           await resolveRequestPublicIds(req);
         } catch (error) {

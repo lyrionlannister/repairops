@@ -1,3 +1,4 @@
+import { logger } from "../../logging/logger.js";
 import type { NextFunction, Request, Response } from "express";
 import AppDataSource from "../../config/data-source.js";
 import { preparedQuery } from "../../database/prepared-query.js";
@@ -194,7 +195,7 @@ export function publicIdResponses(_req: Request, res: Response, next: NextFuncti
     toPublicIds(body).then(
       (output) => send(output),
       (error: unknown) => {
-        console.error("No se pudo traducir la respuesta a ids publicos", error);
+        logger.error("No se pudo traducir la respuesta a ids publicos", error);
         res.status(500);
         send({ error: "Error interno del servidor" });
       },

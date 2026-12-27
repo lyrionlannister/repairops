@@ -70,6 +70,10 @@ export function getCurrentTenantId(): string {
   return scope.tenantId as string;
 }
 
+export function getTenantIdOrNull(): string | null {
+  return storage.getStore()?.tenantId ?? null;
+}
+
 export function isSystemScope(): boolean {
   return storage.getStore()?.isSystemScope ?? false;
 }

@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { Queue, Worker } from "bullmq";
 import {
@@ -42,7 +43,7 @@ export class WhatsappAutomationQueueService {
       { ...queueOptions, concurrency: CONCURRENCY },
     );
     this.worker.on("failed", (job, error) => {
-      console.error("Respuesta automatica de WhatsApp fallida", { jobId: job?.id }, error);
+      logger.error("Respuesta automatica de WhatsApp fallida", { jobId: job?.id }, error);
     });
   }
 

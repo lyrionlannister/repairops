@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { settingsService } from "../../../identity/settings/settings.service.js";
 import { checkAutomationUrl } from "../../../core/common/utils/automation-url.js";
@@ -32,7 +33,7 @@ export class ChatAutomationService {
       // automatización queda deshabilitada (fail-closed, OWASP B1).
       const check = checkAutomationUrl(automationUrl);
       if (!check.ok) {
-        console.error("Automatización deshabilitada, no se envía a n8n:", check.error);
+        logger.error("Automatización deshabilitada, no se envía a n8n", check.error);
         return null;
       }
       const response = await fetch(automationUrl, {
@@ -43,13 +44,13 @@ export class ChatAutomationService {
       });
 
       if (!response.ok) {
-        console.error("Error en n8n:", response.status, response.statusText);
+        logger.error("Error en n8n", response.status, response.statusText);
         return null;
       }
 
       return (await response.json()) as ChatAutomationResponse;
     } catch (error) {
-      console.error("Error al enviar mensaje a n8n:", error);
+      logger.error("Error al enviar mensaje a n8n", error);
       return null;
     }
   }

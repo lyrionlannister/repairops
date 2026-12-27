@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { randomUUID } from "node:crypto";
 import { singleton } from "tsyringe";
 import { QueryFailedError } from "typeorm";
@@ -151,7 +152,7 @@ export class WhatsappSendService {
           errorMessage: error instanceof Error ? error.message : "Error desconocido al enviar",
         });
       } catch (recordError) {
-        console.error("No se pudo registrar el envío fallido de texto libre:", recordError);
+        logger.error("No se pudo registrar el envío fallido de texto libre", recordError);
       }
       throw error;
     }
@@ -219,7 +220,7 @@ export class WhatsappSendService {
           errorMessage: error instanceof Error ? error.message : "Error desconocido al enviar",
         })
         .catch((recordError) => {
-          console.error("No se pudo registrar el envío fallido de texto libre:", recordError);
+          logger.error("No se pudo registrar el envío fallido de texto libre", recordError);
         });
       throw error;
     }

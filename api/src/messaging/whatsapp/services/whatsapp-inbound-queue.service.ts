@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { Queue, Worker } from "bullmq";
 import { WhatsappInboundService } from "./whatsapp-inbound.service.js";
@@ -35,7 +36,7 @@ export class WhatsappInboundQueueService {
       try {
         await this.whatsappMessageCostService.recordStatusUpdate(update);
       } catch (error) {
-        console.error("Error registrando costo de status de WhatsApp:", error);
+        logger.error("Error registrando costo de status de WhatsApp", error);
       }
     }
 
@@ -43,7 +44,7 @@ export class WhatsappInboundQueueService {
       try {
         await this.whatsappTemplateEventService.apply(event);
       } catch (error) {
-        console.error("Error aplicando aviso de plantilla de WhatsApp:", error);
+        logger.error("Error aplicando aviso de plantilla de WhatsApp", error);
       }
     }
 
@@ -73,7 +74,7 @@ export class WhatsappInboundQueueService {
       { ...queueOptions, concurrency: 1 },
     );
     this.worker.on("failed", (job, error) => {
-      console.error(
+      logger.error(
         "Mensaje entrante de WhatsApp fallido",
         { jobId: job?.id, attempts: job?.attemptsMade },
         error,

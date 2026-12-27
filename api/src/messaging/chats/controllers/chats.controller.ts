@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { Request, Response } from "express";
 import { bodyOf, optionalString } from "../../../core/http/request-body.js";
@@ -23,7 +24,7 @@ export class ChatsController {
       const conversations = await this.chatsService.getConversations();
       res.status(200).json(conversations);
     } catch (error) {
-      console.error("Error listando conversaciones", error);
+      logger.error("Error listando conversaciones", error);
       res.status(500).json({ error: CHATS_ERROR_MESSAGES.CONVERSATIONS_LIST });
     }
   }
@@ -44,7 +45,7 @@ export class ChatsController {
       const messages = await this.chatsService.getMessages(sessionId);
       res.status(200).json(messages);
     } catch (error) {
-      console.error("Error obteniendo mensajes", error);
+      logger.error("Error obteniendo mensajes", error);
       res.status(500).json({ error: CHATS_ERROR_MESSAGES.MESSAGES_LIST });
     }
   }
@@ -70,7 +71,7 @@ export class ChatsController {
       res.setHeader("X-Content-Type-Options", "nosniff");
       res.status(200).send(stored.body);
     } catch (error) {
-      console.error("Error entregando archivo de chat", error instanceof Error ? error.message : error);
+      logger.error("Error entregando archivo de chat", error instanceof Error ? error.message : error);
       res.status(500).json({ error: "No se pudo obtener el archivo" });
     }
   }
@@ -80,7 +81,7 @@ export class ChatsController {
       const counts = await this.chatsService.getConversationCountsByDay();
       res.status(200).json(counts);
     } catch (error) {
-      console.error("Error obteniendo conteo diario", error);
+      logger.error("Error obteniendo conteo diario", error);
       res.status(500).json({ error: CHATS_ERROR_MESSAGES.DAILY_COUNT });
     }
   }
@@ -91,7 +92,7 @@ export class ChatsController {
       const counts = await this.chatsService.getConversationCountsByMonth(year);
       res.status(200).json(counts);
     } catch (error) {
-      console.error("Error obteniendo conteo mensual", error);
+      logger.error("Error obteniendo conteo mensual", error);
       res.status(500).json({ error: CHATS_ERROR_MESSAGES.MONTHLY_COUNT });
     }
   }
@@ -101,7 +102,7 @@ export class ChatsController {
       const count = await this.chatsService.getWeekSessionCount();
       res.status(200).json({ count });
     } catch (error) {
-      console.error("Error obteniendo conteo semanal", error);
+      logger.error("Error obteniendo conteo semanal", error);
       res.status(500).json({ error: CHATS_ERROR_MESSAGES.WEEKLY_COUNT });
     }
   }
@@ -111,7 +112,7 @@ export class ChatsController {
       const lastAt = await this.chatsService.getLastInteractionAt();
       res.status(200).json({ lastAt });
     } catch (error) {
-      console.error("Error obteniendo última interacción", error);
+      logger.error("Error obteniendo última interacción", error);
       res.status(500).json({ error: CHATS_ERROR_MESSAGES.LAST_INTERACTION });
     }
   }
@@ -126,7 +127,7 @@ export class ChatsController {
       const isHumanMode = await humanModeService.isActive(sessionId);
       res.status(200).json({ isHumanMode });
     } catch (error) {
-      console.error("Error obteniendo estado de transferencia:", error);
+      logger.error("Error obteniendo estado de transferencia", error);
       res.status(500).json({ error: "Error al obtener estado de transferencia" });
     }
   }
@@ -142,7 +143,7 @@ export class ChatsController {
       await humanModeService.activate(sessionId, contactName ?? undefined);
       res.status(200).json({ isHumanMode: true });
     } catch (error) {
-      console.error("Error activando transferencia:", error);
+      logger.error("Error activando transferencia", error);
       res.status(500).json({ error: "Error al activar transferencia" });
     }
   }
@@ -157,7 +158,7 @@ export class ChatsController {
       await humanModeService.deactivate(sessionId);
       res.status(200).json({ isHumanMode: false });
     } catch (error) {
-      console.error("Error desactivando transferencia:", error);
+      logger.error("Error desactivando transferencia", error);
       res.status(500).json({ error: "Error al desactivar transferencia" });
     }
   }
@@ -206,7 +207,7 @@ export class ChatsController {
         sendError(res, error, 409);
         return;
       }
-      console.error("Error enviando mensaje manual:", error);
+      logger.error("Error enviando mensaje manual", error);
       const message = error instanceof Error ? error.message : "Error al enviar mensaje";
       res.status(500).json({ error: message });
     }

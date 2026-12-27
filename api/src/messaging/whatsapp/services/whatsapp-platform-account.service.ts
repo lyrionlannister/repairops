@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { env } from "../../../core/config/env.js";
 import { BusinessError } from "../../../core/http/business-error.js";
@@ -58,7 +59,7 @@ export class WhatsappPlatformAccountService {
       await this.whatsappPlatformAccountDao.save({ displayPhoneNumber });
       return displayPhoneNumber;
     } catch {
-      console.warn("No se pudo obtener el número de WhatsApp de la plataforma");
+      logger.warn("No se pudo obtener el número de WhatsApp de la plataforma");
       return null;
     }
   }

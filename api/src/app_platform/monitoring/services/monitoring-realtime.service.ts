@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import type { Server as HttpServer, IncomingMessage } from "node:http";
 import { singleton } from "tsyringe";
 import { WebSocket, WebSocketServer } from "ws";
@@ -50,7 +51,7 @@ export class MonitoringRealtimeService {
 
     wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
       this.handleConnection(ws, req).catch((error) => {
-        console.error("Error autenticando socket de monitoreo:", error);
+        logger.error("Error autenticando socket de monitoreo", error);
         ws.close(1011, "Error interno");
       });
     });
@@ -103,7 +104,7 @@ export class MonitoringRealtimeService {
         if (ws.readyState === WebSocket.OPEN) ws.send(payload);
       }
     } catch (error) {
-      console.error("Error generando la foto de monitoreo:", error);
+      logger.error("Error generando la foto de monitoreo", error);
     } finally {
       this.inFlight = false;
     }

@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { BranchDao } from "../daos/branch.dao.js";
 import { Branch } from "../entities/branch.entity.js";
@@ -84,6 +85,6 @@ export class BranchService {
       phone: defaults.phone?.trim() || undefined,
       isActive: true,
     });
-    console.log("Sucursal sembrada: Sucursal principal");
+    logger.info("Sucursal sembrada: Sucursal principal");
   }
 }

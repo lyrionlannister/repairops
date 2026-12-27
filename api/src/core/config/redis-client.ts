@@ -1,3 +1,4 @@
+import { logger } from "../logging/logger.js";
 import { Redis } from "ioredis";
 import { env, optionalEnv, optionalEnvNumber } from "./env.js";
 
@@ -16,9 +17,9 @@ export const redisConnectionOptions = {
 export const redisClient = new Redis({ ...redisConnectionOptions, lazyConnect: true });
 
 redisClient.on("error", (err: Error) => {
-  console.error("Redis error:", err);
+  logger.error("Redis error", err);
 });
 
 redisClient.on("connect", () => {
-  console.log(`Redis conectado en ${redisHost}:${redisPort}`);
+  logger.info(`Redis conectado en ${redisHost}:${redisPort}`);
 });

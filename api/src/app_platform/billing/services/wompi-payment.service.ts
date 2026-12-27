@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { runInTransaction } from "../../../core/database/transaction-context.js";
 import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
@@ -123,7 +124,7 @@ export class WompiPaymentService {
     } catch (error) {
       // El navegador consulta cada pocos segundos: una falla pasajera de Wompi
       // no termina la verificación.
-      console.error(`No se pudo consultar la tarjeta ${source.id} en Wompi:`, error);
+      logger.error(`No se pudo consultar la tarjeta ${source.publicId} en Wompi`, error);
       return toAttempt({ source, challenge: null, activated: false });
     }
   }
@@ -204,7 +205,7 @@ export class WompiPaymentService {
     try {
       await this.wompiRenewalService.payDueWithSource(source);
     } catch (error) {
-      console.error(`No se pudo cobrar lo vencido con la tarjeta ${source.id}:`, error);
+      logger.error(`No se pudo cobrar lo vencido con la tarjeta ${source.publicId}`, error);
     }
   }
 

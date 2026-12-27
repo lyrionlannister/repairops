@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { WhatsappTenantResolver } from "./whatsapp-tenant-resolver.service.js";
 import { WhatsappSettingsService } from "./whatsapp-settings.service.js";
@@ -30,7 +31,7 @@ export class WhatsappInboundService {
   private async handleForTenant(message: IncomingWhatsappMessage, context: ResolvedWhatsappContext): Promise<void> {
     const { channel, note } = context;
     if (await this.whatsappSettingsService.isPhoneExcluded(message.from)) {
-      console.log("Mensaje ignorado por exclusión de teléfono");
+      logger.info("Mensaje ignorado por exclusión de teléfono");
       return;
     }
 
@@ -39,11 +40,11 @@ export class WhatsappInboundService {
     await this.inboundMessageRecorder.record(message, context);
 
     if (!(await this.whatsappSettingsService.aiRepliesEnabled())) {
-      console.log("Mensaje sin respuesta automática: deshabilitadas en el tenant");
+      logger.info("Mensaje sin respuesta automática: deshabilitadas en el tenant");
       return;
     }
     if (await humanModeService.isActive(message.from)) {
-      console.log("Conversación en modo humano, sin respuesta automática");
+      logger.info("Conversación en modo humano, sin respuesta automática");
       return;
     }
 

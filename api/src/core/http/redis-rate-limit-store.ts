@@ -1,3 +1,4 @@
+import { logger } from "../logging/logger.js";
 import { Redis } from "ioredis";
 import {
   MemoryStore,
@@ -60,7 +61,7 @@ function getSharedClient(): RateLimitRedisClient {
     sharedClient.on("error", (error: Error) => {
       if (!sharedClientErrorLogged) {
         sharedClientErrorLogged = true;
-        console.error("[rate-limit] Redis no disponible, usando memoria:", error.message);
+        logger.error("[rate-limit] Redis no disponible, usando memoria", error.message);
       }
     });
     sharedClient.on("connect", () => {
@@ -108,8 +109,8 @@ export class RedisRateLimitStore implements Store {
 
   private enterFallback(error: unknown): void {
     this.fallbackUntil = Date.now() + FALLBACK_COOLDOWN_MS;
-    console.error(
-      `[rate-limit] Fallo de Redis en ${this.name}, memoria por ${FALLBACK_COOLDOWN_MS / 1000}s:`,
+    logger.error(
+      `[rate-limit] Fallo de Redis en ${this.name}, memoria por ${FALLBACK_COOLDOWN_MS / 1000}s`,
       error instanceof Error ? error.message : error,
     );
   }

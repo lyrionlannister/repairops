@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { randomUUID } from "node:crypto";
 import { Decimal } from "decimal.js";
 import { singleton } from "tsyringe";
@@ -170,8 +171,8 @@ export class WompiChargeService {
       String(transaction.amount_in_cents) !== toCents(charge.amount) ||
       transaction.currency !== charge.currency
     ) {
-      console.error(
-        `Transacción de Wompi con referencia, monto o moneda distintos al cobro ${charge.id}: se ignora`,
+      logger.error(
+        `Transacción de Wompi con referencia, monto o moneda distintos al cobro ${charge.publicId}: se ignora`,
       );
       return null;
     }
@@ -301,7 +302,7 @@ export class WompiChargeService {
         action: null,
       });
     } catch (error) {
-      console.error("No se pudo avisar del pago adicional de Wompi:", error);
+      logger.error("No se pudo avisar del pago adicional de Wompi", error);
     }
   }
 }

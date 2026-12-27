@@ -91,8 +91,7 @@ describe("WhatsappTenantResolver", () => {
     const resolver = build([acct("t1", true), acct("t2", true)]);
     expect(await resolver.resolve("pn-1", "5215500001234", "hola")).toBeNull();
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("sin tenant atribuible"),
-      expect.objectContaining({ from: "***1234" }),
+      expect.stringMatching(/sin tenant atribuible.*"from":"\*\*\*1234"/),
     );
   });
 

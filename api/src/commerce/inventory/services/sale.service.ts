@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { isUniqueViolation } from "../../../core/database/unique-violation.js";
 import { Decimal } from "decimal.js";
@@ -186,7 +187,7 @@ export class SaleService {
           details: { lineKind: line.lineKind, unitPrice: line.unitPrice },
         });
       } catch (error) {
-        console.error("No se pudo registrar el precio fijado en bitácora", error);
+        logger.error("No se pudo registrar el precio fijado en bitácora", error);
       }
     }
   }

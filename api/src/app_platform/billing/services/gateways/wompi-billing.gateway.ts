@@ -1,3 +1,4 @@
+import { logger } from "../../../../core/logging/logger.js";
 import { singleton } from "tsyringe";
 import { BusinessError } from "../../../../core/http/business-error.js";
 import { PlanDao } from "../../daos/plan.dao.js";
@@ -164,7 +165,7 @@ export class WompiBillingGateway implements BillingGateway {
       const settled = await this.wompiChargeService.chargeSource(charge, source);
       return settled !== null && settled.status !== "approved";
     } catch (error) {
-      console.error(`Cobro ${charge.id} sin respuesta de Wompi, queda en conciliación:`, error);
+      logger.error(`Cobro ${charge.publicId} sin respuesta de Wompi, queda en conciliación`, error);
       return false;
     }
   }

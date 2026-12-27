@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import type { Server as HttpServer, IncomingMessage } from "node:http";
 import { singleton } from "tsyringe";
 import { WebSocket, WebSocketServer } from "ws";
@@ -74,7 +75,7 @@ export class ChatRealtimeService {
 
     wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
       this.handleConnection(ws, req).catch((error) => {
-        console.error("Error autenticando socket de chats:", error);
+        logger.error("Error autenticando socket de chats", error);
         ws.close(1011, "Error interno");
       });
     });
@@ -200,7 +201,7 @@ export class ChatRealtimeService {
           }),
       );
     } catch (error) {
-      console.error("Error revalidando sockets de chats:", error);
+      logger.error("Error revalidando sockets de chats", error);
     } finally {
       this.rechecking = false;
     }
@@ -217,7 +218,7 @@ export class ChatRealtimeService {
 
     for (const connection of connections) {
       this.sendIfAuthorized(connection, sessionId, message).catch((error) => {
-        console.error("Error enviando mensaje de chat por socket:", error);
+        logger.error("Error enviando mensaje de chat por socket", error);
       });
     }
   }

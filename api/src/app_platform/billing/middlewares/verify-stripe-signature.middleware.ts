@@ -1,3 +1,4 @@
+import { logger } from "../../../core/logging/logger.js";
 import type { NextFunction, Request, Response } from "express";
 import Stripe from "stripe";
 import { constructWebhookEvent } from "../clients/stripe.client.js";
@@ -22,7 +23,7 @@ export function verifyStripeSignatureMiddleware(
   try {
     req.stripeEvent = constructWebhookEvent(rawBody, signature);
   } catch (error) {
-    console.error("Firma de webhook de Stripe inválida:", error);
+    logger.warn("Firma de webhook de Stripe inválida", error);
     res.sendStatus(400);
     return;
   }
