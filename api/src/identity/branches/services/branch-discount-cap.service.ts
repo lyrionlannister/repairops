@@ -1,10 +1,11 @@
+import { BusinessError } from "../../../core/http/business-error.js";
 import { singleton } from "tsyringe";
 import { Decimal } from "decimal.js";
 import { BranchDiscountCapDao } from "../daos/branch-discount-cap.dao.js";
 import { BranchDao } from "../daos/branch.dao.js";
 import { USER_ROLES, type UserRole } from "../../auth/entities/user.entity.js";
 
-export class DiscountCapError extends Error {}
+export class DiscountCapError extends BusinessError {}
 
 export interface DiscountCapInput {
   role: UserRole;

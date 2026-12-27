@@ -2,13 +2,14 @@ import { singleton } from "tsyringe";
 import { runInTransaction } from "../../../core/database/transaction-context.js";
 import { UserDao } from "../../../identity/auth/daos/user.dao.js";
 import { BranchDao } from "../../../identity/branches/daos/branch.dao.js";
+import { BusinessError } from "../../../core/http/business-error.js";
 import { SubscriptionDao } from "../daos/subscription.dao.js";
 import type { Subscription } from "../entities/subscription.entity.js";
 import { PlanLimitReachedError, type PlanResource } from "../errors/plan-limit-reached.error.js";
 
-export class MissingSubscriptionError extends Error {
+export class MissingSubscriptionError extends BusinessError {
   constructor() {
-    super("El taller no tiene un plan asignado");
+    super("El taller no tiene un plan asignado", 402, "subscription_missing");
   }
 }
 

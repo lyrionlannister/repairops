@@ -105,12 +105,13 @@ export function sendError(
   if (error instanceof BusinessError) {
     res
       .status(error.status ?? (fallbackStatus >= 500 ? 400 : fallbackStatus))
-      .json({ error: error.message });
+      .json({ error: error.message, ...(error.errorCode ? { code: error.errorCode } : {}) });
     return;
   }
 
-  console.error("Error inesperado:", error);
-  res.status(fallbackStatus).json({ error: fallbackMessage });
+  logger.error("Error inesperado", error);
+  // 401 y 403 se respetan: login y sesión fallan cerrados y con respuesta neutra.
+  res.status(fallbackStatus === 401 || fallbackStatus === 403 ? fallbackStatus : 500).json({ error: fallbackMessage });
 }
 
 export const queryString = (value: unknown): string | undefined =>

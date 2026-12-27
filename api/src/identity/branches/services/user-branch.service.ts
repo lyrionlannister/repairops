@@ -1,8 +1,9 @@
+import { BusinessError } from "../../../core/http/business-error.js";
 import { singleton } from "tsyringe";
 import { UserBranchDao } from "../daos/user-branch.dao.js";
 import { BranchDao } from "../daos/branch.dao.js";
 
-export class BranchAssignmentError extends Error {}
+export class BranchAssignmentError extends BusinessError {}
 
 export interface BranchAssignment {
   branchIds: string[];

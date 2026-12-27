@@ -1,3 +1,4 @@
+import { BusinessError } from "../../../core/http/business-error.js";
 import { singleton } from "tsyringe";
 import type { EntityManager } from "typeorm";
 import { LocalDao, type FolioKind } from "../daos/local.dao.js";
@@ -14,7 +15,7 @@ import {
   type BrandPalette,
 } from "../utils/brand-palette.js";
 
-export class LocalValidationError extends Error {}
+export class LocalValidationError extends BusinessError {}
 
 const FOLIO_FIELDS: ReadonlyArray<{
   field: keyof UpdateLocalDto & keyof Local;

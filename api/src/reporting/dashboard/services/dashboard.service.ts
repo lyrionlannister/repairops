@@ -15,7 +15,7 @@ import { getCurrentTenantId } from "../../../core/tenancy/tenant-context.js";
 
 const CACHE_TTL_SECONDS = 60;
 
-export class DashboardValidationError extends Error {}
+export class DashboardValidationError extends BusinessError {}
 
 export interface Trend {
   pct: number;
