@@ -170,6 +170,10 @@ export class QuoteService {
     return this.quoteDao.findPage(filters, request);
   }
 
+  async getStats(filters: QuoteFilters): Promise<StatusStats> {
+    return this.quoteDao.countStats(filters);
+  }
+
   async getById(id: string): Promise<Quote | null> {
     return this.quoteDao.findById(id);
   }

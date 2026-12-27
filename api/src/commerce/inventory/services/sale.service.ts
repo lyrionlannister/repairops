@@ -30,7 +30,7 @@ import { assertInventoryPrices } from "../../pricing/assert-inventory-prices.js"
 import { toMoney } from "../../../core/common/utils/money.js";
 import type { UserRole } from "../../../identity/auth/entities/user.entity.js";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
-import type { SaleFilters, SaleStats } from "../types/sale-page.types.js";
+import type { SaleFilters, SaleStats, SalePeriod } from "../types/sale-page.types.js";
 import { BranchDiscountCapService } from "../../../identity/branches/services/branch-discount-cap.service.js";
 
 export interface SaleItemInput {
@@ -94,14 +94,18 @@ export class SaleService {
     return this.saleDao.findAllOrdered(branchId, customerId);
   }
 
-  async getPage(filters: SaleFilters, request: PageRequest): Promise<Page<Sale>> {
-    return this.saleDao.findPage(filters, request);
+  async getPage(filters: SaleFilters, request: PageRequest, period?: SalePeriod): Promise<Page<Sale>> {
+    return this.saleDao.findPage(await this.withPeriod(filters, period), request);
   }
 
-  async getStats(filters: SaleFilters, currentMonthOnly: boolean): Promise<SaleStats> {
-    if (!currentMonthOnly) return this.saleDao.stats(filters);
+  async getStats(filters: SaleFilters, period?: SalePeriod): Promise<SaleStats> {
+    return this.saleDao.stats(await this.withPeriod(filters, period));
+  }
+
+  private async withPeriod(filters: SaleFilters, period?: SalePeriod): Promise<SaleFilters> {
+    if (!period) return filters;
     const { timeZone } = await this.localService.getConfig();
-    return this.saleDao.stats({ ...filters, currentMonthIn: timeZone });
+    return { ...filters, since: { unit: period === "today" ? "day" : period, timeZone } };
   }
 
   async getById(id: string): Promise<Sale | null> {

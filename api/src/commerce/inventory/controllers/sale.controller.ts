@@ -8,9 +8,14 @@ import type { AuthenticatedRequest } from "../../../identity/auth/middlewares/au
 import { flattenValidationErrors } from "../../../core/common/utils/validation-errors.js";
 import { BranchAccessService } from "../../../identity/branches/services/branch-access.service.js";
 import { sendError, queryString } from "../../../core/http/error-response.js";
-import { readPageQuery } from "../../../core/common/utils/page-query.js";
+import { readOneOf, readPageQuery, readSearch } from "../../../core/common/utils/page-query.js";
 import { BusinessError } from "../../../core/http/business-error.js";
 import type { SaleFilters } from "../types/sale-page.types.js";
+
+const SALE_PERIODS = ["today", "week", "month"] as const;
+
+const periodOf = (req: AuthenticatedRequest) =>
+  readOneOf(req.query, "period", SALE_PERIODS, "El periodo debe ser hoy, semana o mes");
 
 @singleton()
 export class SaleController {
@@ -24,7 +29,7 @@ export class SaleController {
       const filters = await this.filtersOf(req);
       const page = await readPageQuery(req.query);
       if (page) {
-        res.status(200).json(await this.service.getPage({ ...filters, search: page.search }, page));
+        res.status(200).json(await this.service.getPage({ ...filters, search: page.search }, page, periodOf(req)));
         return;
       }
       res.status(200).json(await this.service.getAll(filters.branchId, filters.customerId));
@@ -35,8 +40,8 @@ export class SaleController {
 
   getStats = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
-      const currentMonthOnly = queryString(req.query["period"]) === "month";
-      res.status(200).json(await this.service.getStats(await this.filtersOf(req), currentMonthOnly));
+      const [filters, search] = await Promise.all([this.filtersOf(req), readSearch(req.query)]);
+      res.status(200).json(await this.service.getStats({ ...filters, search }, periodOf(req)));
     } catch (error) {
       sendError(res, error, 500);
     }

@@ -1,3 +1,4 @@
+import type { StatusStats } from "../../../core/common/types/status-stats.types.js";
 import { singleton } from "tsyringe";
 import type { EntityManager } from "typeorm";
 import type { Page, PageRequest } from "../../../core/common/types/page.types.js";
@@ -72,6 +73,11 @@ export class LayawayService {
   async getPage(filters: LayawayFilters, request: PageRequest): Promise<Page<LayawayListRow>> {
     await this.expireAllDue();
     return this.layawayDao.findPage(filters, request);
+  }
+
+  async getStats(filters: LayawayFilters): Promise<StatusStats> {
+    await this.expireAllDue();
+    return this.layawayDao.countStats(filters);
   }
 
   // Sin cron, los vencidos se expiran antes de cualquier lectura que dependa de ellos

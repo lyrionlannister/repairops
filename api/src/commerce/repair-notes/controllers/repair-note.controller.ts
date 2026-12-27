@@ -16,7 +16,7 @@ import { RepairNoteDocument } from "../../../reporting/pdf/documents/repair-note
 import { toRepairNotePdfData } from "../../../reporting/pdf/documents/repair-note.pdf-data.js";
 import { BranchAccessService } from "../../../identity/branches/services/branch-access.service.js";
 import { sendError, queryString } from "../../../core/http/error-response.js";
-import { readPageQuery } from "../../../core/common/utils/page-query.js";
+import { readPageQuery, readSearch } from "../../../core/common/utils/page-query.js";
 import type { RepairNoteFilters } from "../types/repair-note-page.types.js";
 
 @singleton()
@@ -54,7 +54,8 @@ export class RepairNoteController {
 
   getStats = async (req: Request, res: Response): Promise<void> => {
     try {
-      res.status(200).json(await this.repairNoteService.getStats(await this.filtersOf(req)));
+      const [filters, search] = await Promise.all([this.filtersOf(req), readSearch(req.query)]);
+      res.status(200).json(await this.repairNoteService.getStats({ ...filters, search }));
     } catch (error) {
       sendError(res, error, 500);
     }

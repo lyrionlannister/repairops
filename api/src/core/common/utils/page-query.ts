@@ -45,3 +45,21 @@ export async function readLookupQuery(
   const dto = await validated(LookupQueryDto, pick(query, ["search", "limit"]));
   return { search: dto.search?.trim() || undefined, limit: dto.limit ?? DEFAULT_LOOKUP_LIMIT };
 }
+
+export async function readSearch(query: Record<string, unknown>): Promise<string | undefined> {
+  const dto = await validated(LookupQueryDto, pick(query, ["search"]));
+  return dto.search?.trim() || undefined;
+}
+
+export function readOneOf<T extends string>(
+  query: Record<string, unknown>,
+  key: string,
+  allowed: readonly T[],
+  message: string,
+): T | undefined {
+  const value = firstValue(query[key]);
+  if (value === undefined || value === "") return undefined;
+  const match = allowed.find((option) => option === value);
+  if (!match) throw new BusinessError(message, 400);
+  return match;
+}

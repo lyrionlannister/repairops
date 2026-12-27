@@ -1,3 +1,5 @@
+import type { StatusStats } from "../../../core/common/types/status-stats.types.js";
+
 export interface RepairNoteFilters {
   branchId: string | null;
   customerId?: string;
@@ -6,7 +8,6 @@ export interface RepairNoteFilters {
   search?: string;
 }
 
-export interface RepairNoteStats {
-  total: number;
+export interface RepairNoteStats extends StatusStats {
   open: number;
 }

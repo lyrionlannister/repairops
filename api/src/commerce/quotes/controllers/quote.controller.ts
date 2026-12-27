@@ -13,7 +13,7 @@ import { SetQuoteStatusDto } from "../dtos/set-quote-status.dto.js";
 import { flattenValidationErrors as validationErrors } from "../../../core/common/utils/validation-errors.js";
 import { BranchAccessService } from "../../../identity/branches/services/branch-access.service.js";
 import { sendError, queryString } from "../../../core/http/error-response.js";
-import { readPageQuery } from "../../../core/common/utils/page-query.js";
+import { readPageQuery, readSearch } from "../../../core/common/utils/page-query.js";
 
 @singleton()
 export class QuoteController {
@@ -39,6 +39,19 @@ export class QuoteController {
         return;
       }
       res.status(200).json(await this.service.getAll(branchId));
+    } catch (error) {
+      sendError(res, error, 500);
+    }
+  };
+
+  getStats = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const [branchId, search] = await Promise.all([
+        this.branchAccess.resolveReadBranch(queryString(req.query["branchId"])),
+        readSearch(req.query),
+      ]);
+      const customerId = queryString(req.query["customerId"]) || undefined;
+      res.status(200).json(await this.service.getStats({ branchId, customerId, search }));
     } catch (error) {
       sendError(res, error, 500);
     }

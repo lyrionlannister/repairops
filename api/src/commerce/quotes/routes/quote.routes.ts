@@ -10,6 +10,7 @@ export const createQuoteRouter = (controller: QuoteController): Router => {
   router.param("id", publicIdParam("quotes"));
   router.use(authMiddleware, tenantMiddleware);
   router.get("/", requirePermission("quotes.read", "quotes.read.own"), controller.getAll);
+  router.get("/stats", requirePermission("quotes.read", "quotes.read.own"), controller.getStats);
   router.get("/:id", requirePermission("quotes.read", "quotes.read.own"), controller.getById);
   router.get("/:id/items", requirePermission("quotes.read", "quotes.read.own"), controller.getItems);
   router.get("/:id/service-types", requirePermission("quotes.read", "quotes.read.own"), controller.getServiceTypes);

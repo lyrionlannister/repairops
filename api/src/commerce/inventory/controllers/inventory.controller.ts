@@ -11,8 +11,10 @@ import { parseInventoryImportFile } from "../utils/inventory-import-parser.js";
 import { flattenValidationErrors } from "../../../core/common/utils/validation-errors.js";
 import { BranchAccessService } from "../../../identity/branches/services/branch-access.service.js";
 import { sendError, queryString } from "../../../core/http/error-response.js";
-import { readLookupQuery, readPageQuery } from "../../../core/common/utils/page-query.js";
+import { readLookupQuery, readOneOf, readPageQuery, readSearch } from "../../../core/common/utils/page-query.js";
 import type { InventoryFilters } from "../types/inventory-page.types.js";
+
+const INVENTORY_KINDS = ["accessory", "part", "device"] as const;
 
 @singleton()
 export class InventoryController {
@@ -51,7 +53,8 @@ export class InventoryController {
 
   getStats = async (req: Request, res: Response): Promise<void> => {
     try {
-      res.status(200).json(await this.service.getStats(await this.filtersOf(req)));
+      const [filters, search] = await Promise.all([this.filtersOf(req), readSearch(req.query)]);
+      res.status(200).json(await this.service.getStats({ ...filters, search }));
     } catch (error) {
       sendError(res, error, 500);
     }
@@ -61,6 +64,7 @@ export class InventoryController {
     return {
       branchId: await this.branchAccess.resolveReadBranch(queryString(req.query["branchId"])),
       supplierId: queryString(req.query["supplierId"]) || undefined,
+      kind: readOneOf(req.query, "kind", INVENTORY_KINDS, "El tipo de producto no es válido"),
       criticalOnly: queryString(req.query["stock"]) === "critical",
     };
   }
