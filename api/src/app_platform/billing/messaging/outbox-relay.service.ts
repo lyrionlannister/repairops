@@ -1,0 +1,161 @@
+import { randomUUID } from "node:crypto";
+import type { ConfirmChannel } from "amqplib";
+import { inject, singleton } from "tsyringe";
+import { redisClient } from "../../../core/config/redis-client.js";
+import { logger } from "../../../core/logging/logger.js";
+import { BillingOutboxDao } from "../daos/billing-outbox.dao.js";
+import {
+  OUTBOX_TARGETS,
+  type BillingOutbox,
+  type OutboxTarget,
+} from "../entities/billing-outbox.entity.js";
+import { BillingMessaging } from "./billing-messaging.js";
+
+const LOCK_KEY = "billing_outbox_lock";
+const LOCK_TTL_SECONDS = 60;
+const RUN_EVERY_MS = 2000;
+const BATCH_SIZE = 50;
+const MAX_ATTEMPTS = 20;
+const CONFIRM_TIMEOUT_MS = 10_000;
+
+/** Borra el lock solo si sigue siendo de quien lo tomó. */
+const RELEASE_LOCK = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0`;
+
+/**
+ * Publica las filas pendientes del outbox en `<destino>.requests`, con routing key = tipo.
+ * La entrega es "al menos una vez": una fila puede publicarse de nuevo con el mismo
+ * `message_id`.
+ */
+@singleton()
+export class OutboxRelayService {
+  private timer: NodeJS.Timeout | null = null;
+
+  constructor(
+    @inject(BillingOutboxDao) private readonly outbox: BillingOutboxDao,
+    @inject(BillingMessaging) private readonly messaging: BillingMessaging,
+  ) {}
+
+  /** Publica cada 2 s. Un lock en Redis deja una sola instancia publicando a la vez. */
+  start(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => void this.tick(), RUN_EVERY_MS);
+    this.timer.unref();
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  /**
+   * Publica hasta 50 filas pendientes de cada destino, en orden de creación. Los destinos
+   * son independientes entre sí.
+   */
+  async flush(): Promise<void> {
+    await Promise.all(OUTBOX_TARGETS.map((target) => this.flushTarget(target)));
+  }
+
+  private async tick(): Promise<void> {
+    try {
+      const token = randomUUID();
+      const acquired = await redisClient.set(LOCK_KEY, token, "EX", LOCK_TTL_SECONDS, "NX");
+      if (acquired !== "OK") return;
+      try {
+        await this.flush();
+      } finally {
+        await redisClient.eval(RELEASE_LOCK, 1, LOCK_KEY, token);
+      }
+    } catch (error) {
+      logger.error("Outbox de cobro: no se pudo publicar", error);
+    }
+  }
+
+  /**
+   * Sin canal no toca las filas: un broker caído no gasta intentos. El primer fallo al
+   * publicar detiene el lote, para que ninguna fila posterior se adelante.
+   */
+  private async flushTarget(target: OutboxTarget): Promise<void> {
+    const rows = await this.outbox.findPendingAcrossTenants(target, BATCH_SIZE);
+    if (rows.length === 0) return;
+    const connection = this.messaging[target];
+    let channel: ConfirmChannel;
+    try {
+      channel = await connection.confirmChannel();
+    } catch (error) {
+      logger.debug("Outbox de cobro: destino sin conexión", { target }, error);
+      return;
+    }
+    for (const row of rows) {
+      try {
+        await publish(channel, row, connection.username);
+      } catch (error) {
+        await this.recordFailure(row, error as Error);
+        return;
+      }
+      await this.outbox.markSentAcrossTenants(row.id);
+    }
+  }
+
+  private async recordFailure(row: BillingOutbox, error: Error): Promise<void> {
+    const status = await this.outbox.recordFailureAcrossTenants(
+      row.id,
+      error.message,
+      MAX_ATTEMPTS,
+    );
+    const context = { target: row.target, type: row.type, messageId: row.messageId };
+    if (status === "failed") {
+      logger.error("Outbox de cobro: mensaje descartado tras agotar los intentos", context);
+    } else {
+      logger.warn("Outbox de cobro: publicación fallida, se reintenta", context, error);
+    }
+  }
+}
+
+/**
+ * Publica una fila y espera la confirmación del broker.
+ *
+ * @throws {Error} Si el broker la rechaza, cierra el canal o no responde en 10 s. Si cerró
+ * el canal, el mensaje del error es el motivo que dio.
+ */
+function publish(channel: ConfirmChannel, row: BillingOutbox, userId: string): Promise<void> {
+  const body = {
+    version: 1,
+    type: row.type,
+    idempotencyKey: row.idempotencyKey,
+    data: row.payload,
+  };
+  return new Promise((resolve, reject) => {
+    let reason: Error | undefined;
+    const onError = (error: Error): void => {
+      reason = error;
+    };
+    const finish = (error: Error | null): void => {
+      clearTimeout(timeout);
+      channel.off("error", onError);
+      if (error) reject(reason ?? error);
+      else resolve();
+    };
+    const timeout = setTimeout(
+      () => finish(new Error("Sin confirmación del broker")),
+      CONFIRM_TIMEOUT_MS,
+    );
+    channel.once("error", onError);
+    try {
+      channel.publish(
+        `${row.target}.requests`,
+        row.type,
+        Buffer.from(JSON.stringify(body)),
+        {
+          messageId: row.messageId,
+          userId,
+          contentType: "application/json",
+          persistent: true,
+          mandatory: false,
+        },
+        (error: Error | null) => finish(error),
+      );
+    } catch (error) {
+      finish(error as Error);
+    }
+  });
+}

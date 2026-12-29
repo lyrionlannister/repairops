@@ -153,3 +153,36 @@ describe("BillingOutboxDao", () => {
     });
   });
 });
+
+describe("BillingOutboxDao para el relay", () => {
+  it("lee los pendientes de todos los talleres en orden de creación y por destino", async () => {
+    const first = await asA(() => outbox.enqueue(message(`relay:${base}:1`)));
+    const second = await asB(() => outbox.enqueue(message(`relay:${base}:2`)));
+    const rows = await outbox.findPendingAcrossTenants("payments", 1000);
+    const ids = rows.map((row) => row.messageId);
+    expect(ids.indexOf(first.messageId)).toBeGreaterThanOrEqual(0);
+    expect(ids.indexOf(second.messageId)).toBeGreaterThan(ids.indexOf(first.messageId));
+    expect(rows.every((row) => row.target === "payments")).toBe(true);
+    expect(await outbox.findPendingAcrossTenants("payments", 1)).toHaveLength(1);
+  });
+
+  it("cuenta los fallos, marca failed al llegar al tope y no revive filas cerradas", async () => {
+    const created = await asA(() => outbox.enqueue(message(`relay:${base}:fail`)));
+    expect(await outbox.recordFailureAcrossTenants(created.id, "uno", 2)).toBe("pending");
+    expect(await outbox.recordFailureAcrossTenants(created.id, "dos", 2)).toBe("failed");
+    expect(await outbox.recordFailureAcrossTenants(created.id, "tres", 2)).toBeNull();
+    await outbox.markSentAcrossTenants(created.id);
+    expect(await outbox.findByMessageIdAcrossTenants(created.messageId)).toMatchObject({
+      status: "failed",
+      attempts: 2,
+      lastError: "dos",
+    });
+  });
+
+  it("markSentAcrossTenants cierra una fila pendiente", async () => {
+    const created = await asB(() => outbox.enqueue(message(`relay:${base}:sent`)));
+    await outbox.markSentAcrossTenants(created.id);
+    const stored = await outbox.findByMessageIdAcrossTenants(created.messageId);
+    expect(stored?.status).toBe("sent");
+  });
+});
