@@ -40,6 +40,7 @@ export interface ChargeResult {
 
 export interface SubscriptionStatusResult {
   customerId: string;
+  subscriptionId: string;
   planKey: PlanKey;
   billingInterval: "month" | "year";
   status: SubscriptionStatus;
@@ -71,6 +72,7 @@ const RATE = /^\d{1,3}(\.\d{1,2})?$/;
 const CURRENCY = /^[A-Z]{3}$/;
 const CODE = /^[A-Z_]{1,64}$/;
 const POSITIVE_INTEGER = /^[1-9]\d{0,8}(\.0+)?$/;
+const MAX_QUANTITY = 1000;
 const PLAN_CODE = /^(basico|crecimiento|cadena)-(month|year)$/;
 
 const SUBSCRIPTION_STATUS = new Map<string, SubscriptionStatus>([
@@ -124,7 +126,7 @@ function parseLine(payload: unknown, field: string): BillingChargeLine {
     itemCode: text(line["itemCode"], `${field}.itemCode`, 100),
     description: text(line["description"], `${field}.description`, 500),
     quantity: text(line["quantity"], `${field}.quantity`, 30),
-    unitPrice: text(line["unitPrice"], `${field}.unitPrice`, 30),
+    unitPrice: matching(line["unitPrice"], MONEY, `${field}.unitPrice`),
     taxCode: nullable("taxCode"),
     taxRate: matching(line["taxRate"], RATE, `${field}.taxRate`),
     unitMeasureCode: nullable("unitMeasureCode"),
@@ -140,8 +142,15 @@ function chargeStatus(type: ChargeResultType, status: unknown): BillingChargeSta
   return status === "error" || status === "voided" ? status : "declined";
 }
 
+function quantityOf(value: string): number {
+  const quantity = Number(matching(value, POSITIVE_INTEGER, "lines[0].quantity"));
+  if (quantity > MAX_QUANTITY) throw new InvalidResultError("lines[0].quantity");
+  return quantity;
+}
+
 /**
- * La cantidad del cobro es la de su primera línea, un entero positivo.
+ * La cantidad del cobro es la de su primera línea, un entero de 1 a 1000. Un cobro por pagar
+ * debe traer su enlace.
  *
  * @throws {InvalidResultError}
  */
@@ -151,6 +160,10 @@ export function parseCharge(type: ChargeResultType, occurredAt: string, data: Js
   const parsed = lines.map((line, index) => parseLine(line, `lines[${index}]`));
   const chargeType = BILLING_CHARGE_TYPES.find((candidate) => candidate === data["chargeType"]);
   if (!chargeType) throw new InvalidResultError("chargeType");
+  const checkoutUrl = optional(data["checkoutUrl"], (value) => text(value, "checkoutUrl", 2048));
+  if (type === "charge.payment_required" && !checkoutUrl) {
+    throw new InvalidResultError("checkoutUrl");
+  }
   const date = (key: string): Date | null => optional(data[key], (value) => instant(value, key));
   return {
     type,
@@ -159,7 +172,7 @@ export function parseCharge(type: ChargeResultType, occurredAt: string, data: Js
     customerId: matching(data["customerId"], UUID, "customerId"),
     chargeType,
     itemCode: text(data["itemCode"], "itemCode", 100),
-    quantity: Number(matching(parsed[0].quantity, POSITIVE_INTEGER, "lines[0].quantity")),
+    quantity: quantityOf(parsed[0].quantity),
     status: chargeStatus(type, data["status"]),
     amount: toMoney(matching(data["amount"], MONEY, "amount")),
     currency: matching(data["currency"], CURRENCY, "currency"),
@@ -167,7 +180,7 @@ export function parseCharge(type: ChargeResultType, occurredAt: string, data: Js
     lines: parsed,
     periodStartsAt: date("periodStartsAt"),
     periodEndsAt: date("periodEndsAt"),
-    checkoutUrl: optional(data["checkoutUrl"], (value) => text(value, "checkoutUrl", 2048)),
+    checkoutUrl,
     expiresAt: date("expiresAt"),
   };
 }
@@ -183,6 +196,7 @@ export function parseSubscriptionStatus(data: Json): SubscriptionStatusResult {
   if (!status) throw new InvalidResultError("status");
   return {
     customerId: matching(data["customerId"], UUID, "customerId"),
+    subscriptionId: matching(data["subscriptionId"], UUID, "subscriptionId"),
     planKey: planKey as PlanKey,
     billingInterval: interval as "month" | "year",
     status,

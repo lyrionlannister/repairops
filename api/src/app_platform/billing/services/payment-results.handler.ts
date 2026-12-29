@@ -152,18 +152,32 @@ export class PaymentResultsHandler {
     await this.outbox.resolveAcrossTenants("payments", requestId, { status: "failed", code });
   }
 
-  /** Un estado igual de viejo o más que el aplicado no cambia nada. */
+  /**
+   * Un estado de una suscripción distinta de la de la cuenta se descarta; si la cuenta no tenía
+   * ninguna, queda la del resultado. Uno igual de viejo o más que el aplicado no cambia nada.
+   */
   private async subscriptionStatus(message: InboundMessage): Promise<void> {
     const result = parseSubscriptionStatus(message.data);
     const occurredAt = instant(message.occurredAt, "occurredAt");
     const account = await this.accountOf(message, result.customerId);
     if (!account) return;
     await runWithTenant(account.tenantId, async () => {
+      const { id, subscriptionId } = await this.accounts.lockOrCreate();
+      if (subscriptionId && subscriptionId !== result.subscriptionId) {
+        logger.warn("Estado de otra suscripción, se descarta", {
+          messageId: message.messageId,
+          type: message.type,
+        });
+        return;
+      }
       const subscription = await this.subscriptions.lockCurrent();
       if (!subscription) throw new Error("El taller no tiene suscripción");
       if (subscription.statusVersion && occurredAt <= subscription.statusVersion) return;
       const plan = await this.plans.findByKey(result.planKey);
       if (!plan) throw new Error("El plan del resultado no existe");
+      if (!subscriptionId) {
+        await this.accounts.update(id, { subscriptionId: result.subscriptionId });
+      }
       await this.subscriptions.update(subscription.id, {
         status: result.status,
         planId: plan.id,
@@ -179,7 +193,7 @@ export class PaymentResultsHandler {
     const result = parseCharge(type, message.occurredAt, message.data);
     const account = await this.accountOf(message, result.customerId);
     if (!account) return;
-    await runWithTenant(account.tenantId, () => this.chargeResults.apply(result));
+    await runWithTenant(account.tenantId, () => this.chargeResults.apply(result, message));
   }
 
   private async accountOf(

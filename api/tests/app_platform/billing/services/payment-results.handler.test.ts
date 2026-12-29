@@ -204,7 +204,7 @@ describe("PaymentResultsHandler: cobros", () => {
     ]);
   });
 
-  it.each(["0", "-1", "1.5", "tres", ""])(
+  it.each(["0", "-1", "1.5", "tres", "", "1001"])(
     "con quantity %j no aplica nada y lanza",
     async (quantity) => {
       const a = await workshop();
@@ -219,6 +219,60 @@ describe("PaymentResultsHandler: cobros", () => {
       logged.mockRestore();
     },
   );
+
+  it("con quantity 1000 aplica", async () => {
+    const a = await workshop();
+    await handler().handle(
+      message("charge.approved", chargeData(a.customerId, { quantity: "1000" })),
+    );
+    expect(await subscriptionOf(a.id)).toMatchObject({ extraUsers: 1000 });
+  });
+
+  it("una renovación adelanta el periodo y un cobro viejo no lo retrocede", async () => {
+    const a = await workshop();
+    const paid = (from: string, to: string) =>
+      message(
+        "charge.approved",
+        chargeData(a.customerId, {
+          chargeType: "subscription",
+          itemCode: "basico-month",
+          periodStartsAt: from,
+          periodEndsAt: to,
+        }),
+      );
+    const june = ["2026-06-01T00:00:00.000Z", "2026-07-01T00:00:00.000Z"] as const;
+    const july = ["2026-07-01T00:00:00.000Z", "2026-08-01T00:00:00.000Z"] as const;
+    const period = async () => {
+      const { currentPeriodStart, currentPeriodEnd } = await subscriptionOf(a.id);
+      return [currentPeriodStart?.toISOString(), currentPeriodEnd?.toISOString()];
+    };
+
+    await handler().handle(paid(...june));
+    expect(await period()).toEqual([...june]);
+    await handler().handle(paid(...july));
+    expect(await period()).toEqual([...july]);
+    await handler().handle(paid(...june));
+    expect(await period()).toEqual([...july]);
+  });
+
+  it("payment_required sin checkoutUrl es inválido", async () => {
+    const a = await workshop();
+    const data = chargeData(a.customerId, { status: "pending" });
+    await expect(handler().handle(message("charge.payment_required", data))).rejects.toThrow(
+      "checkoutUrl",
+    );
+    expect(await chargesOf(a.id)).toEqual([]);
+  });
+
+  it("un unitPrice que no es dinero es inválido", async () => {
+    const a = await workshop();
+    const data = chargeData(a.customerId);
+    const lines = [{ ...data.lines[0], unitPrice: "mucho" }];
+    await expect(handler().handle(message("charge.approved", { ...data, lines }))).rejects.toThrow(
+      "lines[0].unitPrice",
+    );
+    expect(await chargesOf(a.id)).toEqual([]);
+  });
 
   it("si falla la factura no queda nada aplicado", async () => {
     const a = await workshop();
@@ -281,7 +335,15 @@ describe("PaymentResultsHandler: cobros", () => {
     const event = message("charge.approved", data);
 
     await handler().handle(event);
-    await handler().handle(message("subscription.status", statusData(randomUUID())));
+    const occurredAt = "2031-01-01T00:00:00.000Z";
+    const status = message("subscription.status", statusData(randomUUID()), occurredAt);
+    await handler().handle(status);
+
+    expect(await repo(Subscription).countBy({ statusVersion: new Date(occurredAt) })).toBe(0);
+    expect(warned).toHaveBeenCalledWith(expect.any(String), {
+      messageId: status.messageId,
+      type: "subscription.status",
+    });
 
     expect(await repo(BillingCharge).countBy({ chargeId: data.chargeId })).toBe(0);
     expect(warned).toHaveBeenCalledWith(expect.any(String), {
@@ -302,9 +364,17 @@ describe("PaymentResultsHandler: cobros", () => {
     expect(await subscriptionOf(b.id)).toMatchObject({ extraUsers: 0 });
     expect(await chargesOf(b.id)).toEqual([]);
     expect(await packagesOf(b.id)).toEqual([]);
-    await expect(
-      handler().handle(message("charge.approved", { ...data, customerId: b.customerId })),
-    ).rejects.toThrow();
+    const errors = vi.spyOn(logger, "error");
+    const crossed = message("charge.approved", { ...data, customerId: b.customerId });
+    await handler().handle(crossed);
+
+    expect(errors).toHaveBeenCalledWith(expect.any(String), {
+      messageId: crossed.messageId,
+      type: "charge.approved",
+      chargeId: data.chargeId,
+    });
+    expect(await repo(BillingInbox).countBy({ messageId: crossed.messageId })).toBe(1);
+    errors.mockRestore();
     expect((await chargesOf(a.id)).map((charge) => charge.chargeId)).toContain(data.chargeId);
     expect(await packagesOf(b.id)).toEqual([]);
   });
@@ -333,14 +403,23 @@ describe("PaymentResultsHandler: suscripción", () => {
 
   it("subscription.status viejo no pisa uno nuevo", async () => {
     const a = await workshop();
+    const subscriptionId = randomUUID();
     await handler().handle(
-      message("subscription.status", statusData(a.customerId), "2026-06-02T00:00:00.000Z"),
+      message(
+        "subscription.status",
+        statusData(a.customerId, { subscriptionId }),
+        "2026-06-02T00:00:00.000Z",
+      ),
     );
 
     await handler().handle(
       message(
         "subscription.status",
-        statusData(a.customerId, { status: "expired", planCode: "basico-month" }),
+        statusData(a.customerId, {
+          subscriptionId,
+          status: "expired",
+          planCode: "basico-month",
+        }),
         "2026-06-01T00:00:00.000Z",
       ),
     );
@@ -350,6 +429,29 @@ describe("PaymentResultsHandler: suscripción", () => {
       billingInterval: "year",
       statusVersion: new Date("2026-06-02T00:00:00.000Z"),
     });
+  });
+
+  it("fija la suscripción de la cuenta y descarta el estado de otra", async () => {
+    const a = await workshop();
+    const subscriptionId = randomUUID();
+    await handler().handle(
+      message("subscription.status", statusData(a.customerId, { subscriptionId })),
+    );
+    expect((await accountOf(a.id)).subscriptionId).toBe(subscriptionId);
+
+    const warned = vi.spyOn(logger, "warn");
+    await handler().handle(
+      message(
+        "subscription.status",
+        statusData(a.customerId, { status: "expired" }),
+        "2026-06-05T00:00:00.000Z",
+      ),
+    );
+
+    expect((await accountOf(a.id)).subscriptionId).toBe(subscriptionId);
+    expect((await subscriptionOf(a.id)).status).toBe("active");
+    expect(warned).toHaveBeenCalled();
+    warned.mockRestore();
   });
 
   it("un planCode desconocido lanza sin aplicar", async () => {
@@ -466,14 +568,30 @@ describe("PaymentResultsHandler: solicitudes", () => {
   );
 
   it("request.invalid sin requestId e ignorar un tipo desconocido no lanzan", async () => {
+    const a = await workshop();
+    const request = await sentRequest(a.id, "customer.create");
+    const code = "SIN_SOLICITUD";
+
     await handler().handle(
       message("request.invalid", {
         requestId: null,
         requestType: null,
         idempotencyKey: null,
-        code: "INVALID_REQUEST",
+        code,
       }),
     );
     await handler().handle(message("otro.tipo", {}));
+
+    expect(await outboxOf(a.id)).toEqual(
+      [request].map((row) =>
+        expect.objectContaining({
+          id: row.id,
+          status: "pending",
+          lastError: null,
+          resolvedAt: null,
+        }),
+      ),
+    );
+    expect(await repo(BillingOutbox).countBy({ lastError: code })).toBe(0);
   });
 });

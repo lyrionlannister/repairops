@@ -5,6 +5,8 @@ import { BillingAccountDao } from "../daos/billing-account.dao.js";
 import { BillingChargeDao } from "../daos/billing-charge.dao.js";
 import { SubscriptionDao } from "../daos/subscription.dao.js";
 import type { BillingCharge } from "../entities/billing-charge.entity.js";
+import type { Subscription } from "../entities/subscription.entity.js";
+import type { InboundMessage } from "../messaging/messaging.types.js";
 import type { ChargeResult } from "../messaging/payment-results.parsers.js";
 import { CHARGE_APPLIED_HOOK, type ChargeAppliedHook } from "./charge-applied.hook.js";
 
@@ -26,17 +28,26 @@ export class ChargeResultService {
 
   /**
    * Un cobro aprobado no vuelve atrás y un resultado anterior al guardado se ignora. Lo
-   * comprado se acredita una sola vez por cobro.
+   * comprado se acredita una sola vez por cobro. Uno registrado en otro taller no se aplica.
    */
-  async apply(result: ChargeResult): Promise<void> {
+  async apply(result: ChargeResult, { messageId, type }: InboundMessage): Promise<void> {
     const fields = this.fieldsOf(result);
     const charge = await this.charges.lockOrCreate(fields);
+    if (!charge) {
+      logger.error("El cobro pertenece a otro taller, se descarta", {
+        messageId,
+        type,
+        chargeId: result.chargeId,
+      });
+      return;
+    }
     if (this.isOutdated(charge, result)) return;
     await this.charges.update(charge.id, fields);
     await this.updateCheckout(result);
     if (result.type !== "charge.approved" || charge.appliedAt) return;
 
     await this.credit(result);
+    await this.advancePeriod(result);
     const applied = await this.charges.update(charge.id, { appliedAt: new Date() });
     await this.appliedHook.onApplied(applied!);
   }
@@ -71,6 +82,28 @@ export class ChargeResultService {
     }
   }
 
+  /** Un cobro de suscripción mueve el periodo vigente solo hacia adelante. */
+  private async advancePeriod({
+    chargeType,
+    periodStartsAt,
+    periodEndsAt,
+  }: ChargeResult): Promise<void> {
+    if (chargeType !== "subscription" || !periodStartsAt || !periodEndsAt) return;
+    const subscription = await this.lockSubscription();
+    const current = subscription.currentPeriodStart;
+    if (current && periodStartsAt <= current) return;
+    await this.subscriptions.update(subscription.id, {
+      currentPeriodStart: periodStartsAt,
+      currentPeriodEnd: periodEndsAt,
+    });
+  }
+
+  private async lockSubscription(): Promise<Subscription> {
+    const subscription = await this.subscriptions.lockCurrent();
+    if (!subscription) throw new Error("El taller no tiene suscripción donde aplicar el cobro");
+    return subscription;
+  }
+
   private async credit({ itemCode, quantity, amount, chargeId }: ChargeResult): Promise<void> {
     const messages = WHATSAPP_PACKAGE.exec(itemCode)?.[1];
     if (messages) {
@@ -83,8 +116,7 @@ export class ChargeResultService {
     }
     if (itemCode !== "extra-user" && itemCode !== "extra-branch") return;
 
-    const subscription = await this.subscriptions.lockCurrent();
-    if (!subscription) throw new Error("El taller no tiene suscripción donde sumar el extra");
+    const subscription = await this.lockSubscription();
     await this.subscriptions.update(
       subscription.id,
       itemCode === "extra-user"
