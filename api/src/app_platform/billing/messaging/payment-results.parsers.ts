@@ -8,10 +8,13 @@ import {
 import type { PlanKey } from "../entities/plan.entity.js";
 import type { SubscriptionStatus } from "../entities/subscription.entity.js";
 
-/** Campo de un resultado de pagos que no cumple el contrato. Nombra el campo, nunca su valor. */
+/**
+ * Campo de un resultado de pagos o de facturación que no cumple el contrato. Nombra el campo,
+ * nunca su valor.
+ */
 export class InvalidResultError extends Error {
   constructor(readonly field: string) {
-    super(`Resultado de pagos inválido: ${field}`);
+    super(`Resultado inválido: ${field}`);
     this.name = "InvalidResultError";
   }
 }
@@ -90,14 +93,14 @@ function record(value: unknown, field: string): Json {
   return value as Json;
 }
 
-function text(value: unknown, field: string, maxLength = 200): string {
+export function text(value: unknown, field: string, maxLength = 200): string {
   if (typeof value !== "string" || !value || value.length > maxLength) {
     throw new InvalidResultError(field);
   }
   return value;
 }
 
-function matching(value: unknown, pattern: RegExp, field: string): string {
+export function matching(value: unknown, pattern: RegExp, field: string): string {
   if (typeof value !== "string" || !pattern.test(value)) throw new InvalidResultError(field);
   return value;
 }
@@ -114,7 +117,7 @@ export function instant(value: unknown, field: string): Date {
 }
 
 /** Ausente y `null` son lo mismo. */
-function optional<T>(value: unknown, read: (present: unknown) => T): T | null {
+export function optional<T>(value: unknown, read: (present: unknown) => T): T | null {
   return value === null || value === undefined ? null : read(value);
 }
 

@@ -14,6 +14,7 @@ import { loadTenantPublicIds } from "./core/tenancy/load-tenant-public-ids.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
 import { WompiRenewalService } from "./app_platform/billing/services/wompi-renewal.service.js";
+import "./app_platform/billing/register-billing-hooks.js";
 import { WhatsappInboundQueueService } from "./messaging/whatsapp/services/whatsapp-inbound-queue.service.js";
 import { WhatsappPlatformAccountService } from "./messaging/whatsapp/services/whatsapp-platform-account.service.js";
 import { WhatsappAutomationQueueService } from "./messaging/whatsapp/services/whatsapp-automation-queue.service.js";

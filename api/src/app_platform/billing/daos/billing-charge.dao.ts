@@ -32,6 +32,26 @@ export class BillingChargeDao extends TenantScopedDao<BillingCharge> {
       .getOne();
   }
 
+  /** El cobro del taller activo, bloqueado hasta que termine la transacción en curso. */
+  async lock(chargeId: string): Promise<BillingCharge | null> {
+    return this.scoped()
+      .andWhere("entity.chargeId = :chargeId", { chargeId })
+      .setLock("pessimistic_write")
+      .getOne();
+  }
+
+  /**
+   * Los cobros del taller activo con la factura rechazada, en orden de creación y bloqueados
+   * hasta que termine la transacción en curso.
+   */
+  async lockRejectedInvoices(): Promise<BillingCharge[]> {
+    return this.scoped()
+      .andWhere("entity.invoiceStatus = 'rejected'")
+      .orderBy("entity.id")
+      .setLock("pessimistic_write")
+      .getMany();
+  }
+
   /** Para resultados de facturación, que solo identifican el cobro. */
   async findByChargeIdAcrossTenants(chargeId: string): Promise<BillingCharge | null> {
     return allowSystemScope(() => this.repository.findOneBy({ chargeId }));
