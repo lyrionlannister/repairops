@@ -11,6 +11,22 @@ export class BillingAccountDao extends TenantScopedDao<BillingAccount> {
     super(repository);
   }
 
+  /**
+   * La cuenta del taller activo, creada si falta y bloqueada hasta que termine la transacción
+   * en curso, que debe existir.
+   */
+  async lockOrCreate(): Promise<BillingAccount> {
+    await this.repository
+      .createQueryBuilder()
+      .insert()
+      .values({ tenantId: this.currentTenantId() })
+      .orIgnore()
+      .execute();
+    const account = await this.scoped().setLock("pessimistic_write").getOne();
+    if (!account) throw new Error("No se pudo bloquear la cuenta de cobro");
+    return account;
+  }
+
   /** Resuelve el taller de un resultado de pagos, que solo trae el cliente. */
   async findByCustomerIdAcrossTenants(customerId: string): Promise<BillingAccount | null> {
     return allowSystemScope(() => this.repository.findOneBy({ customerId }));

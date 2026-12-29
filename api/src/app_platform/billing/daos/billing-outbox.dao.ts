@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Repository } from "typeorm";
+import { IsNull, Repository } from "typeorm";
 import { singleton, inject } from "tsyringe";
 import { repositoryToken } from "../../../core/di/repository-token.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
@@ -95,6 +95,32 @@ export class BillingOutboxDao extends TenantScopedDao<BillingOutbox> {
   /** Para resultados que citan el mensaje original y no traen taller. */
   async findByMessageIdAcrossTenants(messageId: string): Promise<BillingOutbox | null> {
     return allowSystemScope(() => this.repository.findOneBy({ messageId }));
+  }
+
+  /**
+   * Anota la respuesta del destino a un mensaje. `sent` marca que lo atendió, aunque aún
+   * figurara sin enviar. `failed` guarda el código del rechazo y no cambia una fila ya
+   * resuelta.
+   */
+  async resolveAcrossTenants(
+    target: OutboxTarget,
+    messageId: string,
+    outcome: { status: "sent" } | { status: "failed"; code: string },
+  ): Promise<void> {
+    await allowSystemScope(() =>
+      this.repository.update(
+        {
+          target,
+          messageId,
+          ...(outcome.status === "failed" ? { resolvedAt: IsNull() } : {}),
+        },
+        {
+          status: outcome.status,
+          lastError: outcome.status === "failed" ? outcome.code : null,
+          resolvedAt: new Date(),
+        },
+      ),
+    );
   }
 
   /** Pendientes de todos los talleres hacia un destino, en orden de creación. */

@@ -66,7 +66,7 @@ describe("AmqpConnection.consume", () => {
     await declare();
     await send(JSON.stringify(envelope(id)));
     await vi.waitFor(() => expect(received).toHaveLength(1), { timeout: 12_000, interval: 100 });
-    const { version: _version, id: messageId, ...rest } = envelope(id);
+    const { id: messageId, ...rest } = envelope(id);
     expect(received[0]).toEqual({ messageId, ...rest });
     await connection.close();
     await vi.waitFor(async () => expect(await pending()).toBe(0));

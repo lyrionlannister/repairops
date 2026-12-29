@@ -152,6 +152,7 @@ describe("CatalogSyncService", () => {
     expect(queue).toBe("catalog.events.repairops");
 
     await handler({
+      version: 1,
       messageId: "1",
       type: "item.updated",
       occurredAt: "",

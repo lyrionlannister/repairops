@@ -1,0 +1,479 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import AppDataSource from "../../../../src/core/config/data-source.js";
+import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
+import { logger } from "../../../../src/core/logging/logger.js";
+import { BillingAccount } from "../../../../src/app_platform/billing/entities/billing-account.entity.js";
+import { BillingCharge } from "../../../../src/app_platform/billing/entities/billing-charge.entity.js";
+import { BillingInbox } from "../../../../src/app_platform/billing/entities/billing-inbox.entity.js";
+import { BillingOutbox } from "../../../../src/app_platform/billing/entities/billing-outbox.entity.js";
+import { Plan } from "../../../../src/app_platform/billing/entities/plan.entity.js";
+import { Subscription } from "../../../../src/app_platform/billing/entities/subscription.entity.js";
+import { WhatsappMessagePackage } from "../../../../src/messaging/whatsapp/entities/whatsapp-message-package.entity.js";
+import { BillingAccountDao } from "../../../../src/app_platform/billing/daos/billing-account.dao.js";
+import { BillingChargeDao } from "../../../../src/app_platform/billing/daos/billing-charge.dao.js";
+import { BillingInboxDao } from "../../../../src/app_platform/billing/daos/billing-inbox.dao.js";
+import { BillingOutboxDao } from "../../../../src/app_platform/billing/daos/billing-outbox.dao.js";
+import { PlanDao } from "../../../../src/app_platform/billing/daos/plan.dao.js";
+import { SubscriptionDao } from "../../../../src/app_platform/billing/daos/subscription.dao.js";
+import { WhatsappMessagePackageDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-message-package.dao.js";
+import { ChargeResultService } from "../../../../src/app_platform/billing/services/charge-result.service.js";
+import {
+  NoopChargeAppliedHook,
+  type ChargeAppliedHook,
+} from "../../../../src/app_platform/billing/services/charge-applied.hook.js";
+import { PaymentResultsHandler } from "../../../../src/app_platform/billing/services/payment-results.handler.js";
+import type { InboundMessage } from "../../../../src/app_platform/billing/messaging/messaging.types.js";
+import { ensureFixtureTenant } from "../../../support/tenant-fixture.subscriber.js";
+
+const base = Date.now();
+let next = 0;
+const repo = <T extends object>(entity: new () => T) => AppDataSource.getRepository(entity);
+
+beforeAll(async () => {
+  await AppDataSource.initialize();
+});
+
+afterAll(async () => {
+  await AppDataSource.destroy();
+});
+
+function handler(hook: ChargeAppliedHook = new NoopChargeAppliedHook()): PaymentResultsHandler {
+  const accounts = new BillingAccountDao(repo(BillingAccount));
+  const subscriptions = new SubscriptionDao(repo(Subscription));
+  return new PaymentResultsHandler(
+    new BillingInboxDao(repo(BillingInbox)),
+    new BillingOutboxDao(repo(BillingOutbox)),
+    accounts,
+    subscriptions,
+    new PlanDao(repo(Plan)),
+    repo(Tenant),
+    new ChargeResultService(
+      accounts,
+      new BillingChargeDao(repo(BillingCharge)),
+      subscriptions,
+      new WhatsappMessagePackageDao(repo(WhatsappMessagePackage)),
+      hook,
+    ),
+  );
+}
+
+interface Workshop {
+  id: string;
+  publicId: string;
+  customerId: string;
+}
+
+/** Taller con suscripción y, salvo que se pida lo contrario, cliente ya registrado en pagos. */
+async function workshop(account: Partial<BillingAccount> = {}): Promise<Workshop> {
+  const id = `${base}${next++}`;
+  await ensureFixtureTenant(AppDataSource.manager, id);
+  const { publicId } = await repo(Tenant).findOneByOrFail({ id });
+  const customerId = randomUUID();
+  await repo(BillingAccount).insert({ tenantId: id, customerId, ...account });
+  await repo(Subscription).insert({ tenantId: id });
+  return { id, publicId, customerId };
+}
+
+const message = (
+  type: string,
+  data: Record<string, unknown>,
+  occurredAt = "2026-06-01T10:00:00.000Z",
+): InboundMessage => ({ version: 1, messageId: randomUUID(), type, occurredAt, data });
+
+const chargeData = (customerId: string, extra: Record<string, unknown> = {}) => {
+  const itemCode = (extra["itemCode"] as string | undefined) ?? "extra-user";
+  const quantity = (extra["quantity"] as string | undefined) ?? "1";
+  return {
+    chargeId: randomUUID(),
+    customerId,
+    subscriptionId: null,
+    chargeType: "one_off",
+    amount: "23800.00",
+    currency: "COP",
+    taxRate: "19.00",
+    status: "approved",
+    checkoutUrl: null,
+    expiresAt: null,
+    periodStartsAt: null,
+    periodEndsAt: null,
+    ...extra,
+    itemCode,
+    lines: [
+      {
+        itemCode,
+        description: "Artículo",
+        quantity,
+        unitPrice: "20000.00",
+        taxCode: "01",
+        taxRate: "19.00",
+        unitMeasureCode: "94",
+        totalIncludesTax: false,
+      },
+    ],
+  };
+};
+
+const statusData = (customerId: string, extra: Record<string, unknown> = {}) => ({
+  subscriptionId: randomUUID(),
+  customerId,
+  planCode: "crecimiento-year",
+  status: "active",
+  periodEndsAt: "2027-01-28T00:00:00.000Z",
+  cancelAtPeriodEnd: false,
+  ...extra,
+});
+
+const subscriptionOf = (tenantId: string) => repo(Subscription).findOneByOrFail({ tenantId });
+const accountOf = (tenantId: string) => repo(BillingAccount).findOneByOrFail({ tenantId });
+const chargesOf = (tenantId: string) => repo(BillingCharge).findBy({ tenantId });
+const packagesOf = (tenantId: string) => repo(WhatsappMessagePackage).findBy({ tenantId });
+const outboxOf = (tenantId: string) =>
+  repo(BillingOutbox).find({ where: { tenantId }, order: { id: "ASC" } });
+
+async function sentRequest(tenantId: string, type: string): Promise<BillingOutbox> {
+  return repo(BillingOutbox).save(
+    repo(BillingOutbox).create({
+      tenantId,
+      messageId: randomUUID(),
+      target: "payments",
+      type,
+      idempotencyKey: `${type}:${randomUUID()}`,
+      payload: {},
+      requestHash: "a".repeat(64),
+    }),
+  );
+}
+
+const customerRegistered = (requestId: string, publicId: string, customerId: string) =>
+  message("request.registered", {
+    requestId,
+    repeated: false,
+    resourceType: "customer",
+    resource: { id: customerId, references: { repairops: publicId } },
+  });
+
+describe("PaymentResultsHandler: cobros", () => {
+  it("charge.approved repetido con otro message_id suma los extras una sola vez", async () => {
+    const a = await workshop();
+    const data = chargeData(a.customerId, { quantity: "3" });
+    const applied = vi.fn();
+    const subject = handler({ onApplied: applied });
+
+    await subject.handle(message("charge.approved", data));
+    await subject.handle(message("charge.approved", data));
+
+    expect(await subscriptionOf(a.id)).toMatchObject({ extraUsers: 3, extraBranches: 0 });
+    const [charge] = await chargesOf(a.id);
+    expect(charge).toMatchObject({ status: "approved", quantity: 3, amount: "23800.00" });
+    expect(charge.appliedAt).toBeInstanceOf(Date);
+    expect(applied).toHaveBeenCalledTimes(1);
+  });
+
+  it("dos entregas simultáneas del mismo cobro acreditan una sola vez", async () => {
+    const a = await workshop();
+    const data = chargeData(a.customerId, { itemCode: "extra-branch", quantity: "2" });
+
+    await Promise.all(
+      Array.from({ length: 4 }, () => handler().handle(message("charge.approved", data))),
+    );
+
+    expect(await subscriptionOf(a.id)).toMatchObject({ extraBranches: 2 });
+  });
+
+  it("el mismo message_id dos veces no hace nada", async () => {
+    const a = await workshop();
+    const first = message("charge.approved", chargeData(a.customerId));
+    await handler().handle(first);
+
+    await handler().handle({ ...first, data: chargeData(a.customerId) });
+
+    expect(await chargesOf(a.id)).toHaveLength(1);
+    expect(await subscriptionOf(a.id)).toMatchObject({ extraUsers: 1 });
+  });
+
+  it("whatsapp-1000 con quantity 2 da 2000 mensajes", async () => {
+    const a = await workshop();
+    const data = chargeData(a.customerId, { itemCode: "whatsapp-1000", quantity: "2" });
+
+    await handler().handle(message("charge.approved", data));
+
+    expect(await packagesOf(a.id)).toMatchObject([
+      { chargeId: data.chargeId, messagesGranted: 2000, amountPaid: "23800.00" },
+    ]);
+  });
+
+  it.each(["0", "-1", "1.5", "tres", ""])(
+    "con quantity %j no aplica nada y lanza",
+    async (quantity) => {
+      const a = await workshop();
+      const logged = vi.spyOn(logger, "error");
+      const event = message("charge.approved", chargeData(a.customerId, { quantity }));
+
+      await expect(handler().handle(event)).rejects.toThrow("lines[0].quantity");
+
+      expect(await chargesOf(a.id)).toEqual([]);
+      expect(await repo(BillingInbox).countBy({ messageId: event.messageId })).toBe(0);
+      expect(logged).toHaveBeenCalled();
+      logged.mockRestore();
+    },
+  );
+
+  it("si falla la factura no queda nada aplicado", async () => {
+    const a = await workshop();
+    const failing: ChargeAppliedHook = {
+      onApplied: async () => {
+        throw new Error("falla la factura");
+      },
+    };
+    const event = message("charge.approved", chargeData(a.customerId));
+
+    await expect(handler(failing).handle(event)).rejects.toThrow("falla la factura");
+
+    expect(await chargesOf(a.id)).toEqual([]);
+    expect(await subscriptionOf(a.id)).toMatchObject({ extraUsers: 0 });
+  });
+
+  it("payment_required guarda el enlace y el fallo de ese cobro lo borra", async () => {
+    const a = await workshop();
+    const data = chargeData(a.customerId, {
+      status: "pending",
+      checkoutUrl: "https://pagos.example.com/c/1",
+      expiresAt: "2026-06-02T00:00:00.000Z",
+    });
+    await handler().handle(message("charge.payment_required", data));
+    expect(await accountOf(a.id)).toMatchObject({
+      checkoutUrl: data.checkoutUrl,
+      checkoutExpiresAt: new Date("2026-06-02T00:00:00.000Z"),
+    });
+
+    const other = chargeData(a.customerId, { status: "declined", checkoutUrl: null });
+    await handler().handle(message("charge.failed", other));
+    expect((await accountOf(a.id)).checkoutUrl).toBe(data.checkoutUrl);
+
+    await handler().handle(
+      message("charge.expired", { ...data, status: "expired" }, "2026-06-02T00:00:00.000Z"),
+    );
+    expect(await accountOf(a.id)).toMatchObject({ checkoutUrl: null, checkoutExpiresAt: null });
+  });
+
+  it("un resultado atrasado no retrocede un cobro aprobado", async () => {
+    const a = await workshop();
+    const data = chargeData(a.customerId);
+    await handler().handle(message("charge.approved", data));
+
+    await handler().handle(
+      message(
+        "charge.payment_required",
+        { ...data, status: "pending", checkoutUrl: "https://pagos.example.com/c/2" },
+        "2026-06-03T00:00:00.000Z",
+      ),
+    );
+
+    expect((await chargesOf(a.id))[0].status).toBe("approved");
+    expect((await accountOf(a.id)).checkoutUrl).toBeNull();
+  });
+
+  it("customerId ajeno se descarta", async () => {
+    const warned = vi.spyOn(logger, "warn");
+    const data = chargeData(randomUUID());
+    const event = message("charge.approved", data);
+
+    await handler().handle(event);
+    await handler().handle(message("subscription.status", statusData(randomUUID())));
+
+    expect(await repo(BillingCharge).countBy({ chargeId: data.chargeId })).toBe(0);
+    expect(warned).toHaveBeenCalledWith(expect.any(String), {
+      messageId: event.messageId,
+      type: "charge.approved",
+    });
+    warned.mockRestore();
+  });
+
+  it("el resultado de un taller no toca los datos de otro", async () => {
+    const a = await workshop();
+    const b = await workshop();
+    const data = chargeData(a.customerId, { itemCode: "whatsapp-500" });
+
+    await handler().handle(message("charge.approved", data));
+    await handler().handle(message("charge.approved", chargeData(a.customerId)));
+
+    expect(await subscriptionOf(b.id)).toMatchObject({ extraUsers: 0 });
+    expect(await chargesOf(b.id)).toEqual([]);
+    expect(await packagesOf(b.id)).toEqual([]);
+    await expect(
+      handler().handle(message("charge.approved", { ...data, customerId: b.customerId })),
+    ).rejects.toThrow();
+    expect((await chargesOf(a.id)).map((charge) => charge.chargeId)).toContain(data.chargeId);
+    expect(await packagesOf(b.id)).toEqual([]);
+  });
+});
+
+describe("PaymentResultsHandler: suscripción", () => {
+  it("aplica estado, plan, intervalo y periodo", async () => {
+    const a = await workshop();
+    await handler().handle(
+      message(
+        "subscription.status",
+        statusData(a.customerId, { status: "in_grace", cancelAtPeriodEnd: true }),
+      ),
+    );
+
+    const plan = await repo(Plan).findOneByOrFail({ key: "crecimiento" });
+    expect(await subscriptionOf(a.id)).toMatchObject({
+      status: "past_due",
+      planId: plan.id,
+      billingInterval: "year",
+      currentPeriodEnd: new Date("2027-01-28T00:00:00.000Z"),
+      cancelAtPeriodEnd: true,
+      statusVersion: new Date("2026-06-01T10:00:00.000Z"),
+    });
+  });
+
+  it("subscription.status viejo no pisa uno nuevo", async () => {
+    const a = await workshop();
+    await handler().handle(
+      message("subscription.status", statusData(a.customerId), "2026-06-02T00:00:00.000Z"),
+    );
+
+    await handler().handle(
+      message(
+        "subscription.status",
+        statusData(a.customerId, { status: "expired", planCode: "basico-month" }),
+        "2026-06-01T00:00:00.000Z",
+      ),
+    );
+
+    expect(await subscriptionOf(a.id)).toMatchObject({
+      status: "active",
+      billingInterval: "year",
+      statusVersion: new Date("2026-06-02T00:00:00.000Z"),
+    });
+  });
+
+  it("un planCode desconocido lanza sin aplicar", async () => {
+    const a = await workshop();
+    const event = message(
+      "subscription.status",
+      statusData(a.customerId, { planCode: "oro-month" }),
+    );
+    await expect(handler().handle(event)).rejects.toThrow("planCode");
+    expect((await subscriptionOf(a.id)).statusVersion).toBeNull();
+  });
+});
+
+describe("PaymentResultsHandler: solicitudes", () => {
+  it("request.registered de customer encola el subscription.create pendiente", async () => {
+    const trialEndsAt = new Date(Date.now() + 86_400_000);
+    const a = await workshop({
+      customerId: null,
+      pendingPlanCode: "basico-month",
+      pendingTrialEndsAt: trialEndsAt,
+    });
+    const b = await workshop({ customerId: null, pendingPlanCode: "cadena-year" });
+    const request = await sentRequest(a.id, "customer.create");
+    const customerId = randomUUID();
+
+    await handler().handle(customerRegistered(request.messageId, a.publicId, customerId));
+    await handler().handle(customerRegistered(request.messageId, a.publicId, customerId));
+
+    expect(await accountOf(a.id)).toMatchObject({
+      customerId,
+      pendingPlanCode: null,
+      pendingTrialEndsAt: null,
+    });
+    const [resolved, queued, ...rest] = await outboxOf(a.id);
+    expect(rest).toEqual([]);
+    expect(resolved).toMatchObject({ status: "sent", lastError: null });
+    expect(resolved.resolvedAt).toBeInstanceOf(Date);
+    expect(queued).toMatchObject({ target: "payments", type: "subscription.create" });
+    expect(queued.idempotencyKey).toMatch(new RegExp(`^subscription:${a.publicId}:[0-9a-f-]{36}$`));
+    expect(queued.payload).toEqual({
+      customerId,
+      planCode: "basico-month",
+      trialEndsAt: trialEndsAt.toISOString(),
+    });
+    expect(await outboxOf(b.id)).toEqual([]);
+    expect((await accountOf(b.id)).pendingPlanCode).toBe("cadena-year");
+  });
+
+  it("sin cuenta previa la crea, y omite una prueba ya vencida", async () => {
+    const id = `${base}${next++}`;
+    await ensureFixtureTenant(AppDataSource.manager, id);
+    const { publicId } = await repo(Tenant).findOneByOrFail({ id });
+    const customerId = randomUUID();
+    await handler().handle(customerRegistered(randomUUID(), publicId, customerId));
+    expect(await accountOf(id)).toMatchObject({ customerId });
+    expect(await outboxOf(id)).toEqual([]);
+
+    const b = await workshop({
+      customerId: null,
+      pendingPlanCode: "basico-month",
+      pendingTrialEndsAt: new Date("2020-01-01T00:00:00Z"),
+    });
+    const other = randomUUID();
+    await handler().handle(customerRegistered(randomUUID(), b.publicId, other));
+    expect((await outboxOf(b.id))[0].payload).toEqual({
+      customerId: other,
+      planCode: "basico-month",
+    });
+  });
+
+  it("request.registered de subscription guarda subscription_id", async () => {
+    const a = await workshop();
+    const request = await sentRequest(a.id, "subscription.create");
+    const subscriptionId = randomUUID();
+
+    await handler().handle(
+      message("request.registered", {
+        requestId: request.messageId,
+        repeated: false,
+        resourceType: "subscription",
+        resource: { id: subscriptionId, customerId: a.customerId },
+      }),
+    );
+
+    expect((await accountOf(a.id)).subscriptionId).toBe(subscriptionId);
+    expect((await outboxOf(a.id))[0].resolvedAt).toBeInstanceOf(Date);
+  });
+
+  it.each(["INVALID_REQUEST", "IDEMPOTENCY_CONFLICT"])(
+    "request.invalid %s marca la fila failed",
+    async (code) => {
+      const a = await workshop();
+      const request = await sentRequest(a.id, "customer.create");
+      const warned = vi.spyOn(logger, "warn");
+      const errors = vi.spyOn(logger, "error");
+
+      await handler().handle(
+        message("request.invalid", {
+          requestId: request.messageId,
+          requestType: "customer.create",
+          idempotencyKey: request.idempotencyKey,
+          code,
+          message: "texto",
+        }),
+      );
+
+      const [row] = await outboxOf(a.id);
+      expect(row).toMatchObject({ status: "failed", lastError: code });
+      expect(row.resolvedAt).toBeInstanceOf(Date);
+      expect(code === "IDEMPOTENCY_CONFLICT" ? warned : errors).toHaveBeenCalled();
+      warned.mockRestore();
+      errors.mockRestore();
+    },
+  );
+
+  it("request.invalid sin requestId e ignorar un tipo desconocido no lanzan", async () => {
+    await handler().handle(
+      message("request.invalid", {
+        requestId: null,
+        requestType: null,
+        idempotencyKey: null,
+        code: "INVALID_REQUEST",
+      }),
+    );
+    await handler().handle(message("otro.tipo", {}));
+  });
+});

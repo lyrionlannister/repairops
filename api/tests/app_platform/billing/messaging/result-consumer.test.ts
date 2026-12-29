@@ -7,14 +7,15 @@ vi.mock("../../../../src/app_platform/billing/messaging/pause.js", () => ({ paus
 /** Los archivos de prueba comparten módulos ya cargados: sin reiniciarlos el mock no aplica. */
 vi.resetModules();
 const { logger } = await import("../../../../src/core/logging/logger.js");
-const { deliver } = await import(
-  "../../../../src/app_platform/billing/messaging/result-consumer.js"
-);
+const { deliver } =
+  await import("../../../../src/app_platform/billing/messaging/result-consumer.js");
 
 const channel = { ack: vi.fn(), nack: vi.fn() };
-const message = (id: string) =>
+const message = (id: string, version: number | undefined = 1) =>
   ({
-    content: Buffer.from(JSON.stringify({ id, type: "charge.approved", data: { secret: "x" } })),
+    content: Buffer.from(
+      JSON.stringify({ version, id, type: "charge.approved", data: { secret: "x" } }),
+    ),
   }) as ConsumeMessage;
 
 const failures = new Map<string, number>();
@@ -61,5 +62,28 @@ describe("deliver", () => {
     await run("a", fail);
     expect(waits()).toEqual([2000, 4000, 2000, 2000]);
     expect(channel.ack).toHaveBeenCalledTimes(1);
+  });
+
+  it("no atiende ni confirma una versión de sobre desconocida", async () => {
+    const warned = vi.spyOn(logger, "warn");
+    const handler = vi.fn().mockResolvedValue(undefined);
+    for (const [id, version] of [
+      ["v2", 2],
+      ["sin-version", 0],
+    ] as const) {
+      await deliver(
+        channel as unknown as Channel,
+        message(id, version),
+        "q",
+        handler,
+        new AbortController().signal,
+        failures,
+      );
+    }
+    expect(handler).not.toHaveBeenCalled();
+    expect(channel.ack).not.toHaveBeenCalled();
+    expect(channel.nack).toHaveBeenCalledTimes(2);
+    expect(waits()).toEqual([2000, 2000]);
+    expect(warned).toHaveBeenCalledTimes(2);
   });
 });

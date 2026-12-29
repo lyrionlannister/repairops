@@ -6,6 +6,7 @@ import { pause } from "./pause.js";
 const FIRST_REQUEUE_DELAY_MS = 2000;
 const MAX_REQUEUE_DELAY_MS = 60_000;
 const FAILURES_BEFORE_ERROR = 5;
+const ENVELOPE_VERSION = 1;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -19,9 +20,10 @@ function parseInbound(content: Buffer): InboundMessage | null {
     return null;
   }
   if (!isRecord(body)) return null;
-  const { id, type, occurredAt, data } = body;
+  const { version, id, type, occurredAt, data } = body;
   if (typeof id !== "string" || !id || typeof type !== "string" || !type) return null;
   return {
+    version: typeof version === "number" ? version : 0,
     messageId: id,
     type,
     occurredAt: typeof occurredAt === "string" ? occurredAt : "",
@@ -41,8 +43,9 @@ function settle(action: () => void): void {
 /**
  * Entrega un mensaje al handler y lo confirma cuando este resuelve. Si lanza, lo devuelve a
  * la cola tras una espera que se duplica con cada fallo del mismo mensaje, de 2 a 60 s;
- * desde el quinto fallo se registra como error. Nunca descarta un mensaje válido. Un cuerpo inválido se confirma sin atenderlo, para que no bloquee la
- * cola. El log nunca incluye el cuerpo.
+ * desde el quinto fallo se registra como error. Nunca descarta un mensaje válido. Un sobre de
+ * versión distinta de 1 falla igual, sin llegar al handler. Un cuerpo inválido se confirma sin
+ * atenderlo, para que no bloquee la cola. El log nunca incluye el cuerpo.
  *
  * @param failures Fallos seguidos por `messageId`; se borra al confirmar el mensaje.
  * @param stop Abortada, el mensaje fallido queda sin confirmar y el broker lo reentrega.
@@ -62,6 +65,9 @@ export async function deliver(
     return;
   }
   try {
+    if (inbound.version !== ENVELOPE_VERSION) {
+      throw new Error("Versión de sobre desconocida");
+    }
     await handler(inbound);
     failures.delete(inbound.messageId);
     settle(() => channel.ack(message));

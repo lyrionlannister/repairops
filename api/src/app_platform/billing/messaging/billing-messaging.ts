@@ -1,6 +1,9 @@
 import { singleton } from "tsyringe";
 import { billingEnv } from "../../../core/config/env.js";
+import type { PaymentResultsHandler } from "../services/payment-results.handler.js";
 import { AmqpConnection } from "./amqp-connection.js";
+
+const PAYMENT_RESULTS_QUEUE = "payments.results.repairops";
 
 /** Las conexiones con los vhosts de pagos, facturación y catálogo. */
 @singleton()
@@ -15,6 +18,11 @@ export class BillingMessaging {
     this.payments = new AmqpConnection(env.paymentsRabbitUrl, "payments");
     this.invoicing = new AmqpConnection(env.invoicingRabbitUrl, "invoicing");
     this.catalog = new AmqpConnection(env.catalogRabbitUrl, "catalog");
+  }
+
+  /** Aplica los resultados de pagos, en segundo plano hasta `close`. */
+  consumePaymentResults(handler: PaymentResultsHandler): void {
+    this.payments.consume(PAYMENT_RESULTS_QUEUE, (message) => handler.handle(message));
   }
 
   async close(): Promise<void> {

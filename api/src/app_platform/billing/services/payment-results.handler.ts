@@ -1,0 +1,197 @@
+import { randomUUID } from "node:crypto";
+import { inject, singleton } from "tsyringe";
+import type { Repository } from "typeorm";
+import { hashPayload } from "../../../core/database/run-idempotent.js";
+import { runInTransaction } from "../../../core/database/transaction-context.js";
+import { repositoryToken } from "../../../core/di/repository-token.js";
+import { logger } from "../../../core/logging/logger.js";
+import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
+import { runWithTenant } from "../../../core/tenancy/tenant-context.js";
+import { BillingAccountDao } from "../daos/billing-account.dao.js";
+import { BillingInboxDao } from "../daos/billing-inbox.dao.js";
+import { BillingOutboxDao } from "../daos/billing-outbox.dao.js";
+import { PlanDao } from "../daos/plan.dao.js";
+import { SubscriptionDao } from "../daos/subscription.dao.js";
+import type { BillingAccount } from "../entities/billing-account.entity.js";
+import type { InboundMessage } from "../messaging/messaging.types.js";
+import {
+  instant,
+  InvalidResultError,
+  parseCharge,
+  parseInvalidRequest,
+  parseRegistered,
+  parseSubscriptionStatus,
+  type ChargeResultType,
+  type RegisteredResult,
+} from "../messaging/payment-results.parsers.js";
+import { ChargeResultService } from "./charge-result.service.js";
+
+/** Aplica a las tablas de cobro lo que responde e informa el servicio de pagos. */
+@singleton()
+export class PaymentResultsHandler {
+  constructor(
+    private inbox: BillingInboxDao,
+    private outbox: BillingOutboxDao,
+    private accounts: BillingAccountDao,
+    private subscriptions: SubscriptionDao,
+    private plans: PlanDao,
+    @inject(repositoryToken(Tenant)) private tenants: Repository<Tenant>,
+    private chargeResults: ChargeResultService,
+  ) {}
+
+  /**
+   * Todo el efecto de un mensaje va en una transacción junto con su marca de recibido: un
+   * `messageId` repetido no hace nada, y si algo falla no queda nada. Un tipo desconocido se
+   * ignora.
+   *
+   * @throws {InvalidResultError} Si el contenido no cumple el contrato.
+   */
+  async handle(message: InboundMessage): Promise<void> {
+    try {
+      await runInTransaction(async () => {
+        if (!(await this.inbox.claim(message.messageId, "payments", message.type))) return;
+        await this.dispatch(message);
+      });
+    } catch (error) {
+      if (error instanceof InvalidResultError) {
+        logger.error("Resultado de pagos sin aplicar", {
+          messageId: message.messageId,
+          type: message.type,
+          field: error.field,
+        });
+      }
+      throw error;
+    }
+  }
+
+  private async dispatch(message: InboundMessage): Promise<void> {
+    switch (message.type) {
+      case "request.registered":
+        return this.registered(message);
+      case "request.invalid":
+        return this.invalid(message);
+      case "subscription.status":
+        return this.subscriptionStatus(message);
+      case "charge.approved":
+      case "charge.failed":
+      case "charge.expired":
+      case "charge.payment_required":
+        return this.charge(message.type, message);
+      default:
+        logger.debug("Resultado de pagos ignorado", { type: message.type });
+    }
+  }
+
+  private async registered(message: InboundMessage): Promise<void> {
+    const result = parseRegistered(message.data);
+    await this.outbox.resolveAcrossTenants("payments", result.requestId, { status: "sent" });
+    if (result.resourceType === "customer") await this.customerRegistered(message, result);
+    if (result.resourceType === "subscription") {
+      const account = await this.accountOf(message, result.customerId);
+      if (!account) return;
+      await runWithTenant(account.tenantId, () =>
+        this.accounts.update(account.id, { subscriptionId: result.subscriptionId }),
+      );
+    }
+  }
+
+  /** Guarda el cliente y, si había un plan esperándolo, pide su suscripción. */
+  private async customerRegistered(
+    message: InboundMessage,
+    { customerId, tenantPublicId }: Extract<RegisteredResult, { resourceType: "customer" }>,
+  ): Promise<void> {
+    const tenant = await this.tenants.findOneBy({ publicId: tenantPublicId });
+    if (!tenant) {
+      this.discard(message);
+      return;
+    }
+    await runWithTenant(tenant.id, async () => {
+      const account = await this.accounts.lockOrCreate();
+      await this.accounts.update(account.id, {
+        customerId,
+        pendingPlanCode: null,
+        pendingTrialEndsAt: null,
+      });
+      if (account.pendingPlanCode) {
+        await this.requestSubscription(tenantPublicId, customerId, account);
+      }
+    });
+  }
+
+  /** Pagos rechaza una prueba ya vencida, así que solo viaja si aún está por cumplirse. */
+  private async requestSubscription(
+    tenantPublicId: string,
+    customerId: string,
+    { pendingPlanCode, pendingTrialEndsAt }: BillingAccount,
+  ): Promise<void> {
+    const payload = {
+      customerId,
+      planCode: pendingPlanCode,
+      ...(pendingTrialEndsAt && pendingTrialEndsAt > new Date()
+        ? { trialEndsAt: pendingTrialEndsAt.toISOString() }
+        : {}),
+    };
+    await this.outbox.enqueue({
+      target: "payments",
+      type: "subscription.create",
+      idempotencyKey: `subscription:${tenantPublicId}:${randomUUID()}`,
+      payload,
+      requestHash: hashPayload(payload),
+    });
+  }
+
+  /** `IDEMPOTENCY_CONFLICT` indica que pagos ya tenía esa clave con otro contenido. */
+  private async invalid(message: InboundMessage): Promise<void> {
+    const { requestId, code } = parseInvalidRequest(message.data);
+    logger[code === "IDEMPOTENCY_CONFLICT" ? "warn" : "error"]("Pagos rechazó una solicitud", {
+      messageId: message.messageId,
+      requestId,
+      code,
+    });
+    if (!requestId) return;
+    await this.outbox.resolveAcrossTenants("payments", requestId, { status: "failed", code });
+  }
+
+  /** Un estado igual de viejo o más que el aplicado no cambia nada. */
+  private async subscriptionStatus(message: InboundMessage): Promise<void> {
+    const result = parseSubscriptionStatus(message.data);
+    const occurredAt = instant(message.occurredAt, "occurredAt");
+    const account = await this.accountOf(message, result.customerId);
+    if (!account) return;
+    await runWithTenant(account.tenantId, async () => {
+      const subscription = await this.subscriptions.lockCurrent();
+      if (!subscription) throw new Error("El taller no tiene suscripción");
+      if (subscription.statusVersion && occurredAt <= subscription.statusVersion) return;
+      const plan = await this.plans.findByKey(result.planKey);
+      if (!plan) throw new Error("El plan del resultado no existe");
+      await this.subscriptions.update(subscription.id, {
+        status: result.status,
+        planId: plan.id,
+        billingInterval: result.billingInterval,
+        currentPeriodEnd: result.periodEndsAt,
+        cancelAtPeriodEnd: result.cancelAtPeriodEnd,
+        statusVersion: occurredAt,
+      });
+    });
+  }
+
+  private async charge(type: ChargeResultType, message: InboundMessage): Promise<void> {
+    const result = parseCharge(type, message.occurredAt, message.data);
+    const account = await this.accountOf(message, result.customerId);
+    if (!account) return;
+    await runWithTenant(account.tenantId, () => this.chargeResults.apply(result));
+  }
+
+  private async accountOf(
+    message: InboundMessage,
+    customerId: string,
+  ): Promise<BillingAccount | null> {
+    const account = await this.accounts.findByCustomerIdAcrossTenants(customerId);
+    if (!account) this.discard(message);
+    return account;
+  }
+
+  private discard({ messageId, type }: InboundMessage): void {
+    logger.warn("Resultado de un cliente desconocido, se descarta", { messageId, type });
+  }
+}

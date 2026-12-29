@@ -1,5 +1,7 @@
 /** Sobre de un mensaje recibido de pagos, facturación o el catálogo. */
 export interface InboundMessage {
+  /** Versión mayor del sobre; 0 si no la trae. Solo se atiende la 1. */
+  version: number;
   /** `id` del sobre: estable entre entregas repetidas del mismo mensaje. */
   messageId: string;
   type: string;
