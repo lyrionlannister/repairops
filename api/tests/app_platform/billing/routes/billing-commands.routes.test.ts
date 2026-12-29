@@ -339,22 +339,26 @@ describe("comandos de cobro", () => {
     expect(await outboxOf(shop.id)).toHaveLength(1);
   });
 
-  it("un subscription.create enviado sin respuesta hace más de 15 minutos no bloquea", async () => {
+  it("un subscription.create sin respuesta sigue bloqueando pasados 15 minutos y se avisa", async () => {
     const shop = await workshop();
     const age = (minutes: number) =>
       repo(BillingOutbox).update(
         { tenantId: shop.id },
         { status: "sent", createdAt: new Date(Date.now() - minutes * 60_000) },
       );
+    const warn = vi.spyOn(logger, "warn");
+    const lost = () => warn.mock.calls.filter(([text]) => String(text).includes("sin respuesta"));
     await select(shop).expect(202);
+
     await age(14);
     expect((await select(shop, "cadena")).body.code).toBe("SUBSCRIPTION_IN_PROGRESS");
+    expect(lost()).toHaveLength(0);
 
     await age(16);
-    const warn = vi.spyOn(logger, "warn");
-    await select(shop, "cadena").expect(202);
-    expect(await outboxOf(shop.id)).toHaveLength(2);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("sin respuesta"), expect.anything());
+    expect((await select(shop, "cadena")).body.code).toBe("SUBSCRIPTION_IN_PROGRESS");
+    const [message, ...rest] = await outboxOf(shop.id);
+    expect(rest).toHaveLength(0);
+    expect(lost()).toEqual([[expect.any(String), { messageIds: [message.messageId] }]]);
     warn.mockRestore();
   });
 

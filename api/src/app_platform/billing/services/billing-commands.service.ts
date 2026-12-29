@@ -31,7 +31,7 @@ export type ExtraKind = "user" | "branch";
 type Operation =
   "select-plan" | "select-plan-pay" | "pay" | "cancel" | "resume" | "package" | "extra";
 
-/** Pasado este tiempo sin respuesta, un alta ya enviada se da por perdida. */
+/** Pasado este tiempo sin respuesta, un alta ya enviada se avisa en el registro. */
 const LOST_AFTER_MS = 15 * 60_000;
 
 /** Rechazos de pagos que describen un choque con el estado actual; el resto son datos no válidos. */
@@ -313,21 +313,24 @@ export class BillingCommandsService {
   }
 
   /**
-   * Un alta enviada hace más de 15 minutos y sin respuesta no bloquea.
+   * Un alta sin respuesta bloquea otra sin importar su edad: pagos admite una segunda
+   * suscripción de otro plan y no ofrece listar las de un cliente. Pasados 15 minutos se
+   * avisa con el `message_id`, para republicarla con la misma clave.
    *
    * @throws {BusinessError} 409 `SUBSCRIPTION_IN_PROGRESS`.
    */
   private async assertNoSubscriptionInFlight(now = Date.now()): Promise<void> {
     const rows = await this.outbox.findUnresolved("payments", "subscription.create");
+    if (rows.length === 0) return;
     const lost = rows.filter(
       ({ status, createdAt }) => status === "sent" && now - createdAt.getTime() > LOST_AFTER_MS,
     );
-    if (lost.length < rows.length) throw this.inProgress();
     if (lost.length > 0) {
-      logger.warn("[cobro] Alta de suscripción sin respuesta de pagos, se ignora", {
+      logger.warn("[cobro] Alta de suscripción sin respuesta de pagos", {
         messageIds: lost.map(({ messageId }) => messageId),
       });
     }
+    throw this.inProgress();
   }
 
   private async enqueuePay(
