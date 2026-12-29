@@ -13,6 +13,7 @@
     "start": "node dist/index.js",
     "test": "tsc --noEmit",
     "test:unit": "vitest run",
+    "test:rabbit": "vitest run --config vitest.rabbit.config.ts",
     "test:arch": "depcruise src --config .dependency-cruiser.cjs",
     "lint": "eslint src tests",
     "migration:generate": "tsx ./node_modules/typeorm/cli.js migration:generate -d src/core/config/migration-data-source.ts",
@@ -30,6 +31,7 @@
   "packageManager": "pnpm@12.21.0",
   "dependencies": {
     "@react-pdf/renderer": "^4.9.0",
+    "amqplib": "^2.4.5",
     "bcryptjs": "^3.0.3",
     "bullmq": "^6.7.8",
     "class-transformer": "^0.5.1",
@@ -58,6 +60,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@swc/core": "^1.16.22",
+    "@types/amqplib": "^2.2.1",
     "@types/bcryptjs": "^3.0.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
