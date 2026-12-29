@@ -131,6 +131,6 @@ export class PaymentsClient {
       throw new PaymentsApiError(status, detail.code, typeof message === "string" ? message : undefined);
     }
     logger.error("[pagos] Servicio no disponible", detail);
-    throw new PaymentsUnavailableError(failure);
+    throw new PaymentsUnavailableError(status === undefined ? failure : undefined);
   }
 }

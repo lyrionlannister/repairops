@@ -186,6 +186,14 @@ describe("PaymentsClient: errores", () => {
     expect(`${first}${second}`).not.toContain("detalle interno");
   });
 
+  it.each([200, 503])("un %i que no es JSON no adjunta el error de lectura como cause", async (status) => {
+    fetchMock.mockResolvedValue(new Response("<html>detalle interno", { status }));
+    const error = await client.getSubscription(SUBSCRIPTION).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PaymentsUnavailableError);
+    expect((error as Error).cause).toBeUndefined();
+    expect(String(logError.mock.calls[0]?.[0])).toContain('"error":"SyntaxError"');
+  });
+
   it("registra ruta, estado, código y requestId, sin clave, token ni mensaje", async () => {
     fetchMock.mockResolvedValue(
       Response.json(
