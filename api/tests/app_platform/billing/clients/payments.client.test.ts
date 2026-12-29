@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { PaymentsClient } from "../../../../src/app_platform/billing/clients/payments.client.js";
 import { PaymentsApiError } from "../../../../src/app_platform/billing/errors/payments-api.error.js";
 import { PaymentsUnavailableError } from "../../../../src/app_platform/billing/errors/payments-unavailable.error.js";
@@ -12,6 +12,8 @@ const METHOD = "0b7f3c1e-2222-4a2b-9c3d-000000000002";
 const SUBSCRIPTION = "0b7f3c1e-3333-4a2b-9c3d-000000000003";
 const BASE = "http://payments.test";
 const CARD = { type: "CARD", token: "tok_secreto_123" };
+let warn: MockInstance<typeof console.warn>;
+let logError: MockInstance<typeof console.error>;
 
 beforeEach(() => {
   for (const name of [
@@ -26,6 +28,8 @@ beforeEach(() => {
   vi.stubEnv("PAYMENTS_API_URL", `${BASE}/`);
   vi.stubEnv("PAYMENTS_API_KEY", "clave-de-prueba");
   vi.stubGlobal("fetch", fetchMock);
+  warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  logError = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -45,11 +49,11 @@ describe("PaymentsClient: llamadas", () => {
     [
       "preparePaymentMethod",
       () => client.preparePaymentMethod(CUSTOMER),
-      { type: "hosted_page", data: { url: "https://x" } },
+      { type: "hosted_page", gateway: "stripe", environment: "test", data: { url: "https://x" } },
       "POST",
       `/v1/customers/${CUSTOMER}/payment-method/prepare`,
       {},
-      { type: "hosted_page", data: { url: "https://x" } },
+      { type: "hosted_page", gateway: "stripe", environment: "test", data: { url: "https://x" } },
     ],
     [
       "registerPaymentMethod",
@@ -149,6 +153,7 @@ describe("PaymentsClient: errores", () => {
     ["un fallo de red", () => Promise.reject(new TypeError("fetch failed"))],
     ["un 503", () => Promise.resolve(Response.json({ code: "GATEWAY_NOT_AVAILABLE" }, { status: 503 }))],
     ["un 2xx que no es JSON", () => Promise.resolve(new Response("<html>"))],
+    ["un 2xx con una lista en vez de un objeto", () => Promise.resolve(Response.json([]))],
     ["una lista ausente", () => Promise.resolve(Response.json({}))],
   ])("%s lanza PaymentsUnavailableError (503)", async (_name, reply) => {
     fetchMock.mockImplementation(reply);
@@ -157,8 +162,31 @@ describe("PaymentsClient: errores", () => {
     expect(error).toMatchObject({ status: 503, errorCode: "PAYMENTS_UNAVAILABLE" });
   });
 
+  it("un 2xx con una lista donde va un objeto no se devuelve", async () => {
+    fetchMock.mockResolvedValue(Response.json([{ id: SUBSCRIPTION }]));
+    await expect(client.getSubscription(SUBSCRIPTION)).rejects.toBeInstanceOf(
+      PaymentsUnavailableError,
+    );
+  });
+
+  it("el registro distingue un timeout de un fallo de red, sin el mensaje", async () => {
+    const timeout = new DOMException("detalle interno", "TimeoutError");
+    const network = new TypeError("detalle interno", {
+      cause: Object.assign(new Error("detalle interno"), { code: "ECONNREFUSED" }),
+    });
+    for (const failure of [timeout, network]) {
+      fetchMock.mockRejectedValueOnce(failure);
+      const error = await client.getSubscription(SUBSCRIPTION).catch((e: unknown) => e);
+      expect((error as Error).cause).toBe(failure);
+    }
+    const [first, second] = logError.mock.calls.map(([line]) => String(line));
+    expect(first).toContain('"error":"TimeoutError"');
+    expect(second).toContain('"error":"TypeError"');
+    expect(second).toContain('"causeCode":"ECONNREFUSED"');
+    expect(`${first}${second}`).not.toContain("detalle interno");
+  });
+
   it("registra ruta, estado, código y requestId, sin clave, token ni mensaje", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     fetchMock.mockResolvedValue(
       Response.json(
         { code: "PAYMENT_METHOD_DECLINED", message: "detalle tok_secreto_123", requestId: "r9" },

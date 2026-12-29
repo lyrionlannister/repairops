@@ -25,13 +25,24 @@ function list<T>(value: unknown): T[] {
   return value as T[];
 }
 
+/** Nombre y código de un fallo, sin su mensaje, que puede repetir datos de la respuesta. */
+function describeFailure(error: unknown): { error?: string; causeCode?: string } {
+  const { name, cause } = (error ?? {}) as { name?: unknown; cause?: { code?: unknown } };
+  const code = cause?.code;
+  return {
+    error: typeof name === "string" ? name : undefined,
+    causeCode: typeof code === "string" ? code : undefined,
+  };
+}
+
 /**
  * Llamadas HTTP a pagos para lo que el navegador necesita en el momento:
  * registrar un método y consultar. Las órdenes viajan por RabbitMQ.
  *
  * Cada llamada autentica con `X-Api-Key`, espera 10 s como máximo y no sigue
  * redirecciones, para no enviar la clave a otro origen. El registro lleva solo
- * ruta, estado, `code` y `requestId`: nunca la clave ni el cuerpo.
+ * ruta, estado, `code`, `requestId` y, si la llamada lanza, el nombre y el código del
+ * error: nunca su mensaje, la clave ni el cuerpo.
  *
  * @throws {PaymentsApiError} Si pagos responde 4xx o un id no es UUID.
  * @throws {PaymentsUnavailableError} Si falla la red, pasan 10 s, pagos responde
@@ -85,6 +96,7 @@ export class PaymentsClient {
     let status: number | undefined;
     let ok = false;
     let reply: unknown;
+    let failure: unknown;
     try {
       const response = await fetch(`${paymentsApiUrl.replace(/\/+$/, "")}${path}`, {
         method,
@@ -99,11 +111,11 @@ export class PaymentsClient {
       });
       ({ status, ok } = response);
       reply = await response.json();
-    } catch {
-      reply = undefined;
+    } catch (error) {
+      failure = error;
     }
 
-    const answer = typeof reply === "object" && reply !== null ? reply : undefined;
+    const answer = typeof reply === "object" && reply !== null && !Array.isArray(reply) ? reply : undefined;
     if (ok && answer) return answer as T;
 
     const { code, message, requestId } = (answer ?? {}) as Record<string, unknown>;
@@ -112,12 +124,13 @@ export class PaymentsClient {
       status,
       code: typeof code === "string" ? code : "UNKNOWN",
       paymentsRequestId: typeof requestId === "string" ? requestId : undefined,
+      ...describeFailure(failure),
     };
     if (status !== undefined && status >= 400 && status < 500) {
       logger.warn("[pagos] Petición rechazada", detail);
       throw new PaymentsApiError(status, detail.code, typeof message === "string" ? message : undefined);
     }
     logger.error("[pagos] Servicio no disponible", detail);
-    throw new PaymentsUnavailableError();
+    throw new PaymentsUnavailableError(failure);
   }
 }

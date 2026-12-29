@@ -3,6 +3,9 @@
 /** Lo que la pantalla necesita para registrar un método; `data` lo define la pasarela. */
 export interface PaymentMethodPreparation {
   type: "browser_tokenization" | "hosted_page";
+  gateway: string;
+  /** Entorno de la pasarela, como el de pruebas o el de producción. */
+  environment: string;
   data: Record<string, unknown>;
 }
 
