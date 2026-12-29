@@ -26,10 +26,11 @@ import {
 
 const VISIBLE_IDENTIFICATION_CHARS = 4;
 
-const mask = (identification: string): string =>
-  identification
-    .slice(-VISIBLE_IDENTIFICATION_CHARS)
-    .padStart(identification.length, "*");
+/** Deja a la vista los últimos 4 caracteres como máximo, y nunca más de la mitad. */
+const mask = (identification: string): string => {
+  const visible = Math.min(VISIBLE_IDENTIFICATION_CHARS, Math.floor(identification.length / 2));
+  return identification.slice(identification.length - visible).padStart(identification.length, "*");
+};
 
 /** Datos del taller como receptor de sus facturas, y su alta como cliente en pagos. */
 @singleton()
@@ -66,7 +67,7 @@ export class FiscalProfileService {
   /**
    * Guarda el perfil del taller activo, que la entrada ya cumple según {@link inputType}. En la
    * misma transacción, mientras el taller no tenga cliente en pagos, deja encolado un único
-   * `customer.create`; uno que haya fallado se reencola con los datos nuevos.
+   * `customer.create`; si aún no se envió o había fallado, pasa a llevar los datos nuevos.
    *
    * @throws {FiscalCountryUnsupportedError}
    */
@@ -132,13 +133,14 @@ export class FiscalProfileService {
       country: profile.country,
       taxIdentification: profile.identification,
     };
-    const queued = await this.outbox.enqueue({
+    const idempotencyKey = `customer:${tenantPublicId}`;
+    await this.outbox.enqueue({
       target: "payments",
       type: "customer.create",
-      idempotencyKey: `customer:${tenantPublicId}`,
+      idempotencyKey,
       payload,
       requestHash: hashPayload({ productReference: tenantPublicId }),
     });
-    if (queued.status === "failed") await this.outbox.requeueFailed(queued.id, payload);
+    await this.outbox.replaceUnsent("payments", idempotencyKey, payload);
   }
 }

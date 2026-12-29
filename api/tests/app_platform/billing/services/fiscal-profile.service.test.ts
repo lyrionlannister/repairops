@@ -108,13 +108,46 @@ describe("FiscalProfileService.save", () => {
     });
     expect(queued[0].payload).toEqual({
       productReference: publicId,
-      name: co.legalName,
+      name: "Nombre corregido",
       email: co.email,
       country: "CO",
       taxIdentification: co.identification,
     });
     const stored = await runWithTenant(id, () => service().find());
     expect(stored?.legalName).toBe("Nombre corregido");
+  });
+
+  it("corregir con el alta pendiente reemplaza el contenido y conserva el mensaje", async () => {
+    const { id } = await coTenant();
+    await runWithTenant(id, () => service().save(co));
+    const [first] = await rows(id);
+    await AppDataSource.getRepository(BillingOutbox).update(first.id, {
+      attempts: 2,
+      lastError: "Sin confirmación del broker",
+    });
+
+    await runWithTenant(id, () => service().save({ ...co, email: "otro@example.com" }));
+
+    const queued = await rows(id);
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({
+      status: "pending",
+      messageId: first.messageId,
+      attempts: 2,
+      lastError: "Sin confirmación del broker",
+    });
+    expect(queued[0].payload).toMatchObject({ email: "otro@example.com" });
+  });
+
+  it("con el alta ya enviada no cambia el mensaje", async () => {
+    const { id } = await coTenant();
+    await runWithTenant(id, () => service().save(co));
+    const [first] = await rows(id);
+    await AppDataSource.getRepository(BillingOutbox).update(first.id, { status: "sent" });
+
+    await runWithTenant(id, () => service().save({ ...co, email: "otro@example.com" }));
+
+    expect((await rows(id))[0]).toMatchObject({ status: "sent", payload: { email: co.email } });
   });
 
   it("dos guardados simultáneos dejan un perfil y un customer.create", async () => {
@@ -153,7 +186,7 @@ describe("FiscalProfileService.save", () => {
       resolvedAt: null,
       idempotencyKey: failed.idempotencyKey,
     });
-    expect(queued[0].messageId).not.toBe(failed.messageId);
+    expect(queued[0].messageId).toBe(failed.messageId);
     expect(queued[0].payload).toMatchObject({ email: "otro@example.com" });
   });
 
@@ -183,6 +216,13 @@ describe("FiscalProfileService.save", () => {
     });
     expect(JSON.stringify(entry)).not.toContain(co.identification);
     expect(JSON.stringify(entry)).not.toContain(co.email);
+  });
+
+  it("de una identificación corta no muestra más de la mitad", async () => {
+    const { id } = await coTenant();
+    await runWithTenant(id, () => service().save({ ...co, identification: "12345" }));
+    const [entry] = await AppDataSource.getRepository(AuditLog).findBy({ tenantId: id });
+    expect(entry.details).toMatchObject({ identification: "***45" });
   });
 
   it("un taller no lee ni pisa el perfil de otro", async () => {
@@ -220,12 +260,16 @@ describe("BillingOutboxDao para el perfil fiscal", () => {
     requestHash: "a".repeat(64),
   });
 
-  it("un taller no reencola el mensaje fallido de otro", async () => {
+  it("un taller no reemplaza el mensaje sin enviar de otro", async () => {
     const a = await coTenant();
     const b = await coTenant();
     const row = await runWithTenant(a.id, () => outbox.enqueue(message(`requeue:${a.publicId}`)));
+    const replace = () =>
+      outbox.replaceUnsent("payments", row.idempotencyKey, { ajeno: true });
+    await runWithTenant(b.id, replace);
+    expect((await rows(a.id))[0]).toMatchObject({ status: "pending", payload: {} });
     await AppDataSource.getRepository(BillingOutbox).update(row.id, { status: "failed" });
-    await runWithTenant(b.id, () => outbox.requeueFailed(row.id, { ajeno: true }));
+    await runWithTenant(b.id, replace);
     expect((await rows(a.id))[0]).toMatchObject({ status: "failed", payload: {} });
   });
 

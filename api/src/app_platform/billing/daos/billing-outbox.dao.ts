@@ -63,18 +63,33 @@ export class BillingOutboxDao extends TenantScopedDao<BillingOutbox> {
   }
 
   /**
-   * Devuelve a pendiente un mensaje `failed` del taller activo con un contenido nuevo y otro
-   * `message_id`. En cualquier otro estado no cambia nada.
+   * Cambia el contenido de un mensaje del taller activo que aún no se envió, conservando su
+   * `message_id`, en una sola sentencia. Uno `pending` mantiene sus intentos; uno `failed`
+   * vuelve a `pending` con los intentos en cero. Uno `sent` no cambia.
    */
-  async requeueFailed(id: string, payload: Record<string, unknown>): Promise<void> {
-    await this.repository.update({ id, tenantId: this.currentTenantId(), status: "failed" }, {
-      payload,
-      messageId: randomUUID(),
-      status: "pending",
-      attempts: 0,
-      lastError: null,
-      resolvedAt: null,
-    } as object);
+  async replaceUnsent(
+    target: OutboxTarget,
+    idempotencyKey: string,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
+    const ifFailed = (column: string, value: string) => () =>
+      `CASE WHEN "status" = 'failed' THEN ${value} ELSE "${column}" END`;
+    await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({
+        payload,
+        status: "pending",
+        attempts: ifFailed("attempts", "0"),
+        lastError: ifFailed("last_error", "NULL"),
+        resolvedAt: ifFailed("resolved_at", "NULL"),
+      } as object)
+      .where(
+        `"tenant_id" = :tenantId AND "target" = :target AND "idempotency_key" = :idempotencyKey`,
+        { tenantId: this.currentTenantId(), target, idempotencyKey },
+      )
+      .andWhere(`"status" IN ('pending', 'failed')`)
+      .execute();
   }
 
   /** Para resultados que citan el mensaje original y no traen taller. */
