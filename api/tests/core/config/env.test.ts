@@ -40,7 +40,7 @@ describe("billingEnv", () => {
     expect(billingEnv().catalogSnapshotMinutes).toBe(30);
   });
 
-  it.each(["abc", "0", "-5", "1.5"])("rechaza CATALOG_SNAPSHOT_MINUTES=%s", (value) => {
+  it.each(["abc", "0", "-5", "1.5", "1441"])("rechaza CATALOG_SNAPSHOT_MINUTES=%s", (value) => {
     vi.stubEnv("CATALOG_SNAPSHOT_MINUTES", value);
 
     expect(() => billingEnv()).toThrow("CATALOG_SNAPSHOT_MINUTES");

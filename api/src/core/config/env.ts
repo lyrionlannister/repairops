@@ -149,13 +149,13 @@ export interface BillingEnv {
  * Lee la configuración de cobro.
  *
  * @throws {Error} Si falta una variable obligatoria o
- * `CATALOG_SNAPSHOT_MINUTES` no es un entero positivo. El mensaje nombra la
+ * `CATALOG_SNAPSHOT_MINUTES` no es un entero entre 1 y 1440. El mensaje nombra la
  * variable.
  */
 export function billingEnv(): BillingEnv {
   const catalogSnapshotMinutes = optionalEnvNumber("CATALOG_SNAPSHOT_MINUTES", 15);
-  if (!Number.isInteger(catalogSnapshotMinutes) || catalogSnapshotMinutes <= 0) {
-    throw new Error("CATALOG_SNAPSHOT_MINUTES inválido: debe ser un entero positivo");
+  if (!Number.isInteger(catalogSnapshotMinutes) || catalogSnapshotMinutes <= 0 || catalogSnapshotMinutes > 1440) {
+    throw new Error("CATALOG_SNAPSHOT_MINUTES inválido: debe ser un entero entre 1 y 1440");
   }
   return {
     paymentsApiUrl: requiredEnv("PAYMENTS_API_URL"),
