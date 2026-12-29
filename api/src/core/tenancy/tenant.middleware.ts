@@ -79,7 +79,6 @@ const BLOCKING_STATUSES = new Set(["past_due", "canceled"]);
 const SUBSCRIPTION_RECOVERY_BASE_URLS = new Set([
   "/api/v1/auth",
   "/api/v1/billing",
-  "/api/v1/billing/wompi",
 ]);
 
 // A diferencia del bloqueo de suscripción, acá /billing NO es ruta de

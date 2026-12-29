@@ -28,6 +28,7 @@ const dao = {
   findPendingAcrossTenants: vi.fn(),
   markSentAcrossTenants: vi.fn(),
   recordFailureAcrossTenants: vi.fn(),
+  countBacklogAcrossTenants: vi.fn(),
 };
 const channel = { publish: vi.fn(), on: vi.fn(), once: vi.fn(), off: vi.fn() };
 const payments = { username: "repairops", confirmChannel: vi.fn() };
@@ -44,6 +45,7 @@ beforeEach(() => {
   dao.findPendingAcrossTenants.mockImplementation(async (target: string) =>
     target === "payments" ? [row("1"), row("2")] : [],
   );
+  dao.countBacklogAcrossTenants.mockResolvedValue([]);
   payments.confirmChannel.mockResolvedValue(channel);
   channel.publish.mockImplementation((...args: unknown[]) => {
     (args[4] as (error: Error | null) => void)(null);
@@ -150,7 +152,7 @@ describe("OutboxRelayService", () => {
     service.start();
     service.start();
     await vi.advanceTimersByTimeAsync(4000);
-    service.stop();
+    await service.stop();
     await vi.advanceTimersByTimeAsync(4000);
     expect(redis.set).toHaveBeenCalledTimes(2);
     expect(redis.set).toHaveBeenCalledWith(
@@ -163,5 +165,61 @@ describe("OutboxRelayService", () => {
     expect(dao.markSentAcrossTenants).toHaveBeenCalledTimes(2);
     expect(redis.eval).toHaveBeenCalledTimes(1);
     expect(redis.eval.mock.calls[0]?.[3]).toBe(redis.set.mock.calls[0]?.[1]);
+  });
+
+  it("avisa de filas fallidas o atrasadas como mucho cada 10 minutos", async () => {
+    vi.useFakeTimers();
+    redis.set.mockResolvedValue("OK");
+    dao.findPendingAcrossTenants.mockResolvedValue([]);
+    const backlog = [{ target: "payments", type: "charge.create", status: "failed", count: 2 }];
+    dao.countBacklogAcrossTenants.mockResolvedValue(backlog);
+    const logged = vi.spyOn(logger, "warn");
+    const startedAt = Date.now();
+    const service = relay();
+    service.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(dao.countBacklogAcrossTenants).toHaveBeenCalledWith(
+      new Date(startedAt + 2000 - 15 * 60_000),
+    );
+    expect(logged).toHaveBeenCalledWith(expect.any(String), { backlog });
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(logged).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(logged).toHaveBeenCalledTimes(2);
+    await service.stop();
+  });
+
+  it("sin atraso no avisa", async () => {
+    vi.useFakeTimers();
+    redis.set.mockResolvedValue("OK");
+    dao.findPendingAcrossTenants.mockResolvedValue([]);
+    const logged = vi.spyOn(logger, "warn");
+    const service = relay();
+    service.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    await service.stop();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it("stop espera la publicación en curso", async () => {
+    vi.useFakeTimers();
+    redis.set.mockResolvedValue("OK");
+    let confirm: () => void = () => undefined;
+    channel.publish.mockImplementation((...args: unknown[]) => {
+      confirm = () => (args[4] as (error: Error | null) => void)(null);
+    });
+    dao.findPendingAcrossTenants.mockImplementation(async (target: string) =>
+      target === "payments" ? [row("1")] : [],
+    );
+    const service = relay();
+    service.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    let stopped = false;
+    const stopping = Promise.resolve(service.stop()).then(() => (stopped = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stopped).toBe(false);
+    confirm();
+    await stopping;
+    expect(dao.markSentAcrossTenants).toHaveBeenCalledWith("1");
   });
 });

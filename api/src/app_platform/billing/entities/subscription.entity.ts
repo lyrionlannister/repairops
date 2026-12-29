@@ -38,7 +38,7 @@ export class Subscription extends BaseEntity {
   @JoinColumn({ name: "tenant_id", foreignKeyConstraintName: "FK_subscriptions_tenant" })
   tenant?: Tenant;
 
-  // null = onboarding: Customer de Stripe ya creado, plan todavía sin elegir.
+  /** Nulo mientras el taller no haya elegido plan. */
   @Column({ type: "bigint", nullable: true, name: "plan_id" })
   planId!: string | null;
 
@@ -65,8 +65,10 @@ export class Subscription extends BaseEntity {
   @Column({ type: "varchar", length: 255, nullable: true, name: "stripe_customer_id" })
   stripeCustomerId!: string | null;
 
-  // Subscription de Stripe del plan base -- la de extras es otra (ver abajo),
-  // siempre mensual aunque el plan sea anual (decisión del negocio).
+  /**
+   * Las columnas de identificadores de la pasarela anterior ya no se escriben. Un valor en la
+   * del plan indica que el taller ya usó su prueba.
+   */
   @Column({
     type: "varchar",
     length: 255,
@@ -85,7 +87,7 @@ export class Subscription extends BaseEntity {
   })
   stripeExtrasSubscriptionId!: string | null;
 
-  // null = plan platform (sin Stripe). 'month' | 'year'.
+  /** Nulo en el plan de plataforma y mientras no haya plan. */
   @Column({ type: "varchar", length: 10, nullable: true, name: "billing_interval" })
   billingInterval!: "month" | "year" | null;
 
@@ -95,13 +97,11 @@ export class Subscription extends BaseEntity {
   @Column({ type: "timestamp", nullable: true, name: "current_period_end" })
   currentPeriodEnd!: Date | null;
 
-  // Evidencia permanente de que el taller ya usó su trial con una pasarela
-  // que no lleva la cuenta por su lado (Wompi): nunca se limpia.
+  /** Evidencia permanente de que el taller ya usó su prueba: nunca se limpia. */
   @Column({ type: "timestamp", nullable: true, name: "trial_started_at" })
   trialStartedAt!: Date | null;
 
-  // Cambio de plan pedido con el periodo vigente: se cobra y se aplica en la
-  // próxima renovación. Solo Wompi; en Stripe lo lleva su portal.
+  /** Plan pedido con el periodo vigente, que se aplica en la próxima renovación. */
   @Column({ type: "bigint", nullable: true, name: "pending_plan_id" })
   pendingPlanId!: string | null;
 

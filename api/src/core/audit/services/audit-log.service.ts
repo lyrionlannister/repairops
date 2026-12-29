@@ -44,7 +44,6 @@ export const AUDIT_ACTIONS = {
   BILLING_PACKAGE_REQUESTED: "billing.package_requested",
   BILLING_PAYMENT_METHOD_REGISTERED: "billing.payment_method_registered",
   BILLING_PAYMENT_REQUESTED: "billing.payment_requested",
-  BILLING_PLAN_ASSIGNED: "billing.plan_assigned",
   BILLING_PLAN_SELECTED: "billing.plan_selected",
   BILLING_RENEWAL_CANCELED: "billing.renewal_canceled",
   BILLING_RENEWAL_RESUMED: "billing.renewal_resumed",

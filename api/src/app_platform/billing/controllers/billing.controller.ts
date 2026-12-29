@@ -10,7 +10,6 @@ import {
 } from "../services/billing-dashboard.service.js";
 import { BillingCatalogService } from "../services/billing-catalog.service.js";
 import { BillingCommandsService } from "../services/billing-commands.service.js";
-import { AssignSubscriptionDto } from "../dtos/assign-subscription.dto.js";
 import { SelectPlanDto } from "../dtos/select-plan.dto.js";
 import { BuyExtrasDto } from "../dtos/buy-extras.dto.js";
 import { idempotencyKeyOf } from "../utils/idempotency-key.js";
@@ -64,25 +63,6 @@ export class BillingController {
       res.status(200).json(await this.service.listTenants());
     } catch (error) {
       sendError(res, error, 500);
-    }
-  };
-
-  assignSubscription = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const dto = plainToInstance(AssignSubscriptionDto, req.body ?? {});
-      const errors = await validate(dto, { whitelist: true });
-      if (errors.length > 0) {
-        res.status(400).json({ error: flattenValidationErrors(errors) });
-        return;
-      }
-      const summary = await this.service.assign(req.params["tenantId"] as string, dto);
-      if (!summary) {
-        res.status(404).json({ error: "Taller no encontrado" });
-        return;
-      }
-      res.status(200).json(summary);
-    } catch (error) {
-      sendError(res, error, 400);
     }
   };
 

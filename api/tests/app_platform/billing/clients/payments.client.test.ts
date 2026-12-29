@@ -49,11 +49,11 @@ describe("PaymentsClient: llamadas", () => {
     [
       "preparePaymentMethod",
       () => client.preparePaymentMethod(CUSTOMER),
-      { type: "hosted_page", gateway: "stripe", environment: "test", data: { url: "https://x" } },
+      { type: "hosted_page", gateway: "gateway-a", environment: "test", data: { url: "https://x" } },
       "POST",
       `/v1/customers/${CUSTOMER}/payment-method/prepare`,
       {},
-      { type: "hosted_page", gateway: "stripe", environment: "test", data: { url: "https://x" } },
+      { type: "hosted_page", gateway: "gateway-a", environment: "test", data: { url: "https://x" } },
     ],
     [
       "registerPaymentMethod",

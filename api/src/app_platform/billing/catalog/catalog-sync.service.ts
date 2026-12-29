@@ -38,6 +38,7 @@ const KIND_BY_EVENT: Record<string, CatalogKind> = {
 @singleton()
 export class CatalogSyncService {
   private stopper: AbortController | null = null;
+  private loop: Promise<void> | null = null;
 
   constructor(
     @inject(CatalogDao) private readonly catalog: CatalogDao,
@@ -58,13 +59,17 @@ export class CatalogSyncService {
     const { catalogSnapshotMinutes } = billingEnv();
     this.stopper = new AbortController();
     this.messaging.catalog.consume(QUEUE, (message) => this.receive(message));
-    void this.snapshotLoop(catalogSnapshotMinutes * 60_000, this.stopper.signal);
+    this.loop = this.snapshotLoop(catalogSnapshotMinutes * 60_000, this.stopper.signal);
   }
 
-  /** Detiene las fotos periódicas. El consumidor se cierra con la conexión. */
-  stop(): void {
+  /**
+   * Detiene las fotos periódicas y espera la que esté en curso. El consumidor se cierra con
+   * la conexión.
+   */
+  async stop(): Promise<void> {
     this.stopper?.abort();
     this.stopper = null;
+    await this.loop;
   }
 
   /**

@@ -8,8 +8,8 @@ import {
   ManyToOne,
   UpdateDateColumn,
 } from "typeorm";
-import { BaseEntity } from "../../../core/common/entities/base.entity.js";
-import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
+import { BaseEntity } from "../../../../core/common/entities/base.entity.js";
+import { Tenant } from "../../../../core/tenancy/entities/tenant.entity.js";
 
 export const WOMPI_PAYMENT_SOURCE_TYPES = ["CARD", "NEQUI"] as const;
 export type WompiPaymentSourceType = (typeof WOMPI_PAYMENT_SOURCE_TYPES)[number];

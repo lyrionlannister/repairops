@@ -68,7 +68,6 @@ export const PLATFORM_PERMISSIONS = [
   "platform.tenants.read",
   "platform.tenants.manage",
   "platform.plans.manage",
-  "platform.subscriptions.manage",
   "platform.monitoring.read",
   "platform.monitoring.manage",
 ] as const;

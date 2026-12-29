@@ -19,6 +19,8 @@ const MAX_ATTEMPTS = 20;
 const CONFIRM_TIMEOUT_MS = 10_000;
 const UNAVAILABLE_WARN_EVERY_MS = 60_000;
 const NOT_FOUND = 404;
+const BACKLOG_CHECK_EVERY_MS = 10 * 60_000;
+const STALE_PENDING_MS = 15 * 60_000;
 
 /** Borra el lock solo si sigue siendo de quien lo tomó. */
 const RELEASE_LOCK = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0`;
@@ -31,6 +33,8 @@ const RELEASE_LOCK = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis
 @singleton()
 export class OutboxRelayService {
   private timer: NodeJS.Timeout | null = null;
+  private running: Promise<void> | null = null;
+  private backlogCheckedAt: number | null = null;
   private readonly warnedAt = new Map<OutboxTarget, number>();
 
   constructor(
@@ -41,13 +45,17 @@ export class OutboxRelayService {
   /** Publica cada 2 s. Un lock en Redis deja una sola instancia publicando a la vez. */
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.tick(), RUN_EVERY_MS);
+    this.timer = setInterval(() => {
+      this.running ??= this.tick().finally(() => (this.running = null));
+    }, RUN_EVERY_MS);
     this.timer.unref();
   }
 
-  stop(): void {
+  /** Deja de publicar y espera la publicación en curso. */
+  async stop(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    await this.running;
   }
 
   /**
@@ -64,6 +72,7 @@ export class OutboxRelayService {
       const acquired = await redisClient.set(LOCK_KEY, token, "EX", LOCK_TTL_SECONDS, "NX");
       if (acquired !== "OK") return;
       try {
+        await this.warnBacklog();
         await this.flush();
       } finally {
         await redisClient.eval(RELEASE_LOCK, 1, LOCK_KEY, token);
@@ -71,6 +80,20 @@ export class OutboxRelayService {
     } catch (error) {
       logger.error("Outbox de cobro: no se pudo publicar", error);
     }
+  }
+
+  /**
+   * Avisa de las filas descartadas o pendientes hace más de 15 minutos, contadas por destino
+   * y tipo. Consulta como mucho cada 10 minutos.
+   */
+  private async warnBacklog(): Promise<void> {
+    const now = Date.now();
+    if (this.backlogCheckedAt !== null && now - this.backlogCheckedAt < BACKLOG_CHECK_EVERY_MS) {
+      return;
+    }
+    this.backlogCheckedAt = now;
+    const backlog = await this.outbox.countBacklogAcrossTenants(new Date(now - STALE_PENDING_MS));
+    if (backlog.length > 0) logger.warn("Outbox de cobro: mensajes sin salir", { backlog });
   }
 
   /**

@@ -10,7 +10,7 @@ const TOO_MANY_REQUESTS = "Demasiadas peticiones, intenta de nuevo más tarde.";
 const TOO_MANY_ATTEMPTS = "Demasiados intentos, intenta de nuevo más tarde.";
 
 // Global: abuso general (fuerza bruta sobre rutas con JWT, scrapers).
-// Los webhooks de Stripe/Meta quedan fuera de este límite y tienen el suyo
+// Los webhooks de Meta quedan fuera de este límite y tienen el suyo
 // propio, generoso (webhookRateLimit abajo, OWASP B6).
 export const globalRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -19,7 +19,6 @@ export const globalRateLimit = rateLimit({
   legacyHeaders: false,
   message: { error: TOO_MANY_REQUESTS },
   skip: (req) =>
-    req.path === "/api/v1/billing/webhook" ||
     req.path === "/api/v1/whatsapp/webhook" ||
     req.path === `${LEGACY_WHATSAPP_PREFIX}/webhook`,
 });
@@ -108,12 +107,11 @@ export const mfaRateLimit = rateLimit({
   message: { error: TOO_MANY_ATTEMPTS },
 });
 
-// Webhooks de Stripe/Meta (OWASP B6): límite generoso por IP. Antes estaban
-// exentos de todo límite y cualquiera podía inundarlos (la firma se
-// verifica igual, pero el trabajo de parsear/verificar se hacía sin freno).
-// El tope es alto a propósito: las IPs de Meta agregan mensajes de todos
-// los talleres y Stripe reintenta entregas; 3000/min (50/s) no frena
-// tráfico legítimo y sí corta una inundación.
+/**
+ * Límite propio y generoso por IP para los webhooks de Meta: sus direcciones agregan
+ * mensajes de todos los talleres, así que 3000 por minuto no frena tráfico legítimo y sí
+ * corta una inundación antes de verificar firmas.
+ */
 export const webhookRateLimit = rateLimit({
   windowMs: 60 * 1000,
   limit: optionalEnvNumber("RATE_LIMIT_WEBHOOK_MAX", 3000),

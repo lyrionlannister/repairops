@@ -1,20 +1,10 @@
-import { BusinessError } from "../../../core/http/business-error.js";
 import { singleton } from "tsyringe";
-import { runInTransaction } from "../../../core/database/transaction-context.js";
-import {
-  allowSystemScope,
-  getRequestActor,
-  runWithTenant,
-} from "../../../core/tenancy/tenant-context.js";
-import { AuditLogService, AUDIT_ACTIONS } from "../../../core/audit/services/audit-log.service.js";
+import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
 import { PlanDao } from "../daos/plan.dao.js";
 import { SubscriptionDao } from "../daos/subscription.dao.js";
 import type { Plan, PlanKey } from "../entities/plan.entity.js";
 import type { Subscription, SubscriptionStatus } from "../entities/subscription.entity.js";
-import type { AssignSubscriptionDto } from "../dtos/assign-subscription.dto.js";
-import type { BillingCurrency, BillingProvider } from "../../../core/tenancy/tenant-region.js";
-import type { CreateBillingCustomerInput } from "./gateways/billing-gateway.js";
-import { BillingGatewayRegistry } from "./gateways/billing-gateway.registry.js";
+import type { BillingCurrency } from "../../../core/tenancy/tenant-region.js";
 import {
   effectiveLimits,
   MissingSubscriptionError,
@@ -27,11 +17,10 @@ export interface PlanSummary {
   // null = onboarding: todavía sin elegir plan.
   plan: Pick<Plan, "key" | "name" | "maxUsers" | "maxBranches"> | null;
   status: SubscriptionStatus;
-  billingProvider: BillingProvider;
   currency: BillingCurrency;
   currentPeriodEnd: Date | null;
   billingInterval: "month" | "year" | null;
-  // Plan elegido que se aplica en la próxima renovación (solo Wompi).
+  /** Plan elegido que se aplica en la próxima renovación. */
   pendingPlan: { key: PlanKey; name: string; billingInterval: "month" | "year" } | null;
   cancelAtPeriodEnd: boolean;
   extraUsers: number;
@@ -44,8 +33,6 @@ export interface TenantPlanSummary extends PlanSummary {
   tenantId: string;
   tenantName: string;
 }
-
-export class PlanDowngradeError extends BusinessError {}
 
 const toPlan = ({ key, name, maxUsers, maxBranches }: Plan) => ({
   key,
@@ -60,44 +47,27 @@ export class BillingService {
     private planDao: PlanDao,
     private subscriptionDao: SubscriptionDao,
     private planLimitService: PlanLimitService,
-    private gatewayRegistry: BillingGatewayRegistry,
-    // Opcional como en Sale/Quote: best-effort, no rompe la facturación.
-    private auditLog?: AuditLogService,
   ) {}
 
   async startSubscription(
     planKey: PlanKey,
     status: SubscriptionStatus,
-    options: { stripeCustomerId?: string; billingInterval?: "month" | "year" } = {},
+    options: { billingInterval?: "month" | "year" } = {},
   ): Promise<Subscription> {
     const plan = await this.requirePlan(planKey);
     return this.subscriptionDao.create({
       planId: plan.id,
       status,
-      stripeCustomerId: options.stripeCustomerId ?? null,
       billingInterval: options.billingInterval ?? null,
     });
   }
 
-  // Registro público: crea el cliente del taller en la pasarela de su país.
-  // Único punto por el que AuthService toca una pasarela al registrar (así los
-  // tests de auth mockean BillingService y nunca cargan un cliente real).
-  async createCustomerForTenant(
-    provider: BillingProvider,
-    input: CreateBillingCustomerInput,
-  ): Promise<string | null> {
-    return this.gatewayRegistry.forProvider(provider).createCustomer(input);
-  }
-
-  // Registro público: el owner todavía no elige plan (eso pasa después, en el
-  // onboarding, con select-plan). stripeCustomerId null = pasarela sin
-  // cliente previo (Wompi).
-  async startSubscriptionWithoutPlan(stripeCustomerId: string | null): Promise<Subscription> {
-    return this.subscriptionDao.create({
-      planId: null,
-      status: "incomplete",
-      stripeCustomerId,
-    });
+  /**
+   * La suscripción de un taller recién registrado: sin plan e `incomplete` hasta que elija
+   * uno. Los resultados de pagos dan por hecho que todo taller tiene la suya.
+   */
+  async startSubscriptionWithoutPlan(): Promise<Subscription> {
+    return this.subscriptionDao.create({ planId: null, status: "incomplete" });
   }
 
   async getCurrent(): Promise<PlanSummary> {
@@ -123,85 +93,6 @@ export class BillingService {
     );
   }
 
-  // Bajar de plan o quitar extras solo procede si el uso actual ya cabe: nunca se
-  // desactiva a nadie automáticamente.
-  async assign(tenantPublicId: string, data: AssignSubscriptionDto): Promise<PlanSummary | null> {
-    const found = await allowSystemScope(() =>
-      this.subscriptionDao.findByTenantPublicIdAcrossTenants(tenantPublicId),
-    );
-    if (!found) return null;
-    const plan = await this.requirePlan(data.planKey);
-    // El actor se captura antes de entrar al tenant afectado (ese scope no
-    // lleva actor): la bitácora debe decir qué admin cambió el plan.
-    const actor = getRequestActor();
-
-    const summary = await runWithTenant(found.tenantId, () =>
-      runInTransaction(async () => {
-        const current = await this.subscriptionDao.lockCurrent();
-        if (!current) throw new MissingSubscriptionError();
-        const next = {
-          ...current,
-          plan,
-          extraUsers: data.extraUsers ?? current.extraUsers,
-          extraBranches: data.extraBranches ?? current.extraBranches,
-        } as Subscription;
-        const limits = effectiveLimits(next);
-        const usage = await this.planLimitService.usage();
-        if (limits.users !== null && usage.users > limits.users) {
-          throw new PlanDowngradeError(
-            `El taller tiene ${usage.users} usuarios activos y el plan permite ${limits.users}`,
-          );
-        }
-        if (limits.branches !== null && usage.branches > limits.branches) {
-          throw new PlanDowngradeError(
-            `El taller tiene ${usage.branches} sucursales activas y el plan permite ${limits.branches}`,
-          );
-        }
-        const updated = await this.subscriptionDao.update(current.id, {
-          planId: plan.id,
-          extraUsers: next.extraUsers,
-          extraBranches: next.extraBranches,
-          status: data.status ?? current.status,
-          pendingPlanId: null,
-          pendingBillingInterval: null,
-        });
-
-        // next, no current: lleva las cantidades nuevas, no las que tenía antes de este assign.
-        const gatewayChanges = await this.gatewayRegistry
-          .forProvider(found.tenant!.billingProvider)
-          .syncExtras(next);
-        const stripeExtrasSubscriptionId =
-          gatewayChanges.stripeExtrasSubscriptionId === undefined
-            ? current.stripeExtrasSubscriptionId
-            : gatewayChanges.stripeExtrasSubscriptionId;
-        if (stripeExtrasSubscriptionId !== current.stripeExtrasSubscriptionId) {
-          await this.subscriptionDao.update(current.id, { stripeExtrasSubscriptionId });
-        }
-
-        return this.summarize({
-          ...updated!,
-          plan,
-          tenant: found.tenant,
-          stripeExtrasSubscriptionId,
-        });
-      }),
-    );
-    await this.auditLog?.record({
-      tenantId: found.tenantId,
-      userId: actor?.userId ?? null,
-      action: AUDIT_ACTIONS.BILLING_PLAN_ASSIGNED,
-      entity: "subscription",
-      entityId: tenantPublicId,
-      details: {
-        planKey: data.planKey,
-        status: data.status ?? null,
-        extraUsers: data.extraUsers ?? null,
-        extraBranches: data.extraBranches ?? null,
-      },
-    });
-    return summary;
-  }
-
   private async requirePlan(key: PlanKey): Promise<Plan> {
     const plan = await this.planDao.findByKey(key);
     if (!plan) throw new Error(`Plan ${key} no existe`);
@@ -212,7 +103,6 @@ export class BillingService {
     return {
       plan: subscription.plan ? toPlan(subscription.plan) : null,
       status: subscription.status,
-      billingProvider: subscription.tenant!.billingProvider,
       currency: subscription.tenant!.currency,
       currentPeriodEnd: subscription.currentPeriodEnd,
       billingInterval: subscription.billingInterval,

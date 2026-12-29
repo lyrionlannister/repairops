@@ -6,10 +6,6 @@ import { container } from "tsyringe";
 import { registerRoutes } from "../../../src/core/http/register-routes.js";
 import { WhatsappWebhookController } from "../../../src/messaging/whatsapp/controllers/whatsapp-webhook.controller.js";
 vi.mock(
-  "../../../../src/app_platform/billing/clients/stripe.client.js",
-  async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
-);
-vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
   async () => (await import("../../../support/resend-client.mock.js")).resendClientMock,
 );

@@ -34,7 +34,7 @@ export class WhatsappOutboundMessageDao extends TenantScopedDao<WhatsappOutbound
   }
 
   // Sin tope superior: el período vigente siempre es "desde periodStart hasta
-  // ahora" -- al renovar, el webhook de Stripe adelanta currentPeriodStart, así
+  // ahora" -- al renovar, el resultado del cobro adelanta currentPeriodStart, así
   // que este mismo conteo vuelve a arrancar en 0 sin necesitar un corte explícito.
   async countSentSince(periodStart: Date): Promise<number> {
     return this.scoped()
@@ -45,8 +45,7 @@ export class WhatsappOutboundMessageDao extends TenantScopedDao<WhatsappOutbound
 
   // El webhook de status de Meta no trae JWT: resuelve el tenant por el
   // meta_message_id antes de poder entrar a runWithTenant -- siempre dentro
-  // de allowSystemScope(), mismo criterio que
-  // SubscriptionDao.findByStripeCustomerIdAcrossTenants.
+  // de allowSystemScope().
   async findByMetaMessageIdAcrossTenants(
     metaMessageId: string,
   ): Promise<WhatsappOutboundMessage | null> {

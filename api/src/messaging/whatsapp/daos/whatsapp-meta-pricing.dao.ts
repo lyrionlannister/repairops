@@ -7,7 +7,7 @@ import {
   type WhatsappMetaPricingCategory,
 } from "../entities/whatsapp-meta-pricing.entity.js";
 
-// Catálogo de la plataforma, sin tenant_id -- igual criterio que StripePriceDao.
+// Catálogo de la plataforma, sin tenant_id.
 @singleton()
 export class WhatsappMetaPricingDao extends BaseDao<WhatsappMetaPricing> {
   constructor(

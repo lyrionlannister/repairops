@@ -147,8 +147,7 @@ export class TenantRegistrationService {
     }
     // Sin esto, sessionStorage queda con un User a secas (sin roles/permisos/
     // subscriptionStatus) hasta que useAuthGuard lo refresque de forma
-    // asíncrona -- el primer render de /home (justo al volver del Checkout de
-    // Stripe) alcanza a pintar "Sin acceso" antes de que llegue ese refresh.
+    // asíncrona y el primer render de /home alcanza a pintar "Sin acceso".
     const sessionOwner = await runWithTenant(tenant.id, () =>
       this.sessionService.toSessionUser(owner),
     );
@@ -277,15 +276,7 @@ export class TenantRegistrationService {
       if (isPlatformAdmin) {
         await this.billingService.startSubscription("platform", "active");
       } else {
-        const stripeCustomerId = await this.billingService.createCustomerForTenant(
-          region.billingProvider,
-          {
-            email: data.email,
-            name: `${data.firstName} ${data.lastName}`,
-            tenantPublicId: tenant.publicId,
-          },
-        );
-        await this.billingService.startSubscriptionWithoutPlan(stripeCustomerId);
+        await this.billingService.startSubscriptionWithoutPlan();
       }
 
       const hashedPassword = await hashPassword(data.password);

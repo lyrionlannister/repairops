@@ -56,10 +56,5 @@ export const createPlatformBillingRouter = (controller: BillingController): Rout
     requirePlatformPermission("platform.tenants.read"),
     controller.getOverview,
   );
-  router.patch(
-    "/tenants/:tenantId/subscription",
-    requirePlatformPermission("platform.subscriptions.manage"),
-    controller.assignSubscription,
-  );
   return router;
 };

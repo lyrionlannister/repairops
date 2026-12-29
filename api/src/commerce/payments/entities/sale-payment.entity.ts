@@ -38,7 +38,7 @@ export class SalePayment extends BaseEntity {
 
   // Sin uso hasta Fase 3: tarjeta en mostrador se captura a mano de lo que
   // muestra el terminal fisico externo, no hay llamada a ningun proveedor
-  // de pago en el POS (Stripe es solo la suscripcion SaaS, Fase 6).
+  // de pago en el POS (el cobro en linea es solo de la suscripcion SaaS).
   @Column({ type: "varchar", length: 255, nullable: true, name: "referencia_proveedor" })
   providerReference!: string | null;
 

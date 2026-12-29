@@ -1,5 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity } from "typeorm";
-import { BaseEntity } from "../../../core/common/entities/base.entity.js";
+import { BaseEntity } from "../../../../core/common/entities/base.entity.js";
 import type { BillingPriceInterval, BillingPriceKey } from "./billing-price-key.js";
 
 export type StripePriceKey = BillingPriceKey;

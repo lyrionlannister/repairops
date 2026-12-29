@@ -99,7 +99,7 @@ describe("CatalogSyncService", () => {
   });
 
   afterAll(async () => {
-    service.stop();
+    await service.stop();
     vi.unstubAllEnvs();
     await clean();
     await plans().save(originalPlan);
@@ -169,7 +169,7 @@ describe("CatalogSyncService", () => {
     expect((await plans().findOneByOrFail({ key: "basico" })).maxUsers).toBe(7);
     await service.apply("item", item("product-a-month", 1, { limits: { maxUsers: 99 } }));
     expect(await plans().findOneByOrFail({ key: "platform" })).toEqual(platform);
-    service.stop();
+    await service.stop();
   });
 
   const plan = (period: "month" | "year", version: number, maxUsers?: number, active = true) =>
@@ -242,7 +242,7 @@ describe("CatalogSyncService", () => {
     ).resolves.toBeUndefined();
     await expect(handler({ ...event, type: "otro.evento", data: {} })).resolves.toBeUndefined();
     expect(await catalog.findItem("product-a-month")).toBeNull();
-    service.stop();
+    await service.stop();
   });
 
   it("un elemento inválido de la foto se salta", async () => {
@@ -288,6 +288,6 @@ describe("CatalogSyncService", () => {
 
     await service.apply("application", application(1));
     await expect(service.requireReady()).resolves.toBeUndefined();
-    service.stop();
+    await service.stop();
   });
 });

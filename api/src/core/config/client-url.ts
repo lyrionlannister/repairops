@@ -21,9 +21,8 @@ export function resolveClientUrl(requestHost?: string): string {
   return optionalEnv("CLIENT_URL", DEFAULT_CLIENT_URL);
 }
 
-// El regreso de Wompi y los correos del ciclo de cobro no tienen Host de
-// petición: siempre van al dominio de Colombia.
-export function colombiaClientUrl(): string {
+/** Dominio de la app en Colombia. */
+function colombiaClientUrl(): string {
   return optionalEnv("CLIENT_URL_CO", DEFAULT_CLIENT_URL_CO);
 }
 

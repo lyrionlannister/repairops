@@ -1,9 +1,19 @@
-import { Repository } from "typeorm";
+import { Repository, type SelectQueryBuilder } from "typeorm";
 import { singleton, inject } from "tsyringe";
 import { repositoryToken } from "../../../core/di/repository-token.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 import { allowSystemScope } from "../../../core/tenancy/tenant-context.js";
 import { BillingCharge } from "../entities/billing-charge.entity.js";
+
+export interface CurrencyTotal {
+  currency: string;
+  total: string;
+}
+
+export interface ItemTotal {
+  itemCode: string;
+  total: string;
+}
 
 @singleton()
 export class BillingChargeDao extends TenantScopedDao<BillingCharge> {
@@ -55,5 +65,53 @@ export class BillingChargeDao extends TenantScopedDao<BillingCharge> {
   /** Para resultados de facturación, que solo identifican el cobro. */
   async findByChargeIdAcrossTenants(chargeId: string): Promise<BillingCharge | null> {
     return allowSystemScope(() => this.repository.findOneBy({ chargeId }));
+  }
+
+  /** Lo aprobado en `[start, end)` por todos los talleres, sumado por moneda. */
+  async sumApprovedByCurrencyAcrossTenants(start: Date, end: Date): Promise<CurrencyTotal[]> {
+    return allowSystemScope(() =>
+      this.repository
+        .createQueryBuilder("entity")
+        .select("entity.currency", "currency")
+        .addSelect("SUM(entity.amount)", "total")
+        .where("entity.status = 'approved'")
+        .andWhere("entity.occurredAt >= :start AND entity.occurredAt < :end", { start, end })
+        .groupBy("entity.currency")
+        .orderBy("entity.currency")
+        .getRawMany<CurrencyTotal>(),
+    );
+  }
+
+  /** Lo aprobado por planes desde `since` en una moneda, sumado por artículo. */
+  async sumApprovedPlanChargesAcrossTenants(since: Date, currency: string): Promise<ItemTotal[]> {
+    return allowSystemScope(() =>
+      this.approvedPlanCharges()
+        .andWhere("entity.occurredAt >= :since AND entity.currency = :currency", { since, currency })
+        .select("entity.itemCode", "itemCode")
+        .addSelect("SUM(entity.amount)", "total")
+        .groupBy("entity.itemCode")
+        .orderBy("entity.itemCode")
+        .getRawMany<ItemTotal>(),
+    );
+  }
+
+  /** Los últimos cobros de plan aprobados de todos los talleres, con su taller. */
+  async findRecentApprovedPlanChargesAcrossTenants(limit: number): Promise<BillingCharge[]> {
+    return allowSystemScope(() =>
+      this.approvedPlanCharges()
+        .innerJoinAndSelect("entity.tenant", "tenant")
+        .orderBy("entity.occurredAt", "DESC")
+        .limit(limit)
+        .getMany(),
+    );
+  }
+
+  /** Cobros aprobados de un plan, sin filtro de taller: solo para la plataforma. */
+  private approvedPlanCharges(): SelectQueryBuilder<BillingCharge> {
+    return this.repository
+      .createQueryBuilder("entity")
+      .where("entity.status = 'approved'")
+      .andWhere("entity.chargeType IN ('subscription', 'proration')")
+      .andWhere("entity.itemCode ~ '^(basico|crecimiento|cadena)-(month|year)$'");
   }
 }

@@ -1,5 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity } from "typeorm";
-import { BaseEntity } from "../../../core/common/entities/base.entity.js";
+import { BaseEntity } from "../../../../core/common/entities/base.entity.js";
 
 export type StripeWebhookEventStatus = "pending" | "done" | "failed";
 

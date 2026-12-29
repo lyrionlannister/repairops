@@ -8,10 +8,10 @@ import {
   ManyToOne,
   UpdateDateColumn,
 } from "typeorm";
-import { BaseEntity } from "../../../core/common/entities/base.entity.js";
-import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
-import { Plan } from "./plan.entity.js";
-import { Subscription } from "./subscription.entity.js";
+import { BaseEntity } from "../../../../core/common/entities/base.entity.js";
+import { Tenant } from "../../../../core/tenancy/entities/tenant.entity.js";
+import { Plan } from "../plan.entity.js";
+import { Subscription } from "../subscription.entity.js";
 import { WompiPaymentSource } from "./wompi-payment-source.entity.js";
 
 export const WOMPI_CHARGE_CHANNELS = ["auto", "checkout"] as const;

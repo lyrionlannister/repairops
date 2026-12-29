@@ -1,5 +1,4 @@
 import type { Response } from "express";
-import Stripe from "stripe";
 import { QueryFailedError } from "typeorm";
 import { describe, expect, it, vi } from "vitest";
 import { sendError } from "../../../src/core/http/error-response.js";
@@ -10,7 +9,7 @@ import { WhatsappGraphApiError } from "../../../src/messaging/whatsapp/clients/g
 // El handler global de errores nunca debe filtrar mensajes internos al
 // cliente: solo los BusinessError (mensaje escrito para el usuario) y los
 // errores de acceso/límite de plan conservan su texto. Todo lo demás --
-// errores planos, Stripe y TypeORM -- sale con un mensaje genérico.
+// errores planos, SDKs y TypeORM -- sale con un mensaje genérico.
 const makeRes = () => {
   const res = {
     status: vi.fn().mockReturnThis(),
@@ -34,22 +33,6 @@ describe("sendError", () => {
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({
       error: "Ocurrió un error inesperado. Intenta de nuevo.",
-    });
-    spy.mockRestore();
-  });
-
-  it("maps a Stripe error to a generic 502 without its identifiers", () => {
-    const res = makeRes();
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const StripeErrorClass = new Stripe("sk_test_x").errors.StripeError;
-    const stripeError = new StripeErrorClass({
-      type: "invalid_request_error",
-      message: "No such customer: 'cus_12345'",
-    });
-    sendError(res, stripeError, 400);
-    expect(res.status).toHaveBeenCalledWith(502);
-    expect(res.json).toHaveBeenCalledWith({
-      error: "No se pudo completar la operación con el proveedor de pagos.",
     });
     spy.mockRestore();
   });

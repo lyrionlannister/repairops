@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import AppDataSource from "../../../../src/core/config/data-source.js";
 import { WhatsappMessagePackage } from "../../../../src/messaging/whatsapp/entities/whatsapp-message-package.entity.js";
@@ -23,17 +24,15 @@ describe("WhatsappMessagePackageDao tenant isolation", () => {
 
   it("sumGrantedSince only cuenta los paquetes del tenant actual", async () => {
     await runWithTenant(tenantA, () =>
-      dao.claim({
-        stripeCheckoutSessionId: `cs_a_${base}`,
-        stripePriceKey: "whatsapp_pack_500",
+      dao.create({
+        chargeId: randomUUID(),
         messagesGranted: 500,
         amountPaid: "230.84",
       }),
     );
     await runWithTenant(tenantB, () =>
-      dao.claim({
-        stripeCheckoutSessionId: `cs_b_${base}`,
-        stripePriceKey: "whatsapp_pack_1000",
+      dao.create({
+        chargeId: randomUUID(),
         messagesGranted: 1000,
         amountPaid: "404.84",
       }),
@@ -47,23 +46,16 @@ describe("WhatsappMessagePackageDao tenant isolation", () => {
     expect(totalB).toBe(1000);
   });
 
-  it("claim es idempotente por stripeCheckoutSessionId: un reintento del webhook no acredita dos veces", async () => {
-    const sessionId = `cs_retry_${base}`;
-    const payload = {
-      stripeCheckoutSessionId: sessionId,
-      stripePriceKey: "whatsapp_pack_2500" as const,
-      messagesGranted: 2500,
-      amountPaid: "926.84",
-    };
+  it("un cobro no acredita dos paquetes", async () => {
+    const payload = { chargeId: randomUUID(), messagesGranted: 2500, amountPaid: "926.84" };
 
-    const first = await runWithTenant(tenantA, () => dao.claim(payload));
-    const retry = await runWithTenant(tenantA, () => dao.claim(payload));
-
-    expect(first).toBe(true);
-    expect(retry).toBe(false);
+    await runWithTenant(tenantA, () => dao.create(payload));
+    await expect(runWithTenant(tenantA, () => dao.create(payload))).rejects.toMatchObject({
+      code: "23505",
+    });
 
     const since = new Date(0);
     const total = await runWithTenant(tenantA, () => dao.sumGrantedSince(since));
-    expect(total).toBe(500 + 2500); // suma con el paquete de la prueba anterior, mismo tenantA
+    expect(total).toBe(500 + 2500);
   });
 });

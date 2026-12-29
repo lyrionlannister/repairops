@@ -2,8 +2,7 @@ import { logger } from "../../../core/logging/logger.js";
 import { Resend } from "resend";
 import { requiredEnv } from "../../../core/config/env.js";
 
-// Mismo criterio que stripe.client.ts: único lugar que instancia el SDK,
-// funciones planas sin estado propio, consumidas solo por AuthService.
+// Único lugar que instancia el SDK: funciones planas sin estado propio, consumidas solo por AuthService.
 let client: Resend | null = null;
 
 function resend(): Resend {

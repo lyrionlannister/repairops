@@ -21,6 +21,7 @@ export class AmqpConnection {
 
   private readonly stop = new AbortController();
   private readonly consumers: Promise<void>[] = [];
+  private readonly deliveries = new Set<Promise<void>>();
   private readonly failures = new Map<string, number>();
   private current: Promise<ChannelModel> | null = null;
   private confirm: Promise<ConfirmChannel> | null = null;
@@ -55,8 +56,13 @@ export class AmqpConnection {
     this.consumers.push(this.consumeLoop(queue, handler));
   }
 
+  /**
+   * Deja de atender, espera las entregas en curso para que alcancen a confirmar y cierra la
+   * conexión. Lo que llegue entretanto queda sin confirmar y el broker lo entrega de nuevo.
+   */
   async close(): Promise<void> {
     this.stop.abort();
+    await Promise.allSettled(this.deliveries);
     const connection = await this.current?.catch(() => null);
     await connection?.close().catch(() => undefined);
     await Promise.all(this.consumers);
@@ -157,7 +163,16 @@ export class AmqpConnection {
       await channel.prefetch(PREFETCH);
       await channel.consume(queue, (message) => {
         if (!message) return void close();
-        void deliver(channel, message, queue, handler, this.stop.signal, this.failures);
+        if (this.stop.signal.aborted) return;
+        const delivery = deliver(
+          channel,
+          message,
+          queue,
+          handler,
+          this.stop.signal,
+          this.failures,
+        ).finally(() => this.deliveries.delete(delivery));
+        this.deliveries.add(delivery);
       });
     } catch (error) {
       await close();

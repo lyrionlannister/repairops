@@ -41,4 +41,48 @@ describe("AmqpConnection", () => {
     await expect(connection.confirmChannel()).rejects.toThrow();
     expect(connect).not.toHaveBeenCalled();
   });
+
+  it("close espera las entregas en curso, y no atiende otras, antes de cerrar la conexión", async () => {
+    let deliver: (message: unknown) => void = () => undefined;
+    const channelListeners: (() => void)[] = [];
+    const events: string[] = [];
+    const channel = {
+      on: vi.fn(),
+      once: vi.fn((_event: string, listener: () => void) => channelListeners.push(listener)),
+      checkQueue: vi.fn(),
+      prefetch: vi.fn(),
+      consume: vi.fn(async (_queue: string, listener: (message: unknown) => void) => {
+        deliver = listener;
+      }),
+      ack: vi.fn(() => events.push("ack")),
+      close: vi.fn(),
+    };
+    connect.mockResolvedValue({
+      on: vi.fn(),
+      createChannel: async () => channel,
+      close: async () => {
+        events.push("close");
+        channelListeners.forEach((listener) => listener());
+      },
+    });
+    const message = (id: string) => ({
+      content: Buffer.from(JSON.stringify({ version: 1, id, type: "charge.approved" })),
+    });
+    let finish: () => void = () => undefined;
+    const handler = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const connection = new AmqpConnection("amqp://user:secret@localhost", "payments");
+    connection.consume("cola", handler);
+    await vi.advanceTimersByTimeAsync(0);
+    deliver(message("1"));
+
+    const closing = connection.close();
+    deliver(message("2"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(events).toEqual([]);
+
+    finish();
+    await closing;
+    expect(events).toEqual(["ack", "close"]);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
 });

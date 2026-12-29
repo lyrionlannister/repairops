@@ -8,7 +8,7 @@ EXPOSE 6379
 # - Claves solo con los prefijos reales del codigo: colas BullMQ
 #   (repairops-bull:*), import-staging, buffer de n8n, human_mode, presence,
 #   wa_binding, dashboard, el rate limit de auth (repairops:ratelimit:*) y
-#   los locks de retencion de chats y del ciclo de cobro de Wompi.
+#   los locks de retencion de chats y de la publicacion del outbox de cobro.
 # - Sin comandos @dangerous ni @admin (FLUSHALL, CONFIG, ACL, SHUTDOWN...).
 # - Excepciones puntuales que BullMQ/ioredis necesitan para conectar y
 #   cargar sus scripts Lua: INFO (ready-check de ioredis), CLIENT
@@ -16,4 +16,4 @@ EXPOSE 6379
 # - default sigue off (nadie puede autenticarse con el), pero con permisos:
 #   Redis recarga el AOF como default y, sin ellos, descarta al arrancar
 #   toda transaccion MULTI/EXEC, incluidas las de las colas BullMQ.
-CMD ["sh", "-c", "printf 'user %s on >%s ~repairops-bull:* ~import_staging:* ~buffer:* ~human_mode:* ~presence:* ~wa_binding:* ~dashboard:* ~repairops:ratelimit:* ~chat_retention_lock ~wompi_renewal_lock ~wompi_reconcile_lock &repairops-bull:* +@all -@dangerous -@admin +info +client|setname +client|setinfo +script|load +script|exists\\nuser default off ~* &* +@all\\n' \"$REDIS_USER\" \"$REDIS_PASSWORD\" > /tmp/users.acl && redis-server --appendonly yes --aclfile /tmp/users.acl"]
+CMD ["sh", "-c", "printf 'user %s on >%s ~repairops-bull:* ~import_staging:* ~buffer:* ~human_mode:* ~presence:* ~wa_binding:* ~dashboard:* ~repairops:ratelimit:* ~chat_retention_lock ~billing_outbox_lock &repairops-bull:* +@all -@dangerous -@admin +info +client|setname +client|setinfo +script|load +script|exists\\nuser default off ~* &* +@all\\n' \"$REDIS_USER\" \"$REDIS_PASSWORD\" > /tmp/users.acl && redis-server --appendonly yes --aclfile /tmp/users.acl"]

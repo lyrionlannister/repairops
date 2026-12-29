@@ -13,7 +13,7 @@ import { errorEnvelope } from "./core/http/error-envelope.js";
 import { loadTenantPublicIds } from "./core/tenancy/load-tenant-public-ids.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
-import { WompiRenewalService } from "./app_platform/billing/services/wompi-renewal.service.js";
+import { startBilling } from "./app_platform/billing/services/billing-runtime.js";
 import "./app_platform/billing/register-billing-hooks.js";
 import { WhatsappInboundQueueService } from "./messaging/whatsapp/services/whatsapp-inbound-queue.service.js";
 import { WhatsappPlatformAccountService } from "./messaging/whatsapp/services/whatsapp-platform-account.service.js";
@@ -44,7 +44,7 @@ app.use(errorEnvelope);
 app.use(globalRateLimit);
 // Límite generoso propio para webhooks (OWASP B6), antes de parsear el cuerpo.
 app.use(
-  ["/api/v1/billing/webhook", "/api/v1/whatsapp/webhook", "/api/v1/whatsapp-official/webhook"],
+  ["/api/v1/whatsapp/webhook", "/api/v1/whatsapp-official/webhook"],
   webhookRateLimit,
 );
 app.use(
@@ -94,18 +94,22 @@ AppDataSource.initialize()
       .catch((error) => logger.error("No se pudo preparar la cuenta de WhatsApp de la plataforma", error));
     registerRoutes(app);
     container.resolve(ChatRetentionService).start();
-    container.resolve(WompiRenewalService).start();
+    const stopBilling = startBilling();
 
     const queues = [
       container.resolve(WhatsappInboundQueueService),
       container.resolve(WhatsappAutomationQueueService),
     ];
     queues.forEach((queue) => queue.start());
+    // stopBilling() y worker.close() esperan lo que esté en curso antes de cerrar la base.
     // worker.close() espera a que terminen los jobs en curso; sin esto un
     // deploy los corta y quedan "stalled" hasta que otro worker los retome.
     const shutdown = async (signal: string) => {
       logger.info(`${signal} recibido, cerrando colas`);
-      await Promise.allSettled(queues.map((queue) => queue.stop()));
+      await Promise.allSettled([stopBilling(), ...queues.map((queue) => queue.stop())]);
+      await AppDataSource.destroy().catch((error) =>
+        logger.error("No se pudo cerrar la base de datos", error),
+      );
       process.exit(0);
     };
     process.once("SIGTERM", () => void shutdown("SIGTERM"));

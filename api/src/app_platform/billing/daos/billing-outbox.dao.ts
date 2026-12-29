@@ -22,6 +22,14 @@ export interface OutboxMessage {
 
 const MAX_KEY_LENGTH = 200;
 
+/** Cuántos mensajes de un destino y tipo están sin salir. */
+export interface OutboxBacklog {
+  target: OutboxTarget;
+  type: string;
+  status: OutboxStatus;
+  count: number;
+}
+
 @singleton()
 export class BillingOutboxDao extends TenantScopedDao<BillingOutbox> {
   constructor(@inject(repositoryToken(BillingOutbox)) repository: Repository<BillingOutbox>) {
@@ -152,6 +160,26 @@ export class BillingOutboxDao extends TenantScopedDao<BillingOutbox> {
         order: { id: "ASC" },
         take: limit,
       }),
+    );
+  }
+
+  /** Las filas `failed` y las `pending` creadas antes de `pendingBefore`, contadas. */
+  async countBacklogAcrossTenants(pendingBefore: Date): Promise<OutboxBacklog[]> {
+    return allowSystemScope(() =>
+      this.repository
+        .createQueryBuilder("entity")
+        .select("entity.target", "target")
+        .addSelect("entity.type", "type")
+        .addSelect("entity.status", "status")
+        .addSelect("COUNT(*)::int", "count")
+        .where(
+          "entity.status = 'failed' OR (entity.status = 'pending' AND entity.createdAt < :pendingBefore)",
+          { pendingBefore },
+        )
+        .groupBy("entity.target")
+        .addGroupBy("entity.type")
+        .addGroupBy("entity.status")
+        .getRawMany<OutboxBacklog>(),
     );
   }
 

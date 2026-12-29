@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, Check } from "typeorm";
-import { BaseEntity } from "../../../core/common/entities/base.entity.js";
-import { Tenant } from "../../../core/tenancy/entities/tenant.entity.js";
-import type { PlanKey } from "./plan.entity.js";
+import { BaseEntity } from "../../../../core/common/entities/base.entity.js";
+import { Tenant } from "../../../../core/tenancy/entities/tenant.entity.js";
+import type { PlanKey } from "../plan.entity.js";
 
 // Ledger de cobros reales ya efectuados (invoice.payment_succeeded) -- alimenta
 // el dashboard de platform-admin sin pegarle a la API de Stripe en cada carga.
