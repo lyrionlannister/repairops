@@ -85,7 +85,10 @@ describe("billing routes", () => {
 
     app = express();
     app.use(express.json());
-    app.use("/billing", createBillingRouter(billingController));
+    app.use("/billing", createBillingRouter(billingController, {
+      get: () => undefined,
+      save: () => undefined,
+    } as never));
     app.use("/platform", createPlatformBillingRouter(billingController));
     app.use(
       "/branches",

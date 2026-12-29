@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { BillingController } from "../controllers/billing.controller.js";
+import { FiscalProfileController } from "../controllers/fiscal-profile.controller.js";
 import { authMiddleware } from "../../../identity/auth/middlewares/auth.middleware.js";
 import {
   requirePermission,
@@ -7,9 +8,14 @@ import {
 } from "../../../identity/authz/require-permission.middleware.js";
 import { tenantMiddleware } from "../../../core/tenancy/tenant.middleware.js";
 
-export const createBillingRouter = (controller: BillingController): Router => {
+export const createBillingRouter = (
+  controller: BillingController,
+  fiscalProfile: FiscalProfileController,
+): Router => {
   const router = Router();
   router.use(authMiddleware, tenantMiddleware);
+  router.get("/fiscal-profile", requirePermission("billing.read"), fiscalProfile.get);
+  router.put("/fiscal-profile", requirePermission("billing.manage"), fiscalProfile.save);
   router.get("/plan", requirePermission("billing.read"), controller.getPlan);
   router.get("/public-plans", requirePermission("billing.read"), controller.listPublicPlans);
   router.post("/select-plan", requirePermission("billing.manage"), controller.selectPlan);

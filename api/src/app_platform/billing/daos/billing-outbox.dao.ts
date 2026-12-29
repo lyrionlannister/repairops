@@ -20,6 +20,8 @@ export interface OutboxMessage {
   requestHash: string;
 }
 
+const MAX_KEY_LENGTH = 200;
+
 @singleton()
 export class BillingOutboxDao extends TenantScopedDao<BillingOutbox> {
   constructor(@inject(repositoryToken(BillingOutbox)) repository: Repository<BillingOutbox>) {
@@ -33,9 +35,13 @@ export class BillingOutboxDao extends TenantScopedDao<BillingOutbox> {
    *
    * @throws {BusinessError} `IDEMPOTENCY_KEY_REUSED` si la clave ya se usó con otra huella o
    * por otro taller.
+   * @throws {Error} Si la clave supera los 200 caracteres que admite el destino.
    */
   async enqueue(message: OutboxMessage): Promise<BillingOutbox> {
     const { target, idempotencyKey } = message;
+    if (idempotencyKey.length > MAX_KEY_LENGTH) {
+      throw new Error(`La clave de idempotencia supera los ${MAX_KEY_LENGTH} caracteres`);
+    }
     await this.repository
       .createQueryBuilder()
       .insert()
@@ -54,6 +60,21 @@ export class BillingOutboxDao extends TenantScopedDao<BillingOutbox> {
       .getOne();
     if (!stored || stored.requestHash !== message.requestHash) throw idempotencyKeyReused();
     return stored;
+  }
+
+  /**
+   * Devuelve a pendiente un mensaje `failed` del taller activo con un contenido nuevo y otro
+   * `message_id`. En cualquier otro estado no cambia nada.
+   */
+  async requeueFailed(id: string, payload: Record<string, unknown>): Promise<void> {
+    await this.repository.update({ id, tenantId: this.currentTenantId(), status: "failed" }, {
+      payload,
+      messageId: randomUUID(),
+      status: "pending",
+      attempts: 0,
+      lastError: null,
+      resolvedAt: null,
+    } as object);
   }
 
   /** Para resultados que citan el mensaje original y no traen taller. */
