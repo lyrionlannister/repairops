@@ -3,7 +3,9 @@ import { logger } from "../../../core/logging/logger.js";
 import type { InboundHandler, InboundMessage } from "./messaging.types.js";
 import { pause } from "./pause.js";
 
-const REQUEUE_DELAY_MS = 2000;
+const FIRST_REQUEUE_DELAY_MS = 2000;
+const MAX_REQUEUE_DELAY_MS = 60_000;
+const FAILURES_BEFORE_ERROR = 5;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -38,9 +40,11 @@ function settle(action: () => void): void {
 
 /**
  * Entrega un mensaje al handler y lo confirma cuando este resuelve. Si lanza, lo devuelve a
- * la cola tras 2 s. Un cuerpo inválido se confirma sin atenderlo, para que no bloquee la
+ * la cola tras una espera que se duplica con cada fallo del mismo mensaje, de 2 a 60 s;
+ * desde el quinto fallo se registra como error. Nunca descarta un mensaje válido. Un cuerpo inválido se confirma sin atenderlo, para que no bloquee la
  * cola. El log nunca incluye el cuerpo.
  *
+ * @param failures Fallos seguidos por `messageId`; se borra al confirmar el mensaje.
  * @param stop Abortada, el mensaje fallido queda sin confirmar y el broker lo reentrega.
  */
 export async function deliver(
@@ -49,6 +53,7 @@ export async function deliver(
   queue: string,
   handler: InboundHandler,
   stop: AbortSignal,
+  failures: Map<string, number>,
 ): Promise<void> {
   const inbound = parseInbound(message.content);
   if (!inbound) {
@@ -58,14 +63,19 @@ export async function deliver(
   }
   try {
     await handler(inbound);
+    failures.delete(inbound.messageId);
     settle(() => channel.ack(message));
   } catch (error) {
-    logger.warn(
+    const { messageId, type } = inbound;
+    const count = (failures.get(messageId) ?? 0) + 1;
+    failures.set(messageId, count);
+    const level = count >= FAILURES_BEFORE_ERROR ? "error" : "warn";
+    logger[level](
       "Mensaje sin atender, vuelve a la cola",
-      { queue, messageId: inbound.messageId, type: inbound.type },
+      { queue, messageId, type, failures: count },
       error,
     );
-    await pause(REQUEUE_DELAY_MS, stop);
+    await pause(Math.min(FIRST_REQUEUE_DELAY_MS * 2 ** (count - 1), MAX_REQUEUE_DELAY_MS), stop);
     if (!stop.aborted) settle(() => channel.nack(message, false, true));
   }
 }

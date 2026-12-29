@@ -21,6 +21,7 @@ export class AmqpConnection {
 
   private readonly stop = new AbortController();
   private readonly consumers: Promise<void>[] = [];
+  private readonly failures = new Map<string, number>();
   private current: Promise<ChannelModel> | null = null;
   private confirm: Promise<ConfirmChannel> | null = null;
   private backoffMs = 0;
@@ -155,8 +156,8 @@ export class AmqpConnection {
       await channel.checkQueue(queue);
       await channel.prefetch(PREFETCH);
       await channel.consume(queue, (message) => {
-        if (message) void deliver(channel, message, queue, handler, this.stop.signal);
-        else void close();
+        if (!message) return void close();
+        void deliver(channel, message, queue, handler, this.stop.signal, this.failures);
       });
     } catch (error) {
       await close();

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ConfirmChannel } from "amqplib";
+import type { ConfirmChannel, Message } from "amqplib";
 import { inject, singleton } from "tsyringe";
 import { redisClient } from "../../../core/config/redis-client.js";
 import { logger } from "../../../core/logging/logger.js";
@@ -17,6 +17,8 @@ const RUN_EVERY_MS = 2000;
 const BATCH_SIZE = 50;
 const MAX_ATTEMPTS = 20;
 const CONFIRM_TIMEOUT_MS = 10_000;
+const UNAVAILABLE_WARN_EVERY_MS = 60_000;
+const NOT_FOUND = 404;
 
 /** Borra el lock solo si sigue siendo de quien lo tomó. */
 const RELEASE_LOCK = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0`;
@@ -29,6 +31,7 @@ const RELEASE_LOCK = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis
 @singleton()
 export class OutboxRelayService {
   private timer: NodeJS.Timeout | null = null;
+  private readonly warnedAt = new Map<OutboxTarget, number>();
 
   constructor(
     @inject(BillingOutboxDao) private readonly outbox: BillingOutboxDao,
@@ -71,8 +74,8 @@ export class OutboxRelayService {
   }
 
   /**
-   * Sin canal no toca las filas: un broker caído no gasta intentos. El primer fallo al
-   * publicar detiene el lote, para que ninguna fila posterior se adelante.
+   * Un destino no disponible (sin canal o sin su exchange) no gasta intentos. El primer
+   * fallo al publicar detiene el lote, para que ninguna fila posterior se adelante.
    */
   private async flushTarget(target: OutboxTarget): Promise<void> {
     const rows = await this.outbox.findPendingAcrossTenants(target, BATCH_SIZE);
@@ -82,18 +85,30 @@ export class OutboxRelayService {
     try {
       channel = await connection.confirmChannel();
     } catch (error) {
-      logger.debug("Outbox de cobro: destino sin conexión", { target }, error);
+      this.warnUnavailable(target, error);
       return;
     }
     for (const row of rows) {
       try {
         await publish(channel, row, connection.username);
       } catch (error) {
-        await this.recordFailure(row, error as Error);
+        if ((error as { code?: unknown }).code === NOT_FOUND) {
+          this.warnUnavailable(target, error);
+        } else {
+          await this.recordFailure(row, error as Error);
+        }
         return;
       }
       await this.outbox.markSentAcrossTenants(row.id);
     }
+  }
+
+  /** Como mucho un aviso por minuto y destino. */
+  private warnUnavailable(target: OutboxTarget, error: unknown): void {
+    const last = this.warnedAt.get(target);
+    if (last !== undefined && Date.now() - last < UNAVAILABLE_WARN_EVERY_MS) return;
+    this.warnedAt.set(target, Date.now());
+    logger.warn("Outbox de cobro: destino no disponible", { target }, error);
   }
 
   private async recordFailure(row: BillingOutbox, error: Error): Promise<void> {
@@ -112,10 +127,11 @@ export class OutboxRelayService {
 }
 
 /**
- * Publica una fila y espera la confirmación del broker.
+ * Publica una fila y espera la confirmación del broker. Se publica con `mandatory`: el
+ * broker confirma también lo que ninguna cola recibe, pero antes lo devuelve.
  *
- * @throws {Error} Si el broker la rechaza, cierra el canal o no responde en 10 s. Si cerró
- * el canal, el mensaje del error es el motivo que dio.
+ * @throws {Error} Si el broker la rechaza, la devuelve (`unroutable`), cierra el canal o no
+ * responde en 10 s. Si cerró el canal, es el error que dio, con su `code`.
  */
 function publish(channel: ConfirmChannel, row: BillingOutbox, userId: string): Promise<void> {
   const body = {
@@ -126,13 +142,19 @@ function publish(channel: ConfirmChannel, row: BillingOutbox, userId: string): P
   };
   return new Promise((resolve, reject) => {
     let reason: Error | undefined;
+    let returned = false;
+    const onReturn = (message: Message): void => {
+      if (message.properties.messageId === row.messageId) returned = true;
+    };
     const onError = (error: Error): void => {
       reason = error;
     };
     const finish = (error: Error | null): void => {
       clearTimeout(timeout);
       channel.off("error", onError);
+      channel.off("return", onReturn);
       if (error) reject(reason ?? error);
+      else if (returned) reject(new Error("unroutable"));
       else resolve();
     };
     const timeout = setTimeout(
@@ -140,6 +162,7 @@ function publish(channel: ConfirmChannel, row: BillingOutbox, userId: string): P
       CONFIRM_TIMEOUT_MS,
     );
     channel.once("error", onError);
+    channel.on("return", onReturn);
     try {
       channel.publish(
         `${row.target}.requests`,
@@ -150,7 +173,7 @@ function publish(channel: ConfirmChannel, row: BillingOutbox, userId: string): P
           userId,
           contentType: "application/json",
           persistent: true,
-          mandatory: false,
+          mandatory: true,
         },
         (error: Error | null) => finish(error),
       );

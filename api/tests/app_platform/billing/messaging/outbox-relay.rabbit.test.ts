@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import amqp, { type ChannelModel, type ConfirmChannel, type GetMessage } from "amqplib";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BillingOutboxDao } from "../../../../src/app_platform/billing/daos/billing-outbox.dao.js";
 import { BillingOutbox } from "../../../../src/app_platform/billing/entities/billing-outbox.entity.js";
 import { AmqpConnection } from "../../../../src/app_platform/billing/messaging/amqp-connection.js";
@@ -42,11 +42,19 @@ beforeAll(async () => {
   invoicing = new AmqpConnection(URL_UNDER_TEST, "invoicing");
 });
 
+/** Sin filas ajenas pendientes, la de cada prueba es la primera de su lote. */
+beforeEach(async () => {
+  await AppDataSource.query(
+    `DELETE FROM "billing_outbox" WHERE "status" = 'pending' AND current_database() = 'repairops_test'`,
+  );
+});
+
 afterAll(async () => {
   await payments.close();
   await invoicing.close();
   await channel.deleteQueue(QUEUE);
   await channel.deleteExchange(EXCHANGE);
+  await channel.deleteExchange("invoicing.requests");
   await broker.close();
   await AppDataSource.destroy();
 });
@@ -90,23 +98,41 @@ describe("OutboxRelayService.flush", () => {
     });
   });
 
-  it("sin el exchange de destino la fila sigue pendiente con el motivo del broker", async () => {
-    const row = await runWithTenant(tenantId, () =>
+  const invoice = (key: string) =>
+    runWithTenant(tenantId, () =>
       dao.enqueue({
         target: "invoicing",
         type: "invoice.requested",
-        idempotencyKey: `invoice:${tenantId}`,
+        idempotencyKey: `${key}:${tenantId}`,
         payload: {},
         requestHash: "b".repeat(64),
       }),
     );
+
+  it("sin el exchange de destino la fila sigue pendiente y no gasta intentos", async () => {
+    const row = await invoice("missing");
     await channel.deleteExchange("invoicing.requests");
+    const relay = new OutboxRelayService(dao, { payments, invoicing } as BillingMessaging);
+
+    await relay.flush();
+    await relay.flush();
+
+    expect(await dao.findByMessageIdAcrossTenants(row.messageId)).toMatchObject({
+      status: "pending",
+      attempts: 0,
+      lastError: null,
+    });
+  });
+
+  it("sin cola enlazada a la routing key la fila no queda sent", async () => {
+    const row = await invoice("unroutable");
+    await channel.assertExchange("invoicing.requests", "topic", { durable: true });
     const relay = new OutboxRelayService(dao, { payments, invoicing } as BillingMessaging);
 
     await relay.flush();
 
     const stored = await dao.findByMessageIdAcrossTenants(row.messageId);
     expect(stored).toMatchObject({ status: "pending", attempts: 1 });
-    expect(stored?.lastError).toContain("NOT_FOUND");
+    expect(stored?.lastError).toContain("unroutable");
   });
 });

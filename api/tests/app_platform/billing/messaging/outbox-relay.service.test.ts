@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BillingOutboxDao } from "../../../../src/app_platform/billing/daos/billing-outbox.dao.js";
 import type { BillingOutbox } from "../../../../src/app_platform/billing/entities/billing-outbox.entity.js";
 import type { BillingMessaging } from "../../../../src/app_platform/billing/messaging/billing-messaging.js";
-import { logger } from "../../../../src/core/logging/logger.js";
 
 const redis = vi.hoisted(() => ({ set: vi.fn(), eval: vi.fn() }));
 vi.mock("../../../../src/core/config/redis-client.js", () => ({ redisClient: redis }));
 
+/** Los archivos de prueba comparten módulos ya cargados: sin reiniciarlos el mock no aplica. */
+vi.resetModules();
+const { logger } = await import("../../../../src/core/logging/logger.js");
 const { OutboxRelayService } = await import(
   "../../../../src/app_platform/billing/messaging/outbox-relay.service.js"
 );
@@ -27,7 +29,7 @@ const dao = {
   markSentAcrossTenants: vi.fn(),
   recordFailureAcrossTenants: vi.fn(),
 };
-const channel = { publish: vi.fn(), once: vi.fn(), off: vi.fn() };
+const channel = { publish: vi.fn(), on: vi.fn(), once: vi.fn(), off: vi.fn() };
 const payments = { username: "repairops", confirmChannel: vi.fn() };
 const invoicing = { username: "repairops", confirmChannel: vi.fn() };
 
@@ -78,6 +80,44 @@ describe("OutboxRelayService", () => {
     expect(dao.recordFailureAcrossTenants.mock.calls).toEqual([["1", "message nacked", 20]]);
     expect(dao.markSentAcrossTenants).not.toHaveBeenCalled();
     expect(logged).not.toHaveBeenCalled();
+  });
+
+  it("un exchange ausente no gasta intentos, corta el lote y avisa una vez por minuto", async () => {
+    vi.useFakeTimers();
+    let onError: (error: Error) => void = () => undefined;
+    channel.once.mockImplementation((_event: string, listener: (error: Error) => void) => {
+      onError = listener;
+    });
+    channel.publish.mockImplementation((...args: unknown[]) => {
+      onError(Object.assign(new Error("NOT_FOUND - no exchange"), { code: 404 }));
+      (args[4] as (error: Error) => void)(new Error("channel closed"));
+    });
+    const logged = vi.spyOn(logger, "warn");
+    const service = relay();
+    await service.flush();
+    await service.flush();
+    expect(channel.publish).toHaveBeenCalledTimes(2);
+    expect(logged).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await service.flush();
+    expect(logged).toHaveBeenCalledTimes(2);
+    expect(dao.recordFailureAcrossTenants).not.toHaveBeenCalled();
+    expect(dao.markSentAcrossTenants).not.toHaveBeenCalled();
+  });
+
+  it("un mensaje devuelto cuenta un intento aunque el broker lo confirme", async () => {
+    let onReturn: (message: unknown) => void = () => undefined;
+    channel.on.mockImplementation((_event: string, listener: (message: unknown) => void) => {
+      onReturn = listener;
+    });
+    channel.publish.mockImplementation((...args: unknown[]) => {
+      onReturn({ properties: { messageId: "m1" } });
+      (args[4] as (error: Error | null) => void)(null);
+    });
+    dao.recordFailureAcrossTenants.mockResolvedValue("pending");
+    await relay().flush();
+    expect(dao.recordFailureAcrossTenants.mock.calls).toEqual([["1", "unroutable", 20]]);
+    expect(dao.markSentAcrossTenants).not.toHaveBeenCalled();
   });
 
   it("registra como error la fila que agota los intentos", async () => {

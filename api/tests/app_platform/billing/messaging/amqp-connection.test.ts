@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const connect = vi.hoisted(() => vi.fn());
 vi.mock("amqplib", () => ({ default: { connect } }));
 
+/** Los archivos de prueba comparten módulos ya cargados: sin reiniciarlos el mock no aplica. */
+vi.resetModules();
 const { AmqpConnection } = await import(
   "../../../../src/app_platform/billing/messaging/amqp-connection.js"
 );
