@@ -18,6 +18,7 @@ const LOCK_KEY = "chat_retention_lock";
 @singleton()
 export class ChatRetentionService {
   private timer: NodeJS.Timeout | null = null;
+  private running: Promise<void> = Promise.resolve();
   private lastRunAt: Date | null = null;
   private lastErrorAt: Date | null = null;
 
@@ -49,9 +50,18 @@ export class ChatRetentionService {
         logger.error("Error en la retención de chat", error);
       }
     };
-    void run();
-    this.timer = setInterval(() => void run(), RUN_EVERY_MS);
+    this.running = run();
+    this.timer = setInterval(() => {
+      this.running = run();
+    }, RUN_EVERY_MS);
     this.timer.unref();
+  }
+
+  /** Deja de purgar y espera la purga en curso. */
+  async stop(): Promise<void> {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    await this.running;
   }
 
   // Estado para el monitoreo de plataforma: última corrida y cadencia.

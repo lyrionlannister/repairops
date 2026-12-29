@@ -47,6 +47,8 @@ export interface SubscriptionStatusResult {
   planKey: PlanKey;
   billingInterval: "month" | "year";
   status: SubscriptionStatus;
+  /** Canceló por vencimiento: pagos la informa `expired`. */
+  expired: boolean;
   periodEndsAt: Date | null;
   cancelAtPeriodEnd: boolean;
 }
@@ -203,6 +205,7 @@ export function parseSubscriptionStatus(data: Json): SubscriptionStatusResult {
     planKey: planKey as PlanKey,
     billingInterval: interval as "month" | "year",
     status,
+    expired: data["status"] === "expired",
     periodEndsAt: optional(data["periodEndsAt"], (value) => instant(value, "periodEndsAt")),
     cancelAtPeriodEnd: flag(data["cancelAtPeriodEnd"], "cancelAtPeriodEnd"),
   };

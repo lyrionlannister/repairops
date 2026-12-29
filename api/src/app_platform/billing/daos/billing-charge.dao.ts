@@ -4,6 +4,9 @@ import { repositoryToken } from "../../../core/di/repository-token.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
 import { allowSystemScope } from "../../../core/tenancy/tenant-context.js";
 import { BillingCharge } from "../entities/billing-charge.entity.js";
+import { PAID_PLAN_KEYS } from "../entities/plan.entity.js";
+
+const PLAN_ITEM_CODE = `^(${PAID_PLAN_KEYS.join("|")})-(month|year)$`;
 
 export interface CurrencyTotal {
   currency: string;
@@ -112,6 +115,6 @@ export class BillingChargeDao extends TenantScopedDao<BillingCharge> {
       .createQueryBuilder("entity")
       .where("entity.status = 'approved'")
       .andWhere("entity.chargeType IN ('subscription', 'proration')")
-      .andWhere("entity.itemCode ~ '^(basico|crecimiento|cadena)-(month|year)$'");
+      .andWhere("entity.itemCode ~ :planItemCode", { planItemCode: PLAN_ITEM_CODE });
   }
 }

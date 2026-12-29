@@ -1,7 +1,10 @@
 import { Check, Column, Entity } from "typeorm";
 import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 
-export type PlanKey = "basico" | "crecimiento" | "cadena" | "platform";
+/** Planes que un taller puede contratar. */
+export const PAID_PLAN_KEYS = ["basico", "crecimiento", "cadena"] as const;
+
+export type PlanKey = (typeof PAID_PLAN_KEYS)[number] | "platform";
 
 // Catálogo de la plataforma: sin tenant_id a propósito, igual que las plantillas de
 // sistema. Las filas las inserta la migración CreatePlans.

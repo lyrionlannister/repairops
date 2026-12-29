@@ -82,6 +82,19 @@ describe("arranque del cobro", () => {
     expect(logged).toHaveBeenCalledWith(expect.any(String), { reason: "Invalid URL" });
   });
 
+  it("no cierra la mensajería hasta que el outbox termina de publicar", async () => {
+    let published: () => void = () => undefined;
+    relay.stop.mockReturnValue(new Promise<void>((resolve) => (published = resolve)));
+    const stopping = startBilling(dependencies)();
+
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(messaging.close).not.toHaveBeenCalled();
+
+    published();
+    await stopping;
+    expect(messaging.close).toHaveBeenCalledOnce();
+  });
+
   it("detener espera al outbox, al catálogo y a las entregas en curso", async () => {
     let finish: () => void = () => undefined;
     messaging.close.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));

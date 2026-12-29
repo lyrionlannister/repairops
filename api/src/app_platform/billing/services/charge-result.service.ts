@@ -29,8 +29,10 @@ export class ChargeResultService {
   /**
    * Un cobro aprobado no vuelve atrás y un resultado anterior al guardado se ignora. Lo
    * comprado se acredita una sola vez por cobro. Uno registrado en otro taller no se aplica.
+   *
+   * @returns `true` si dejó en la cuenta un enlace por pagar que no tenía.
    */
-  async apply(result: ChargeResult, { messageId, type }: InboundMessage): Promise<void> {
+  async apply(result: ChargeResult, { messageId, type }: InboundMessage): Promise<boolean> {
     const fields = this.fieldsOf(result);
     const charge = await this.charges.lockOrCreate(fields);
     if (!charge) {
@@ -39,17 +41,18 @@ export class ChargeResultService {
         type,
         chargeId: result.chargeId,
       });
-      return;
+      return false;
     }
-    if (this.isOutdated(charge, result)) return;
+    if (this.isOutdated(charge, result)) return false;
     await this.charges.update(charge.id, fields);
-    await this.updateCheckout(result);
-    if (result.type !== "charge.approved" || charge.appliedAt) return;
+    const newPaymentLink = await this.updateCheckout(result);
+    if (result.type !== "charge.approved" || charge.appliedAt) return newPaymentLink;
 
     await this.credit(result);
     await this.advancePeriod(result);
     const applied = await this.charges.update(charge.id, { appliedAt: new Date() });
     await this.appliedHook.onApplied(applied!);
+    return false;
   }
 
   private fieldsOf(result: ChargeResult): Partial<BillingCharge> & { chargeId: string } {
@@ -69,17 +72,24 @@ export class ChargeResultService {
     return charge.status === "approved" || result.occurredAt < charge.occurredAt;
   }
 
-  /** La cuenta guarda el enlace por pagar; solo lo borra el cobro al que pertenece. */
-  private async updateCheckout(result: ChargeResult): Promise<void> {
+  /**
+   * La cuenta guarda el enlace por pagar; solo lo borra el cobro al que pertenece.
+   *
+   * @returns `true` si guardó un enlace distinto del que tenía.
+   */
+  private async updateCheckout(result: ChargeResult): Promise<boolean> {
     const account = await this.accounts.lockOrCreate();
     if (result.type === "charge.payment_required") {
       await this.accounts.update(account.id, {
         checkoutUrl: result.checkoutUrl,
         checkoutExpiresAt: result.expiresAt,
       });
-    } else if (result.checkoutUrl && account.checkoutUrl === result.checkoutUrl) {
+      return account.checkoutUrl !== result.checkoutUrl;
+    }
+    if (result.checkoutUrl && account.checkoutUrl === result.checkoutUrl) {
       await this.accounts.update(account.id, { checkoutUrl: null, checkoutExpiresAt: null });
     }
+    return false;
   }
 
   /** Un cobro de suscripción mueve el periodo vigente solo hacia adelante. */

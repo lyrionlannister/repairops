@@ -258,6 +258,7 @@ describe("comandos de cobro", () => {
       plans,
       repo(Tenant),
       {} as never,
+      { notifyOwners: async () => undefined } as never,
     );
     app = express();
     app.use(express.json());

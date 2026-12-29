@@ -16,12 +16,15 @@ export type StopBilling = () => Promise<void>;
  * arrancar se registra y no se propaga: el resto de la API sigue atendiendo. Del error solo
  * se registra el mensaje, porque el objeto puede llevar la URL con su contraseña.
  *
- * @returns Lo que hay que esperar antes de cerrar la base de datos.
+ * @returns Lo que hay que esperar antes de cerrar la base de datos. Las conexiones se cierran
+ * cuando el outbox y el catálogo ya terminaron lo que tenían en curso.
  */
 export function startBilling(dependencies: DependencyContainer = container): StopBilling {
-  const stops: StopBilling[] = [];
+  const producers: StopBilling[] = [];
+  let closeMessaging: StopBilling = () => Promise.resolve();
   const stop: StopBilling = async () => {
-    await Promise.allSettled(stops.map((part) => part()));
+    await Promise.allSettled(producers.map((part) => part()));
+    await closeMessaging();
   };
 
   try {
@@ -35,11 +38,11 @@ export function startBilling(dependencies: DependencyContainer = container): Sto
     const catalog = dependencies.resolve(CatalogSyncService);
     const relay = dependencies.resolve(OutboxRelayService);
     const messaging = dependencies.resolve(BillingMessaging);
-    stops.push(
-      async () => catalog.stop(),
+    producers.push(
       async () => relay.stop(),
-      () => messaging.close(),
+      async () => catalog.stop(),
     );
+    closeMessaging = () => messaging.close();
     catalog.start();
     relay.start();
     messaging.consumePaymentResults(dependencies.resolve(PaymentResultsHandler));

@@ -222,4 +222,15 @@ describe("OutboxRelayService", () => {
     await stopping;
     expect(dao.markSentAcrossTenants).toHaveBeenCalledWith("1");
   });
+
+  it("un fallo al contar el atraso no frena la publicación", async () => {
+    vi.useFakeTimers();
+    redis.set.mockResolvedValue("OK");
+    dao.countBacklogAcrossTenants.mockRejectedValue(new Error("consulta cancelada"));
+    const service = relay();
+    service.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    await service.stop();
+    expect(dao.markSentAcrossTenants).toHaveBeenCalledTimes(2);
+  });
 });

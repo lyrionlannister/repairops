@@ -84,7 +84,8 @@ export class OutboxRelayService {
 
   /**
    * Avisa de las filas descartadas o pendientes hace más de 15 minutos, contadas por destino
-   * y tipo. Consulta como mucho cada 10 minutos.
+   * y tipo. Consulta como mucho cada 10 minutos. Un fallo del conteo se registra y no impide
+   * publicar.
    */
   private async warnBacklog(): Promise<void> {
     const now = Date.now();
@@ -92,8 +93,12 @@ export class OutboxRelayService {
       return;
     }
     this.backlogCheckedAt = now;
-    const backlog = await this.outbox.countBacklogAcrossTenants(new Date(now - STALE_PENDING_MS));
-    if (backlog.length > 0) logger.warn("Outbox de cobro: mensajes sin salir", { backlog });
+    try {
+      const backlog = await this.outbox.countBacklogAcrossTenants(new Date(now - STALE_PENDING_MS));
+      if (backlog.length > 0) logger.warn("Outbox de cobro: mensajes sin salir", { backlog });
+    } catch (error) {
+      logger.warn("Outbox de cobro: no se pudo contar el atraso", error);
+    }
   }
 
   /**

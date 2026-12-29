@@ -23,6 +23,7 @@ import {
   NoopChargeAppliedHook,
   type ChargeAppliedHook,
 } from "../../../../src/app_platform/billing/services/charge-applied.hook.js";
+import type { BillingNoticeService } from "../../../../src/app_platform/billing/services/billing-notice.service.js";
 import { PaymentResultsHandler } from "../../../../src/app_platform/billing/services/payment-results.handler.js";
 import type { InboundMessage } from "../../../../src/app_platform/billing/messaging/messaging.types.js";
 import { ensureFixtureTenant } from "../../../support/tenant-fixture.subscriber.js";
@@ -39,7 +40,12 @@ afterAll(async () => {
   await AppDataSource.destroy();
 });
 
-function handler(hook: ChargeAppliedHook = new NoopChargeAppliedHook()): PaymentResultsHandler {
+const silentNotices = { notifyOwners: async () => undefined } as unknown as BillingNoticeService;
+
+function handler(
+  hook: ChargeAppliedHook = new NoopChargeAppliedHook(),
+  notices: BillingNoticeService = silentNotices,
+): PaymentResultsHandler {
   const accounts = new BillingAccountDao(repo(BillingAccount));
   const subscriptions = new SubscriptionDao(repo(Subscription));
   return new PaymentResultsHandler(
@@ -56,6 +62,7 @@ function handler(hook: ChargeAppliedHook = new NoopChargeAppliedHook()): Payment
       new WhatsappMessagePackageDao(repo(WhatsappMessagePackage)),
       hook,
     ),
+    notices,
   );
 }
 
@@ -593,5 +600,116 @@ describe("PaymentResultsHandler: solicitudes", () => {
       ),
     );
     expect(await repo(BillingOutbox).countBy({ lastError: code })).toBe(0);
+  });
+});
+
+describe("PaymentResultsHandler: avisos a los dueños", () => {
+  const spy = () => {
+    const notifyOwners = vi.fn(async (_notice: unknown) => undefined);
+    return { notifyOwners, subject: handler(undefined, { notifyOwners } as never) };
+  };
+  const paymentRequired = (customerId: string, extra: Record<string, unknown> = {}) =>
+    chargeData(customerId, {
+      chargeType: "subscription",
+      itemCode: "basico-month",
+      status: "pending",
+      checkoutUrl: `https://pagos.test/${randomUUID()}`,
+      ...extra,
+    });
+
+  it("un cobro de suscripción por pagar avisa con el enlace, una sola vez", async () => {
+    const a = await workshop();
+    const data = paymentRequired(a.customerId);
+    const { notifyOwners, subject } = spy();
+    const first = message("charge.payment_required", data);
+
+    await subject.handle(first);
+    await subject.handle(first);
+    await subject.handle(message("charge.payment_required", data));
+
+    expect(notifyOwners).toHaveBeenCalledTimes(1);
+    expect(notifyOwners).toHaveBeenCalledWith({
+      subject: "Tu pago de RepairOps está pendiente",
+      message: expect.any(String),
+      action: { label: "Pagar ahora", url: data["checkoutUrl"] },
+    });
+  });
+
+  it("un cobro por pagar que no es de suscripción no avisa", async () => {
+    const a = await workshop();
+    const { notifyOwners, subject } = spy();
+
+    await subject.handle(
+      message("charge.payment_required", paymentRequired(a.customerId, { chargeType: "one_off" })),
+    );
+
+    expect(notifyOwners).not.toHaveBeenCalled();
+  });
+
+  it("un cobro por pagar atrasado respecto a la aprobación no avisa", async () => {
+    const a = await workshop();
+    const data = paymentRequired(a.customerId);
+    const { notifyOwners, subject } = spy();
+
+    await subject.handle(message("charge.approved", { ...data, status: "approved" }));
+    await subject.handle(message("charge.payment_required", data));
+
+    expect(notifyOwners).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["expired", false, "Tu suscripción de RepairOps fue suspendida"],
+    ["canceled", true, "Tu suscripción de RepairOps terminó"],
+    ["expired", true, "Tu suscripción de RepairOps terminó"],
+  ])(
+    "subscription.status %s (cancelAtPeriodEnd %s) avisa una sola vez",
+    async (status, cancelAtPeriodEnd, title) => {
+      const a = await workshop();
+      const data = statusData(a.customerId, { status, cancelAtPeriodEnd });
+      const { notifyOwners, subject } = spy();
+      const first = message("subscription.status", data);
+
+      await subject.handle(first);
+      await subject.handle(first);
+      await subject.handle(message("subscription.status", data, "2026-06-02T10:00:00.000Z"));
+
+      expect(notifyOwners).toHaveBeenCalledTimes(1);
+      expect(notifyOwners).toHaveBeenCalledWith(
+        expect.objectContaining({ subject: title, action: null }),
+      );
+    },
+  );
+
+  it("un estado atrasado, activo, en gracia o cancelado sin motivo no avisa", async () => {
+    const a = await workshop();
+    const data = statusData(a.customerId);
+    const { notifyOwners, subject } = spy();
+
+    await subject.handle(message("subscription.status", data, "2026-06-05T10:00:00.000Z"));
+    await subject.handle(message("subscription.status", { ...data, status: "expired" }));
+    await subject.handle(
+      message("subscription.status", { ...data, status: "in_grace" }, "2026-06-06T10:00:00.000Z"),
+    );
+    await subject.handle(
+      message("subscription.status", { ...data, status: "canceled" }, "2026-06-07T10:00:00.000Z"),
+    );
+
+    expect(notifyOwners).not.toHaveBeenCalled();
+  });
+
+  it("un aviso que falla se registra y no reencola el mensaje ni deshace el estado", async () => {
+    const a = await workshop();
+    const failing = { notifyOwners: vi.fn().mockRejectedValue(new Error("correo caído")) };
+    const logged = vi.spyOn(logger, "error");
+
+    await expect(
+      handler(undefined, failing as never).handle(
+        message("subscription.status", statusData(a.customerId, { status: "expired" })),
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(await subscriptionOf(a.id)).toMatchObject({ status: "canceled" });
+    expect(logged).toHaveBeenCalledWith(expect.any(String), expect.anything(), expect.any(Error));
+    logged.mockRestore();
   });
 });

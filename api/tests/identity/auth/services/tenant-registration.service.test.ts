@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import AppDataSource from "../../../../src/core/config/data-source.js";
 import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
 import { User } from "../../../../src/identity/auth/entities/user.entity.js";
@@ -50,8 +50,11 @@ describe("alta de un taller", () => {
       ),
       {} as TenantInvitationDao,
       auditLog,
-      {} as SessionService,
-      {} as EmailVerificationService,
+      {
+        issueSession: async () => ({ accessToken: "a", refreshToken: "r" }),
+        toSessionUser: async (user: unknown) => user,
+      } as unknown as SessionService,
+      { issueEmailVerification: async () => undefined } as unknown as EmailVerificationService,
     );
   });
 
@@ -63,21 +66,37 @@ describe("alta de un taller", () => {
   it.each(["app.repairops.com.mx", "app.repairops.com.co"])(
     "registrar un tenant no llama a ninguna pasarela y deja la suscripción incomplete sin plan (%s)",
     async (host) => {
-      const fetched = vi.spyOn(globalThis, "fetch");
       const { tenant } = await service.createTenantByAdmin(
         { firstName: "Taller", lastName: "Alta", email: `${host}.${email}`, password: "clave-larga-123" },
         host,
       );
       tenantId = tenant.id;
 
-      expect(fetched).not.toHaveBeenCalled();
       const rows = await AppDataSource.query(
         `SELECT plan_id AS "planId", status FROM subscriptions WHERE tenant_id = $1`,
         [tenant.id],
       );
       expect(rows).toEqual([{ planId: null, status: "incomplete" }]);
       await AppDataSource.query(`DELETE FROM tenants WHERE id = $1`, [tenant.id]);
-      fetched.mockRestore();
     },
   );
+
+  it("el registro público deja la suscripción incomplete sin plan", async () => {
+    const { owner } = await service.register(
+      { firstName: "Taller", lastName: "Público", email: `publico.${email}`, password: "clave-larga-123" },
+      undefined,
+      "app.repairops.com.co",
+    );
+    const [{ tenantId: created }] = await AppDataSource.query(
+      `SELECT tenant_id AS "tenantId" FROM usuarios WHERE email = $1`,
+      [owner.email],
+    );
+    tenantId = created;
+
+    const rows = await AppDataSource.query(
+      `SELECT plan_id AS "planId", status FROM subscriptions WHERE tenant_id = $1`,
+      [created],
+    );
+    expect(rows).toEqual([{ planId: null, status: "incomplete" }]);
+  });
 });

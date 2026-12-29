@@ -97,6 +97,7 @@ describe("billing routes", () => {
   });
 
   afterAll(async () => {
+    await AppDataSource.query(`DELETE FROM billing_charges WHERE tenant_id = $1`, [tenantId]);
     await AppDataSource.destroy();
   });
 
@@ -192,8 +193,8 @@ describe("billing routes", () => {
       AppDataSource.query(
         `INSERT INTO billing_charges
            (tenant_id, charge_id, charge_type, item_code, quantity, status, amount, currency, tax_rate, occurred_at)
-         VALUES ($1, $2, $3, $4, 1, $5, $6, $7, 0, now())`,
-        [tenantId, randomUUID(), type, item, status, amount, currency],
+         VALUES ($1, $2, $3, $4, 1, $5, $6, $7, 0, $8)`,
+        [tenantId, randomUUID(), type, item, status, amount, currency, new Date(Date.now() - 1000)],
       );
     await charge("approved", "100.10", "MXN", "subscription", "cadena-year");
     await charge("approved", "50.20", "MXN", "one_off", "whatsapp-500");

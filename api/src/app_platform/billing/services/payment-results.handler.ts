@@ -25,7 +25,15 @@ import {
   type RegisteredResult,
 } from "../messaging/payment-results.parsers.js";
 import { trialTerms } from "../utils/trial-terms.js";
+import { BillingNoticeService, type BillingNotice } from "./billing-notice.service.js";
+import { cancellationNotice, paymentPendingNotice } from "./billing-notices.js";
 import { ChargeResultService } from "./charge-result.service.js";
+
+/** Aviso a los dueños de un taller, que se envía cuando el cambio ya está guardado. */
+interface PendingNotice {
+  tenantId: string;
+  notice: BillingNotice;
+}
 
 /** Aplica a las tablas de cobro lo que responde e informa el servicio de pagos. */
 @singleton()
@@ -38,20 +46,23 @@ export class PaymentResultsHandler {
     private plans: PlanDao,
     @inject(repositoryToken(Tenant)) private tenants: Repository<Tenant>,
     private chargeResults: ChargeResultService,
+    private notices: BillingNoticeService,
   ) {}
 
   /**
    * Todo el efecto de un mensaje va en una transacción junto con su marca de recibido: un
    * `messageId` repetido no hace nada, y si algo falla no queda nada. Un tipo desconocido se
-   * ignora.
+   * ignora. Ya confirmada, avisa a los dueños si cambió algo que deban saber; un aviso que
+   * no sale se registra y no hace fallar el mensaje.
    *
    * @throws {InvalidResultError} Si el contenido no cumple el contrato.
    */
   async handle(message: InboundMessage): Promise<void> {
+    let pending: PendingNotice | null;
     try {
-      await runInTransaction(async () => {
-        if (!(await this.inbox.claim(message.messageId, "payments", message.type))) return;
-        await this.dispatch(message);
+      pending = await runInTransaction(async () => {
+        if (!(await this.inbox.claim(message.messageId, "payments", message.type))) return null;
+        return this.dispatch(message);
       });
     } catch (error) {
       if (error instanceof InvalidResultError) {
@@ -63,14 +74,28 @@ export class PaymentResultsHandler {
       }
       throw error;
     }
+    if (pending) await this.send(pending, message);
   }
 
-  private async dispatch(message: InboundMessage): Promise<void> {
+  private async send(
+    { tenantId, notice }: PendingNotice,
+    { messageId, type }: InboundMessage,
+  ): Promise<void> {
+    try {
+      await runWithTenant(tenantId, () => this.notices.notifyOwners(notice));
+    } catch (error) {
+      logger.error("No se pudo avisar a los dueños del cobro", { messageId, type }, error);
+    }
+  }
+
+  private async dispatch(message: InboundMessage): Promise<PendingNotice | null> {
     switch (message.type) {
       case "request.registered":
-        return this.registered(message);
+        await this.registered(message);
+        break;
       case "request.invalid":
-        return this.invalid(message);
+        await this.invalid(message);
+        break;
       case "subscription.status":
         return this.subscriptionStatus(message);
       case "charge.approved":
@@ -81,6 +106,7 @@ export class PaymentResultsHandler {
       default:
         logger.debug("Resultado de pagos ignorado", { type: message.type });
     }
+    return null;
   }
 
   private async registered(message: InboundMessage): Promise<void> {
@@ -161,23 +187,23 @@ export class PaymentResultsHandler {
    * Un estado de una suscripción distinta de la de la cuenta se descarta; si la cuenta no tenía
    * ninguna, queda la del resultado. Uno igual de viejo o más que el aplicado no cambia nada.
    */
-  private async subscriptionStatus(message: InboundMessage): Promise<void> {
+  private async subscriptionStatus(message: InboundMessage): Promise<PendingNotice | null> {
     const result = parseSubscriptionStatus(message.data);
     const occurredAt = instant(message.occurredAt, "occurredAt");
     const account = await this.accountOf(message, result.customerId);
-    if (!account) return;
-    await runWithTenant(account.tenantId, async () => {
+    if (!account) return null;
+    return runWithTenant(account.tenantId, async () => {
       const { id, subscriptionId } = await this.accounts.lockOrCreate();
       if (subscriptionId && subscriptionId !== result.subscriptionId) {
         logger.warn("Estado de otra suscripción, se descarta", {
           messageId: message.messageId,
           type: message.type,
         });
-        return;
+        return null;
       }
       const subscription = await this.subscriptions.lockCurrent();
       if (!subscription) throw new Error("El taller no tiene suscripción");
-      if (subscription.statusVersion && occurredAt <= subscription.statusVersion) return;
+      if (subscription.statusVersion && occurredAt <= subscription.statusVersion) return null;
       const plan = await this.plans.findByKey(result.planKey);
       if (!plan) throw new Error("El plan del resultado no existe");
       if (!subscriptionId) {
@@ -191,14 +217,23 @@ export class PaymentResultsHandler {
         cancelAtPeriodEnd: result.cancelAtPeriodEnd,
         statusVersion: occurredAt,
       });
+      const notice = cancellationNotice(subscription.status, result);
+      return notice && { tenantId: account.tenantId, notice };
     });
   }
 
-  private async charge(type: ChargeResultType, message: InboundMessage): Promise<void> {
+  private async charge(
+    type: ChargeResultType,
+    message: InboundMessage,
+  ): Promise<PendingNotice | null> {
     const result = parseCharge(type, message.occurredAt, message.data);
     const account = await this.accountOf(message, result.customerId);
-    if (!account) return;
-    await runWithTenant(account.tenantId, () => this.chargeResults.apply(result, message));
+    if (!account) return null;
+    const newPaymentLink = await runWithTenant(account.tenantId, () =>
+      this.chargeResults.apply(result, message),
+    );
+    if (!newPaymentLink || result.chargeType !== "subscription" || !result.checkoutUrl) return null;
+    return { tenantId: account.tenantId, notice: paymentPendingNotice(result.checkoutUrl) };
   }
 
   private async accountOf(
