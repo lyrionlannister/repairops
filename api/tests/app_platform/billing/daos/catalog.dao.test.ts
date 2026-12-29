@@ -4,18 +4,19 @@ import AppDataSource from "../../../../src/core/config/data-source.js";
 import { CatalogApplication } from "../../../../src/app_platform/billing/entities/catalog-application.entity.js";
 import { CatalogItem } from "../../../../src/app_platform/billing/entities/catalog-item.entity.js";
 import { CatalogDao } from "../../../../src/app_platform/billing/daos/catalog.dao.js";
+import { CatalogApplicationDao } from "../../../../src/app_platform/billing/daos/catalog-application.dao.js";
+import { runInTransaction } from "../../../../src/core/database/transaction-context.js";
 
 describe("CatalogDao", () => {
   let dao: CatalogDao;
+  let applicationDao: CatalogApplicationDao;
   const itemCode = `product-a-${Date.now()}`;
 
   beforeAll(async () => {
     await AppDataSource.initialize();
     await AppDataSource.getRepository(CatalogApplication).clear();
-    dao = new CatalogDao(
-      AppDataSource.getRepository(CatalogItem),
-      AppDataSource.getRepository(CatalogApplication),
-    );
+    applicationDao = new CatalogApplicationDao(AppDataSource.getRepository(CatalogApplication));
+    dao = new CatalogDao(AppDataSource.getRepository(CatalogItem), applicationDao);
   });
 
   afterAll(async () => {
@@ -32,6 +33,23 @@ describe("CatalogDao", () => {
     await expect(
       applications.insert({ name: "product-b", active: true, issuerByCountry: {}, version: 1 }),
     ).rejects.toThrow(/CHK_catalog_application_name/);
+  });
+
+  it("dentro de una transacción lee lo propio y al fallar no queda escrito", async () => {
+    await AppDataSource.getRepository(CatalogApplication).clear();
+    await expect(
+      runInTransaction(async () => {
+        await applicationDao.create({
+          name: "repairops",
+          active: true,
+          issuerByCountry: {},
+          version: 1,
+        });
+        expect(await dao.application()).toMatchObject({ version: 1 });
+        throw new Error("revertir");
+      }),
+    ).rejects.toThrow("revertir");
+    expect(await dao.application()).toBeNull();
   });
 
   it("findItem devuelve el artículo por itemCode o null", async () => {
