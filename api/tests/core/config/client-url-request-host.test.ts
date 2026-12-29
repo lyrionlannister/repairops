@@ -3,8 +3,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
-// Mismo motivo que en billing.service.test.ts: mock compartido de
-// Resend para que ningún import transitivo cargue el cliente real.
+// Mock compartido de Resend para que ningún import transitivo cargue el cliente real.
 vi.mock(
   "../../../src/identity/auth/clients/resend.client.js",
   async () => (await import("../../support/resend-client.mock.js")).resendClientMock,

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { IsNull, Repository } from "typeorm";
+import { IsNull, Repository, type SelectQueryBuilder } from "typeorm";
 import { singleton, inject } from "tsyringe";
 import { repositoryToken } from "../../../core/di/repository-token.js";
 import { TenantScopedDao } from "../../../core/daos/tenant-scoped.dao.js";
@@ -98,12 +98,19 @@ export class BillingOutboxDao extends TenantScopedDao<BillingOutbox> {
   }
 
   /** Si el taller activo tiene mensajes sin respuesta del destino y sin darse por perdidos. */
-  async hasUnresolved(target: OutboxTarget, type?: string): Promise<boolean> {
-    const query = this.scoped()
+  async hasUnresolved(target: OutboxTarget): Promise<boolean> {
+    return this.unresolved(target).getExists();
+  }
+
+  /** Los mensajes de ese tipo que cuentan para {@link hasUnresolved}. */
+  async findUnresolved(target: OutboxTarget, type: string): Promise<BillingOutbox[]> {
+    return this.unresolved(target).andWhere("entity.type = :type", { type }).getMany();
+  }
+
+  private unresolved(target: OutboxTarget): SelectQueryBuilder<BillingOutbox> {
+    return this.scoped()
       .andWhere("entity.target = :target AND entity.resolvedAt IS NULL", { target })
       .andWhere("entity.status <> 'failed'");
-    if (type) query.andWhere("entity.type = :type", { type });
-    return query.getExists();
   }
 
   /** Para resultados que citan el mensaje original y no traen taller. */

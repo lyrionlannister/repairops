@@ -76,6 +76,7 @@ import { TenantFiscalProfile } from "../../app_platform/billing/entities/tenant-
 import { BillingAccount } from "../../app_platform/billing/entities/billing-account.entity.js";
 import { BillingCharge } from "../../app_platform/billing/entities/billing-charge.entity.js";
 import { BillingOutbox } from "../../app_platform/billing/entities/billing-outbox.entity.js";
+import { BillingMethodRequest } from "../../app_platform/billing/entities/billing-method-request.entity.js";
 import { BillingInbox } from "../../app_platform/billing/entities/billing-inbox.entity.js";
 import { optionalEnv, optionalEnvNumber, requiredEnv } from "./env.js";
 
@@ -173,6 +174,7 @@ export const appDataSourceOptions: DataSourceOptions = {
     BillingCharge,
     BillingOutbox,
     BillingInbox,
+    BillingMethodRequest,
   ],
 };
 

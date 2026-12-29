@@ -4,6 +4,7 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { sendError } from "../../../core/http/error-response.js";
 import { flattenValidationErrors } from "../../../core/common/utils/validation-errors.js";
+import { idempotencyKeyOf } from "../utils/idempotency-key.js";
 import { RegisterPaymentMethodDto } from "../dtos/register-payment-method.dto.js";
 import { PaymentMethodService } from "../services/payment-method.service.js";
 
@@ -27,7 +28,7 @@ export class PaymentMethodController {
         res.status(400).json({ error: flattenValidationErrors(errors) });
         return;
       }
-      res.status(201).json(await this.service.register(dto.data));
+      res.status(201).json(await this.service.register(dto.data, idempotencyKeyOf(req)));
     } catch (error) {
       sendError(res, error, 500);
     }

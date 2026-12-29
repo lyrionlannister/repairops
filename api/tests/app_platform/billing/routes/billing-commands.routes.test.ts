@@ -9,6 +9,9 @@ import { AuditLog } from "../../../../src/core/audit/entities/audit-log.entity.j
 import { AuditLogDao } from "../../../../src/core/audit/daos/audit-log.dao.js";
 import { AuditLogService } from "../../../../src/core/audit/services/audit-log.service.js";
 import { BillingAccount } from "../../../../src/app_platform/billing/entities/billing-account.entity.js";
+import { BillingMethodRequest } from "../../../../src/app_platform/billing/entities/billing-method-request.entity.js";
+import { BillingMethodRequestDao } from "../../../../src/app_platform/billing/daos/billing-method-request.dao.js";
+import { logger } from "../../../../src/core/logging/logger.js";
 import { BillingCharge } from "../../../../src/app_platform/billing/entities/billing-charge.entity.js";
 import { BillingInbox } from "../../../../src/app_platform/billing/entities/billing-inbox.entity.js";
 import { BillingOutbox } from "../../../../src/app_platform/billing/entities/billing-outbox.entity.js";
@@ -238,7 +241,14 @@ describe("comandos de cobro", () => {
       new BillingCatalogService(catalog, plans, subscriptions),
     );
     const methods = new PaymentMethodController(
-      new PaymentMethodService(gate, profiles, accounts, client, audit),
+      new PaymentMethodService(
+        gate,
+        profiles,
+        accounts,
+        new BillingMethodRequestDao(repo(BillingMethodRequest)),
+        client,
+        audit,
+      ),
     );
     handler = new PaymentResultsHandler(
       new BillingInboxDao(repo(BillingInbox)),
@@ -329,6 +339,64 @@ describe("comandos de cobro", () => {
     expect(await outboxOf(shop.id)).toHaveLength(1);
   });
 
+  it("un subscription.create enviado sin respuesta hace más de 15 minutos no bloquea", async () => {
+    const shop = await workshop();
+    const age = (minutes: number) =>
+      repo(BillingOutbox).update(
+        { tenantId: shop.id },
+        { status: "sent", createdAt: new Date(Date.now() - minutes * 60_000) },
+      );
+    await select(shop).expect(202);
+    await age(14);
+    expect((await select(shop, "cadena")).body.code).toBe("SUBSCRIPTION_IN_PROGRESS");
+
+    await age(16);
+    const warn = vi.spyOn(logger, "warn");
+    await select(shop, "cadena").expect(202);
+    expect(await outboxOf(shop.id)).toHaveLength(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("sin respuesta"), expect.anything());
+    warn.mockRestore();
+  });
+
+  it.each([
+    ["DUPLICATE_SUBSCRIPTION", 409, "DUPLICATE_SUBSCRIPTION"],
+    ["INVALID_REQUEST", 422, "INVALID_REQUEST"],
+    ["Sin confirmación del broker", 409, "REQUEST_FAILED"],
+  ])("repetir la clave de un mensaje fallido (%s) responde su error", async (lastError, status, code) => {
+    const shop = await workshop();
+    const key = randomUUID();
+    await select(shop, "basico", key).expect(202);
+    await repo(BillingOutbox).update({ tenantId: shop.id }, { status: "failed", lastError });
+    const res = await select(shop, "basico", key);
+    expect([res.status, res.body.code]).toEqual([status, code]);
+    expect(res.body.error).not.toContain("broker");
+    expect(await outboxOf(shop.id)).toHaveLength(1);
+  });
+
+  it("si falló el pago de un cambio de plan vencido, repetir la clave lo informa", async () => {
+    const shop = await workshop({
+      status: "past_due",
+      plan: "basico",
+      account: { subscriptionId: randomUUID() },
+    });
+    const key = randomUUID();
+    await select(shop, "cadena", key).expect(202);
+    await repo(BillingOutbox).update(
+      { tenantId: shop.id, type: "subscription.pay" },
+      { status: "failed", lastError: "NOTHING_DUE" },
+    );
+    expect((await select(shop, "cadena", key)).body.code).toBe("NOTHING_DUE");
+  });
+
+  it("repetir el plan que ya esperaba no escribe otra bitácora", async () => {
+    const shop = await workshop({ customer: false });
+    await select(shop).expect(202);
+    await select(shop).expect(202);
+    expect(await repo(AuditLog).countBy({ tenantId: shop.id })).toBe(1);
+    await select(shop, "cadena").expect(202);
+    expect(await repo(AuditLog).countBy({ tenantId: shop.id })).toBe(2);
+  });
+
   it("con prueba local en curso conserva su fin y con una anterior no regala otra", async () => {
     const end = new Date(Date.now() + 5 * 86_400_000);
     const trialing = await workshop({
@@ -393,6 +461,11 @@ describe("comandos de cobro", () => {
       "subscription.change_plan",
       "subscription.pay",
     ]);
+    expect(messages[0].payload).toEqual({
+      subscriptionId,
+      planCode: "cadena-month",
+      proration: "none",
+    });
     expect(messages[1].payload).toMatchObject({ subscriptionId, channel: "checkout" });
     expect(payments.getSubscription).not.toHaveBeenCalled();
   });
@@ -603,6 +676,53 @@ describe("comandos de cobro", () => {
       expect(created.body).not.toHaveProperty("customerId");
       const [log] = await repo(AuditLog).find({ where: { tenantId: shop.id } });
       expect(JSON.stringify(log)).not.toContain("tok_test");
+    });
+
+    it("el doble envío de un registro llama a pagos una sola vez", async () => {
+      const shop = await workshop();
+      const stored = method(shop.customerId!);
+      payments.listPaymentMethods.mockResolvedValue([stored]);
+      let finish!: () => void;
+      payments.registerPaymentMethod.mockImplementation(
+        () => new Promise((resolve) => (finish = () => resolve(stored))),
+      );
+      const key = randomUUID();
+      const body = { data: { token: "tok_test" } };
+      const first = post(shop, "/payment-method", body, key).then((res) => res);
+      await vi.waitFor(() => expect(payments.registerPaymentMethod).toHaveBeenCalled());
+      const concurrent = await post(shop, "/payment-method", body, key);
+      expect([concurrent.status, concurrent.body.code]).toEqual([409, "REQUEST_IN_PROGRESS"]);
+      finish();
+      expect((await first).status).toBe(201);
+
+      payments.refreshPaymentMethod.mockResolvedValue(stored);
+      const repeated = await post(shop, "/payment-method", body, key);
+      expect([repeated.status, repeated.body.id]).toEqual([201, stored.id]);
+      const other = await post(shop, "/payment-method", { data: { token: "otro" } }, key);
+      expect(other.body.code).toBe("IDEMPOTENCY_KEY_REUSED");
+      expect(payments.registerPaymentMethod).toHaveBeenCalledTimes(1);
+      expect(await repo(AuditLog).countBy({ tenantId: shop.id })).toBe(1);
+    });
+
+    it("un registro que falla libera la clave", async () => {
+      const shop = await workshop();
+      const key = randomUUID();
+      payments.registerPaymentMethod
+        .mockRejectedValueOnce(new PaymentsUnavailableError())
+        .mockResolvedValueOnce(method(shop.customerId!));
+      await post(shop, "/payment-method", { data: {} }, key).expect(503);
+      await post(shop, "/payment-method", { data: {} }, key).expect(201);
+    });
+
+    it("la clave de un taller no afecta a la de otro", async () => {
+      const [a, b] = [await workshop(), await workshop()];
+      const key = randomUUID();
+      payments.registerPaymentMethod
+        .mockResolvedValueOnce(method(a.customerId!))
+        .mockResolvedValueOnce(method(b.customerId!));
+      await post(a, "/payment-method", { data: {} }, key).expect(201);
+      await post(b, "/payment-method", { data: {} }, key).expect(201);
+      expect(payments.registerPaymentMethod).toHaveBeenCalledTimes(2);
     });
 
     it("refresh de un methodId ajeno: 404 sin llamar a refresh", async () => {

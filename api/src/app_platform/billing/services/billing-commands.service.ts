@@ -31,6 +31,40 @@ export type ExtraKind = "user" | "branch";
 type Operation =
   "select-plan" | "select-plan-pay" | "pay" | "cancel" | "resume" | "package" | "extra";
 
+/** Pasado este tiempo sin respuesta, un alta ya enviada se da por perdida. */
+const LOST_AFTER_MS = 15 * 60_000;
+
+/** Rechazos de pagos que describen un choque con el estado actual; el resto son datos no válidos. */
+const CONFLICT_CODES = new Set([
+  "CHARGE_IN_PROGRESS",
+  "DUPLICATE_SUBSCRIPTION",
+  "IDEMPOTENCY_CONFLICT",
+  "IDEMPOTENCY_KEY_REUSED",
+  "NOTHING_DUE",
+  "REFERENCE_IN_USE",
+  "SUBSCRIPTION_CANCELED",
+]);
+const PAYMENTS_CODE = /^[A-Z][A-Z_]+$/;
+
+/**
+ * El error de un mensaje descartado. `lastError` es el código con que pagos lo rechazó o, si
+ * no llegó a publicarse, el fallo del broker, que no se muestra.
+ */
+function failedRequest(lastError: string | null): BusinessError {
+  if (!lastError || !PAYMENTS_CODE.test(lastError)) {
+    return new BusinessError(
+      "No se pudo enviar la solicitud de cobro. Intenta de nuevo.",
+      409,
+      "REQUEST_FAILED",
+    );
+  }
+  return new BusinessError(
+    "El servicio de pagos rechazó la solicitud. Revisa los datos e intenta de nuevo.",
+    CONFLICT_CODES.has(lastError) ? 409 : 422,
+    lastError,
+  );
+}
+
 /** Una petición del cliente: su clave y lo que pidió, para reconocer su repetición. */
 interface Intent {
   publicId: string;
@@ -54,7 +88,8 @@ const keyOf = ({ publicId, key }: Intent, operation: Operation): string =>
 /**
  * Pide a pagos, por el outbox, lo que el taller activo quiere comprar o cambiar. Los ids de
  * pagos salen siempre de la cuenta del taller, nunca de la petición. Repetir una petición con
- * la misma clave no encola nada; con otro contenido responde `IDEMPOTENCY_KEY_REUSED`.
+ * la misma clave no encola nada: responde el error si su mensaje falló, y
+ * `IDEMPOTENCY_KEY_REUSED` si pide otra cosa.
  */
 @singleton()
 export class BillingCommandsService {
@@ -105,11 +140,10 @@ export class BillingCommandsService {
       (await callPayments(() => this.payments.getSubscription(subscriptionId))).status ===
         "canceled";
 
-    await this.once(intent, async (locked) => {
+    const changed = await this.once(intent, async (locked) => {
       if (locked.subscriptionId !== subscriptionId) throw this.inProgress();
       if (subscriptionId === null || canceledInPayments) {
-        await this.requestSubscription(intent, locked, subscription, item);
-        return;
+        return this.requestSubscription(intent, locked, subscription, item);
       }
       if (subscription.status === "incomplete") throw this.inProgress();
       await this.enqueue(intent, {
@@ -118,24 +152,28 @@ export class BillingCommandsService {
         payload: {
           subscriptionId,
           planCode: item.itemCode,
-          ...(lapsed ? {} : { proration: "period_end" }),
+          proration: lapsed ? "none" : "period_end",
         },
       });
       if (lapsed) await this.enqueuePay(intent, "select-plan-pay", locked);
+      return true;
     });
-    await this.record(AUDIT_ACTIONS.BILLING_PLAN_SELECTED, subscription, {
-      planKey,
-      billingInterval,
-    });
+    if (changed) {
+      await this.record(AUDIT_ACTIONS.BILLING_PLAN_SELECTED, subscription, {
+        planKey,
+        billingInterval,
+      });
+    }
   }
 
   async payPending(key: string, requestHost?: string): Promise<void> {
     const subscription = await this.gate.requireChargeable();
     await this.profiles.require();
     const intent = this.intent(subscription, key, "pay", {});
-    const enqueued = await this.once(intent, (account) =>
-      this.enqueuePay(intent, "pay", account, requestHost),
-    );
+    const enqueued = await this.once(intent, async (account) => {
+      await this.enqueuePay(intent, "pay", account, requestHost);
+      return true;
+    });
     if (enqueued) await this.record(AUDIT_ACTIONS.BILLING_PAYMENT_REQUESTED, subscription, {});
   }
 
@@ -212,6 +250,7 @@ export class BillingCommandsService {
         },
       });
       await this.forgetCheckout(account);
+      return true;
     });
     if (enqueued) await this.record(action, subscription, { itemCode, quantity });
   }
@@ -230,6 +269,7 @@ export class BillingCommandsService {
         type: `subscription.${operation}`,
         payload: { subscriptionId: this.subscriptionIdOf(account), ...extra },
       });
+      return true;
     });
     if (enqueued) await this.record(action, subscription, {});
   }
@@ -238,16 +278,16 @@ export class BillingCommandsService {
    * La cuenta deja de apuntar a la suscripción anterior en la misma transacción, para que el
    * primer estado de la nueva se acepte. Sin cliente en pagos no se encola nada: queda el plan
    * esperando.
+   *
+   * @returns `false` si ya esperaba ese mismo plan.
    */
   private async requestSubscription(
     intent: Intent,
     account: BillingAccount,
     subscription: Subscription,
     item: CatalogItem,
-  ): Promise<void> {
-    if (await this.outbox.hasUnresolved("payments", "subscription.create")) {
-      throw this.inProgress();
-    }
+  ): Promise<boolean> {
+    await this.assertNoSubscriptionInFlight();
     const terms = trialTerms(subscription);
     if (!account.customerId) {
       await this.accounts.update(account.id, {
@@ -255,7 +295,7 @@ export class BillingCommandsService {
         pendingPlanCode: item.itemCode,
         pendingTrialEndsAt: terms.trialEndsAt ? new Date(terms.trialEndsAt) : null,
       });
-      return;
+      return account.pendingPlanCode !== item.itemCode;
     }
     await this.enqueue(intent, {
       operation: "select-plan",
@@ -269,6 +309,25 @@ export class BillingCommandsService {
       },
     });
     await this.accounts.update(account.id, { subscriptionId: null });
+    return true;
+  }
+
+  /**
+   * Un alta enviada hace más de 15 minutos y sin respuesta no bloquea.
+   *
+   * @throws {BusinessError} 409 `SUBSCRIPTION_IN_PROGRESS`.
+   */
+  private async assertNoSubscriptionInFlight(now = Date.now()): Promise<void> {
+    const rows = await this.outbox.findUnresolved("payments", "subscription.create");
+    const lost = rows.filter(
+      ({ status, createdAt }) => status === "sent" && now - createdAt.getTime() > LOST_AFTER_MS,
+    );
+    if (lost.length < rows.length) throw this.inProgress();
+    if (lost.length > 0) {
+      logger.warn("[cobro] Alta de suscripción sin respuesta de pagos, se ignora", {
+        messageIds: lost.map(({ messageId }) => messageId),
+      });
+    }
   }
 
   private async enqueuePay(
@@ -330,25 +389,37 @@ export class BillingCommandsService {
     return { publicId: subscription.tenant!.publicId, key, operation, request };
   }
 
-  /** @throws {BusinessError} Si la clave ya se usó para pedir otra cosa. */
+  /**
+   * @throws {BusinessError} Si la clave ya se usó para pedir otra cosa, o si alguno de sus
+   * mensajes falló.
+   */
   private async replayed(intent: Intent): Promise<boolean> {
     const stored = await this.outbox.findByTargetKey("payments", keyOf(intent, intent.operation));
-    if (stored && stored.requestHash !== hashPayload(intent.request)) throw idempotencyKeyReused();
-    return stored !== null;
+    if (!stored) return false;
+    if (stored.requestHash !== hashPayload(intent.request)) throw idempotencyKeyReused();
+    const payment =
+      intent.operation === "select-plan"
+        ? await this.outbox.findByTargetKey("payments", keyOf(intent, "select-plan-pay"))
+        : null;
+    const failed = [stored, payment].find((row) => row?.status === "failed");
+    if (failed) throw failedRequest(failed.lastError);
+    return true;
   }
 
   /**
    * Corre `run` con la cuenta del taller bloqueada, de modo que dos peticiones simultáneas van
    * una detrás de otra. No corre si la petición ya se atendió.
    *
-   * @returns `false` si era una repetición.
+   * @returns Lo que devuelve `run` (si cambió algo), o `false` si era una repetición.
    */
-  private once(intent: Intent, run: (account: BillingAccount) => Promise<void>): Promise<boolean> {
+  private once(
+    intent: Intent,
+    run: (account: BillingAccount) => Promise<boolean>,
+  ): Promise<boolean> {
     return runInTransaction(async () => {
       const account = await this.accounts.lockOrCreate();
       if (await this.replayed(intent)) return false;
-      await run(account);
-      return true;
+      return run(account);
     });
   }
 
