@@ -7,10 +7,8 @@ services:
     restart: unless-stopped
     env_file:
       - ./infra/database/.env
-    # Solo loopback: Postgres no se expone a la red (OWASP A2); los
-    # servicios se hablan por la red interna de Compose.
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:?POSTGRES_PORT is required}:5432"
+    # Sin puertos publicados: Postgres solo es accesible desde la red interna
+    # de Compose (OWASP A2). Para entrar: podman exec repairops-postgres.
     volumes:
       - postgres_prod_data:/var/lib/postgresql
       - ./infra/database/init:/docker-entrypoint-initdb.d:ro
@@ -28,8 +26,7 @@ services:
     restart: unless-stopped
     env_file:
       - ./infra/redis/.env
-    ports:
-      - "127.0.0.1:${REDIS_PORT:?REDIS_PORT is required}:6379"
+    # Sin puertos publicados: solo accesible desde la red interna de Compose.
     volumes:
       - redis_data:/data
     depends_on:

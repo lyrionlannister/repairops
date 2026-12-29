@@ -3,7 +3,7 @@ import { Column, PrimaryGeneratedColumn } from "typeorm";
 // `id` es la PK interna (bigint autoincremental), la que deben usar FKs y
 // joins -- comparar bigint es mas rapido que comparar uuid. `publicId` es el
 // unico identificador que debe salir hacia la API/URL/logs: no permite
-// enumerar registros ni revela volumen de negocio (igual que en `template`).
+// enumerar registros ni revela volumen de negocio.
 export abstract class BaseEntity {
   @PrimaryGeneratedColumn({ type: "bigint", name: "id" })
   id!: string;

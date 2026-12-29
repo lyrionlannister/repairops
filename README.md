@@ -72,7 +72,7 @@ pnpm schema:check         # falla si el esquema diverge de las entidades (gate d
 
 ## Variables de entorno
 
-- Raíz (`.env.example`): puertos publicados al host (`APP_PORT`, `N8N_PORT`, `POSTGRES_PORT`, `REDIS_PORT`, `NGINX_HTTP_PORT`, `NGINX_HTTPS_PORT`); Compose no puede leerlos del `.env` de cada servicio para sustituir `${...}`). Solo nginx se expone a la red: Postgres, Redis, n8n y la API quedan atados a `127.0.0.1` (dev local o túnel SSH al servidor).
+- Raíz (`.env.example`): puertos publicados al host (`APP_PORT`, `N8N_PORT`, `NGINX_HTTP_PORT`, `NGINX_HTTPS_PORT`); Compose no puede leerlos del `.env` de cada servicio para sustituir `${...}`). Solo nginx se expone a la red: n8n y la API quedan atados a `127.0.0.1` (dev local o túnel SSH al servidor). Postgres y Redis no publican puertos: solo son accesibles desde la red de Compose.
 - `api/.env.example`: credenciales de Postgres/Redis, `JWT_SECRET`, el token interno de n8n por tenant (tabla `tenant_n8n_tokens`; `N8N_INTERNAL_TOKEN`/`N8N_LEGACY_GLOBAL_TOKEN` solo para la ventana de migración de workflows viejos), `ENCRYPTION_KEY` (AES-256-GCM, cifrado de credenciales de WhatsApp), variables de la cuenta piloto de WhatsApp, `WHATSAPP_APP_SECRET`/`WHATSAPP_WEBHOOK_VERIFY_TOKEN`.
 - Cada servicio (`automation/`, `infra/database/`, `infra/redis/`, `infra/cloudflared/`) trae su propio `.env` inyectado vía `env_file`.
 - `client/.env.production.example`: `VITE_API_BASE_URL` que `vite build` hornea en la imagen; `client/.env` es solo para `pnpm dev`.
@@ -173,6 +173,8 @@ pnpm dev          # tsc --watch + node --watch
 pnpm test         # tsc --noEmit
 pnpm test:unit    # vitest
 pnpm test:arch    # dependency-cruiser contra .dependency-cruiser.cjs
+# test:unit, migration:* y schema:* necesitan un Postgres de pruebas aparte, con la
+# extensión uuid-ossp y las variables DB_* apuntando a él; nunca la base del compose.
 
 # client/
 pnpm dev          # vite
