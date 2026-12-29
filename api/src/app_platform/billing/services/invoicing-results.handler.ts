@@ -18,6 +18,12 @@ import { InvalidResultError } from "../messaging/payment-results.parsers.js";
 const INVOICE_KEY =
   /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?::(\d{1,9}))?$/i;
 
+/**
+ * Rechazos de una solicitud que se corrigen con el perfil fiscal. Los demás no admiten otra
+ * clave: el servicio podría tener ya la factura y se emitiría dos veces.
+ */
+const RETRYABLE_CODES = new Set(["INVALID_REQUEST", "INVALID_FISCAL_DATA"]);
+
 /** Aplica a los cobros lo que responde e informa el servicio de facturación. */
 @singleton()
 export class InvoicingResultsHandler {
@@ -67,19 +73,37 @@ export class InvoicingResultsHandler {
     }
   }
 
-  /** La clave puede venir nula; entonces sale del mensaje enviado que se cita. */
+  /**
+   * La clave puede venir nula; entonces sale del mensaje enviado que se cita. Con un código no
+   * reintentable el cobro sigue `requested`, para conciliarlo a mano.
+   */
   private async invalid(message: InboundMessage): Promise<void> {
     const { requestId, idempotencyKey, code } = parseInvalidInvoice(message.data);
-    logger.error("Facturación rechazó una solicitud", {
-      messageId: message.messageId,
-      requestId,
-      code,
-    });
     let key = idempotencyKey;
     if (requestId) {
       key ??= (await this.outbox.findByMessageIdAcrossTenants(requestId))?.idempotencyKey ?? null;
       await this.outbox.resolveAcrossTenants("invoicing", requestId, { status: "failed", code });
     }
+    const { messageId } = message;
+    if (!key) {
+      logger.warn("No se pudo identificar el cobro de una solicitud rechazada", {
+        messageId,
+        requestId,
+        code,
+      });
+      return;
+    }
+    const context = {
+      messageId,
+      chargeId: INVOICE_KEY.exec(key)?.[1],
+      idempotencyKey: key,
+      code,
+    };
+    if (!RETRYABLE_CODES.has(code)) {
+      logger.error("Facturación rechazó la factura sin reintento, conciliar a mano", context);
+      return;
+    }
+    logger.error("Facturación rechazó una solicitud", context);
     await this.settle(message, key, { invoiceStatus: "rejected" });
   }
 

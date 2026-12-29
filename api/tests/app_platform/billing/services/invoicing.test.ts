@@ -202,16 +202,24 @@ describe("InvoiceRequestService", () => {
     logged.mockRestore();
   });
 
-  it("un país sin emisor ni exclusión deja el cobro sin pedir y registra un error", async () => {
+  it.each([
+    ["catálogo sin copia", null, "Catálogo sin copia, no se factura", {}],
+    [
+      "catálogo con datos pero sin emisor para CO",
+      { issuerByCountry: {}, countriesWithoutInvoicing: ["MX"] },
+      "El país no tiene emisor en el catálogo, no se factura",
+      { country: "CO" },
+    ],
+  ])("%s deja el cobro sin pedir", async (_case, application, text, context) => {
     const logged = vi.spyOn(logger, "error");
     const charge = await chargeOf(await workshop());
-    const empty = { application: async () => null } as unknown as CatalogDao;
+    const copy = { application: async () => application } as unknown as CatalogDao;
 
-    await runWithTenant(charge.tenantId, () => service(empty).request(charge));
+    await runWithTenant(charge.tenantId, () => service(copy).request(charge));
 
     expect((await reload(charge)).invoiceStatus).toBe("not_requested");
     expect(await outboxOf(charge.tenantId)).toHaveLength(0);
-    expect(logged).toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledWith(text, { chargeId: charge.chargeId, ...context });
     logged.mockRestore();
   });
 
@@ -301,6 +309,72 @@ describe("InvoicingResultsHandler", () => {
       status: "failed",
       lastError: "INVALID_REQUEST",
     });
+  });
+
+  it.each(["IDEMPOTENCY_CONFLICT", "PAYMENT_MISMATCH", "PRODUCT_INACTIVE", "NOT_FOUND"])(
+    "request.invalid %s no se reintenta con otra clave",
+    async (code) => {
+      const logged = vi.spyOn(logger, "error");
+      const charge = await chargeOf(await workshop());
+      await request(charge);
+      const [sent] = await outboxOf(charge.tenantId);
+
+      await results().handle(
+        message("request.invalid", {
+          requestId: sent.messageId,
+          idempotencyKey: charge.chargeId,
+          code,
+        }),
+      );
+      await retry(charge.tenantId);
+
+      expect(await reload(charge)).toMatchObject({
+        invoiceStatus: "requested",
+        invoiceAttempt: 1,
+      });
+      expect(await outboxOf(charge.tenantId)).toHaveLength(1);
+      expect(logged).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          chargeId: charge.chargeId,
+          idempotencyKey: charge.chargeId,
+          code,
+        }),
+      );
+      logged.mockRestore();
+    },
+  );
+
+  it("request.invalid INVALID_FISCAL_DATA permite reintentar", async () => {
+    const charge = await chargeOf(await workshop(), { invoiceStatus: "requested" });
+
+    await results().handle(
+      message("request.invalid", {
+        requestId: null,
+        idempotencyKey: charge.chargeId,
+        code: "INVALID_FISCAL_DATA",
+      }),
+    );
+
+    expect((await reload(charge)).invoiceStatus).toBe("rejected");
+  });
+
+  it("request.invalid sin requestId ni clave avisa que no identifica el cobro", async () => {
+    const warned = vi.spyOn(logger, "warn");
+
+    await results().handle(
+      message("request.invalid", {
+        requestId: null,
+        idempotencyKey: null,
+        code: "INVALID_REQUEST",
+      }),
+    );
+
+    expect(warned).toHaveBeenCalledWith(
+      "No se pudo identificar el cobro de una solicitud rechazada",
+      expect.objectContaining({ code: "INVALID_REQUEST" }),
+    );
+    warned.mockRestore();
   });
 
   it.each([randomUUID(), "otra-clave"])("cobro desconocido (%s): avisa y confirma", async (key) => {

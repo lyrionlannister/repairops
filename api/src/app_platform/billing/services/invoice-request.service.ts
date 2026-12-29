@@ -63,7 +63,11 @@ export class InvoiceRequestService implements ChargeAppliedHook, FiscalProfileSa
       logger.error("Cobro con el impuesto incluido en el precio, no se factura", { chargeId });
       return;
     }
-    const issuerId = application?.issuerByCountry[country];
+    if (!application) {
+      logger.error("Catálogo sin copia, no se factura", { chargeId });
+      return;
+    }
+    const issuerId = application.issuerByCountry[country];
     if (!issuerId) {
       logger.error("El país no tiene emisor en el catálogo, no se factura", { chargeId, country });
       return;
