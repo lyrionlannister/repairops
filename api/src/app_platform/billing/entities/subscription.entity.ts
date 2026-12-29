@@ -118,6 +118,10 @@ export class Subscription extends BaseEntity {
   @Column({ type: "boolean", default: false, name: "cancel_at_period_end" })
   cancelAtPeriodEnd!: boolean;
 
+  /** `occurredAt` del último `subscription.status` aplicado; uno anterior se ignora. */
+  @Column({ type: "timestamptz", nullable: true, name: "status_version" })
+  statusVersion!: Date | null;
+
   @CreateDateColumn({ name: "fecha_creacion", default: () => "CURRENT_TIMESTAMP" })
   createdAt!: Date;
 

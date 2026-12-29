@@ -21,11 +21,22 @@ export class WhatsappMessagePackage extends BaseEntity {
   })
   tenant?: Tenant;
 
-  @Column({ type: "varchar", length: 255, unique: true, name: "stripe_checkout_session_id" })
-  stripeCheckoutSessionId!: string;
+  @Column({
+    type: "varchar",
+    length: 255,
+    nullable: true,
+    unique: true,
+    name: "stripe_checkout_session_id",
+  })
+  stripeCheckoutSessionId!: string | null;
 
-  @Column({ type: "varchar", length: 60, name: "stripe_price_key" })
-  stripePriceKey!: StripePriceKey;
+  @Column({ type: "varchar", length: 60, nullable: true, name: "stripe_price_key" })
+  stripePriceKey!: StripePriceKey | null;
+
+  /** Cobro del servicio de pagos que acreditó el paquete; uno no se acredita dos veces. */
+  @Index("UQ_whatsapp_message_packages_charge", { unique: true })
+  @Column({ type: "uuid", nullable: true, name: "charge_id" })
+  chargeId!: string | null;
 
   @Column({ type: "integer", name: "messages_granted" })
   messagesGranted!: number;

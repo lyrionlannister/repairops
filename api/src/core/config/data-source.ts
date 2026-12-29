@@ -70,6 +70,13 @@ import { UserMfa } from "../../identity/auth/entities/user-mfa.entity.js";
 import { UserMfaRecoveryCode } from "../../identity/auth/entities/user-mfa-recovery-code.entity.js";
 import { EmailVerificationToken } from "../../identity/auth/entities/email-verification-token.entity.js";
 import { TenantN8nToken } from "../../messaging/n8n/entities/tenant-n8n-token.entity.js";
+import { CatalogApplication } from "../../app_platform/billing/entities/catalog-application.entity.js";
+import { CatalogItem } from "../../app_platform/billing/entities/catalog-item.entity.js";
+import { TenantFiscalProfile } from "../../app_platform/billing/entities/tenant-fiscal-profile.entity.js";
+import { BillingAccount } from "../../app_platform/billing/entities/billing-account.entity.js";
+import { BillingCharge } from "../../app_platform/billing/entities/billing-charge.entity.js";
+import { BillingOutbox } from "../../app_platform/billing/entities/billing-outbox.entity.js";
+import { BillingInbox } from "../../app_platform/billing/entities/billing-inbox.entity.js";
 import { optionalEnv, optionalEnvNumber, requiredEnv } from "./env.js";
 
 // Opciones compartidas por el DataSource de la app/tests (sin `migrations`, para que
@@ -159,6 +166,13 @@ export const appDataSourceOptions: DataSourceOptions = {
     UserMfa,
     UserMfaRecoveryCode,
     TenantN8nToken,
+    CatalogApplication,
+    CatalogItem,
+    TenantFiscalProfile,
+    BillingAccount,
+    BillingCharge,
+    BillingOutbox,
+    BillingInbox,
   ],
 };
 

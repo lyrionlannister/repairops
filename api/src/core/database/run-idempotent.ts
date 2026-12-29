@@ -19,6 +19,14 @@ export function hashPayload(payload: object): string {
   return createHash("sha256").update(JSON.stringify(canonical(plain))).digest("hex");
 }
 
+export function idempotencyKeyReused(): BusinessError {
+  return new BusinessError(
+    "Esta operación ya se registró con otros datos. Revisa el registro existente antes de repetirla",
+    409,
+    "IDEMPOTENCY_KEY_REUSED",
+  );
+}
+
 // Repetir una operación con la misma clave devuelve el registro ya creado; con otros datos
 // es un error, no un reintento. El intento que pierde la carrera puede fallar por el UNIQUE
 // o por una regla que el ganador ya cambió (p. ej. la deuda ya abonada): ante cualquier
@@ -35,11 +43,7 @@ export async function runIdempotent<T extends { idempotencyHash?: string | null 
   const replay = async (): Promise<T | null> => {
     const existing = await findByKey(key);
     if (existing?.idempotencyHash && hash && existing.idempotencyHash !== hash) {
-      throw new BusinessError(
-        "Esta operación ya se registró con otros datos. Revisa el registro existente antes de repetirla",
-        409,
-        "IDEMPOTENCY_KEY_REUSED",
-      );
+      throw idempotencyKeyReused();
     }
     return existing;
   };
