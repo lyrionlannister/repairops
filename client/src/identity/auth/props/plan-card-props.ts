@@ -5,5 +5,6 @@ export interface PlanCardProps {
   interval: BillingInterval;
   highlighted: boolean;
   loading: boolean;
+  disabled: boolean;
   onSelect: () => void;
 }

@@ -7,8 +7,8 @@ import type { ThreeDsVerificationProps } from "../props/three-ds-verification-pr
 
 export const ThreeDsVerification: FC<ThreeDsVerificationProps> = ({ attempt, onClose }) => {
   const html = challengeHtml(attempt);
-  const pending = attempt.status === "pending";
-  const approved = attempt.status === "active";
+  const pending = attempt.status === "pending_authentication";
+  const approved = attempt.status === "available";
 
   return (
     <section

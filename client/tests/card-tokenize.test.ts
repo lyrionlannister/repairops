@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { compactDecrypt, exportSPKI, generateKeyPair } from "jose";
-import { tokenizeCard } from "../src/app_platform/billing/utils/wompi-tokenize";
+import { tokenizationData, tokenizeCard } from "../src/app_platform/billing/utils/card-tokenize";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -20,24 +20,27 @@ describe("tokenizar la tarjeta en el navegador", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const token = await tokenizeCard(
-      {
-        apiUrl: "https://wompi.test/v1",
-        publicKey: "pub_test",
-        tokenizationKey: await exportSPKI(publicKey),
-      },
-      {
-        number: "2303 7799 5100 0297",
-        cvc: "123",
-        expMonth: "2",
-        expYear: "30",
-        cardHolder: " Ana Ruiz ",
-      },
-    );
+    const data = tokenizationData({
+      apiUrl: "https://gateway.test/v1",
+      publicKey: "pub_test",
+      tokenizationKey: await exportSPKI(publicKey),
+      acceptanceToken: "acc",
+      acceptanceLink: "https://gateway.test/terms",
+      personalDataToken: "per",
+      personalDataLink: "https://gateway.test/data",
+    });
+
+    const token = await tokenizeCard(data, {
+      number: "2303 7799 5100 0297",
+      cvc: "123",
+      expMonth: "2",
+      expYear: "30",
+      cardHolder: " Ana Ruiz ",
+    });
 
     expect(token).toMatchObject({ id: "tok_1", brand: "MASTERCARD", lastFour: "0297" });
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      "https://wompi.test/v1/tokens/cards",
+      "https://gateway.test/v1/tokens/cards",
     ]);
     const body = String(fetchMock.mock.calls[0]![1]!.body);
     expect(body).not.toContain("2303779951000297");
@@ -50,5 +53,19 @@ describe("tokenizar la tarjeta en el navegador", () => {
       exp_month: "02",
       card_holder: "Ana Ruiz",
     });
+  });
+
+  it("rechaza datos incompletos o enlaces que no sean https", () => {
+    const data = {
+      apiUrl: "https://gateway.test/v1",
+      publicKey: "pub_test",
+      tokenizationKey: "k",
+      acceptanceToken: "acc",
+      acceptanceLink: "https://gateway.test/terms",
+      personalDataToken: "per",
+      personalDataLink: "https://gateway.test/data",
+    };
+    expect(() => tokenizationData({ ...data, publicKey: "" })).toThrow();
+    expect(() => tokenizationData({ ...data, acceptanceLink: "javascript:alert(1)" })).toThrow();
   });
 });

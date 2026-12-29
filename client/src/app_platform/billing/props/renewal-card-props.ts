@@ -1,6 +1,6 @@
 import type { PlanSummary } from "../types/plan";
 
-export interface WompiRenewalCardProps {
+export interface RenewalCardProps {
   summary: PlanSummary;
   hasPendingPayment: boolean;
   confirmingCancel: boolean;

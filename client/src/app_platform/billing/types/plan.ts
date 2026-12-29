@@ -4,7 +4,6 @@ export interface PlanSummary {
   // null = onboarding: el owner todavía no elige plan.
   plan: { key: PlanKey; name: string; maxUsers: number | null; maxBranches: number | null } | null;
   status: SubscriptionStatus;
-  billingProvider: "stripe" | "wompi";
   currency: BillingCurrency;
   currentPeriodEnd: string | null;
   billingInterval: "month" | "year" | null;
@@ -14,6 +13,12 @@ export interface PlanSummary {
   extraBranches: number;
   limits: { users: number | null; branches: number | null } | null;
   usage: { users: number; branches: number };
+  /** El servicio de pagos ya conoce al taller. */
+  customerReady: boolean;
+  /** Enlace del cobro pendiente. */
+  checkoutUrl: string | null;
+  /** Queda una orden de cobro por resolver. */
+  processing: boolean;
 }
 
 export type PlanKey = "basico" | "crecimiento" | "cadena" | "platform";

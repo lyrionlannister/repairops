@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
-// Stripe vuelve del Checkout a /home?trial=started -- se muestra una sola vez
-// (firedRef) y se limpia el query param, así un refresh no repite el modal.
+/**
+ * Muestra la bienvenida a la prueba al llegar a `/home?trial=started`, una sola vez: limpia el
+ * parámetro para que un refresco no repita el modal.
+ */
 export const useWelcomeTrialModal = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const fired = useRef(false);

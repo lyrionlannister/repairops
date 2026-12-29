@@ -1,11 +1,13 @@
 import type { FC } from "react";
 import { Wallet, Building2, MessageCircle, UserX } from "lucide-react";
 import { StatCard } from "@/home/components/stat-card";
+import { formatBillingAmount } from "@common/utils/billing-currency";
 import { formatMoney, formatUsd, invertTrendDirection } from "../utils/format";
 import type { BillingKpiCardsProps } from "../props/billing-kpi-cards-props";
 
 export const BillingKpiCards: FC<BillingKpiCardsProps> = ({
   revenue,
+  revenueByCurrency,
   revenueTrend,
   newTenants,
   newTenantsTrend,
@@ -14,6 +16,7 @@ export const BillingKpiCards: FC<BillingKpiCardsProps> = ({
   canceledTenants,
   canceledTenantsTrend,
 }) => (
+  <div className="flex flex-col gap-2">
   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-4">
     <StatCard
       icon={<Wallet />}
@@ -43,5 +46,14 @@ export const BillingKpiCards: FC<BillingKpiCardsProps> = ({
       value={canceledTenants}
       trend={invertTrendDirection(canceledTenantsTrend)}
     />
+  </div>
+  {revenueByCurrency.length > 0 && (
+    <p className="text-sm text-gray-500 dark:text-gray-400">
+      Ingresos por moneda:{" "}
+      {revenueByCurrency
+        .map(({ currency, total }) => `${formatBillingAmount(total, currency)} ${currency}`)
+        .join(" · ")}
+    </p>
+  )}
   </div>
 );

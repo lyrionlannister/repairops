@@ -6,28 +6,23 @@ import {
 } from "../src/app_platform/billing/utils/three-ds";
 import { cancelRenewalMessage, renewalSummary } from "../src/app_platform/billing/utils/subscription";
 import type { PlanSummary } from "../src/app_platform/billing/types/plan";
-import type { WompiCardAttempt } from "../src/app_platform/billing/types/wompi";
+import type { PaymentMethod } from "../src/app_platform/billing/types/payment-method";
 
-const attempt = (partial: Partial<WompiCardAttempt>): WompiCardAttempt => ({
+const method = (partial: Partial<PaymentMethod>): PaymentMethod => ({
   id: "a",
-  status: "pending",
+  status: "pending_authentication",
   failureReason: null,
-  paymentSource: {
-    type: "CARD",
-    brand: "MASTERCARD",
-    lastFour: "0446",
-    expMonth: 12,
-    expYear: 2030,
-    autoCharge: true,
-  },
-  challenge: null,
+  brand: "MASTERCARD",
+  last4: "0446",
+  expiryMonth: "12",
+  expiryYear: "30",
+  autoCharge: true,
   ...partial,
 });
 
 const summary = (partial: Partial<PlanSummary>): PlanSummary => ({
   plan: { key: "basico", name: "Básico", maxUsers: 1, maxBranches: 1 },
   status: "active",
-  billingProvider: "wompi",
   currency: "COP",
   currentPeriodEnd: "2027-01-15T12:00:00.000Z",
   billingInterval: "month",
@@ -37,6 +32,9 @@ const summary = (partial: Partial<PlanSummary>): PlanSummary => ({
   extraBranches: 0,
   limits: null,
   usage: { users: 1, branches: 1 },
+  customerReady: true,
+  checkoutUrl: null,
+  processing: false,
   ...partial,
 });
 
@@ -52,16 +50,18 @@ describe("HTML del desafío 3DS", () => {
   });
 
   it("solo se muestra mientras está pendiente y en un paso del navegador", () => {
-    const challenge = { step: "CHALLENGE", stepStatus: "PENDING", html: "&lt;p&gt;" };
-    expect(challengeHtml(attempt({ challenge }))).toBe("<p>");
-    expect(challengeHtml(attempt({ challenge: { ...challenge, step: "AUTHENTICATION" } }))).toBeNull();
-    expect(challengeHtml(attempt({ status: "failed", challenge }))).toBeNull();
-    expect(challengeHtml(attempt({}))).toBeNull();
+    const threeDs = { step: "CHALLENGE", stepStatus: "PENDING", html: "&lt;p&gt;" };
+    expect(challengeHtml(method({ threeDs }))).toBe("<p>");
+    expect(challengeHtml(method({ threeDs: { ...threeDs, step: "AUTHENTICATION" } }))).toBeNull();
+    expect(challengeHtml(method({ status: "declined", threeDs }))).toBeNull();
+    expect(challengeHtml(method({}))).toBeNull();
   });
 
-  it("cada motivo de fallo tiene su propio mensaje", () => {
-    const reasons = ["declined", "authentication_error", "not_supported", "expired"] as const;
-    expect(new Set(reasons.map(failureMessage)).size).toBe(reasons.length);
+  it("muestra el motivo del rechazo y uno genérico si no llega", () => {
+    expect(failureMessage("La autenticación del titular falló")).toBe(
+      "La autenticación del titular falló",
+    );
+    expect(failureMessage(null)).toContain("otra tarjeta");
   });
 });
 

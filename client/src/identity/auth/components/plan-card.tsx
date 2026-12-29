@@ -5,7 +5,7 @@ import { Button } from "@ui/button/button";
 import { formatCurrency, limitLabel } from "../utils/format";
 import type { PlanCardProps } from "../props/plan-card-props";
 
-export const PlanCard: FC<PlanCardProps> = ({ plan, interval, highlighted, loading, onSelect }) => {
+export const PlanCard: FC<PlanCardProps> = ({ plan, interval, highlighted, loading, disabled, onSelect }) => {
   const price = interval === "month" ? plan.monthlyPrice : plan.yearlyPrice;
   // Único "antes" real que se puede mostrar sin inventar un precio: 12 meses
   // al precio mensual, contra el anual ya con el descuento aplicado.
@@ -78,8 +78,8 @@ export const PlanCard: FC<PlanCardProps> = ({ plan, interval, highlighted, loadi
       </ul>
 
       {highlighted ? (
-        <Button variant="primary" className="w-full md:min-h-11" disabled={loading} onClick={onSelect}>
-          {loading ? "Redirigiendo..." : `Elegir ${plan.name}`}
+        <Button variant="primary" className="w-full md:min-h-11" disabled={disabled} onClick={onSelect}>
+          {loading ? "Procesando..." : `Elegir ${plan.name}`}
         </Button>
       ) : (
         // Botón oscuro invertido (claro en modo oscuro): el variant compartido
@@ -88,11 +88,11 @@ export const PlanCard: FC<PlanCardProps> = ({ plan, interval, highlighted, loadi
         // el bundle -- más simple y confiable no pasar por Button acá.
         <button
           type="button"
-          disabled={loading}
+          disabled={disabled}
           onClick={onSelect}
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
         >
-          {loading ? "Redirigiendo..." : `Elegir ${plan.name}`}
+          {loading ? "Procesando..." : `Elegir ${plan.name}`}
         </button>
       )}
     </div>

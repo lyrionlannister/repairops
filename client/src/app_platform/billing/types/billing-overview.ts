@@ -1,3 +1,4 @@
+import type { BillingCurrency } from "@common/types/billing-currency";
 import type { SubscriptionStatus } from "./plan";
 
 export type DashboardPeriodDays = 7 | 30 | 90;
@@ -15,7 +16,7 @@ export interface RecentPayment {
   planKey: string;
   billingInterval: string;
   amount: string;
-  currency: string;
+  currency: BillingCurrency;
   paidAt: string;
 }
 
@@ -34,7 +35,9 @@ export interface ActivityItem {
 
 export interface BillingOverview {
   days: DashboardPeriodDays;
+  /** Suma en pesos mexicanos. */
   revenue: string;
+  revenueByCurrency: { currency: BillingCurrency; total: string }[];
   revenueTrend: Trend | null;
   newTenants: number;
   newTenantsTrend: Trend | null;

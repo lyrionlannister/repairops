@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { Pencil } from "lucide-react";
+import { Eye } from "lucide-react";
 
 import { ScrollTable } from "@ui/table/scroll-table";
 import { formatUsage, STATUS_LABELS } from "../utils/format";
@@ -9,7 +9,7 @@ const TH =
   "px-4 py-4 text-center text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-gray-400";
 const TD = "px-4 py-4 text-sm text-gray-500 dark:text-gray-400";
 
-export const TenantsTable: FC<TenantsTableProps> = ({ tenants, onEdit }) => (
+export const TenantsTable: FC<TenantsTableProps> = ({ tenants, onView }) => (
   <ScrollTable
     header={
       <tr className="border-b border-gray-200 dark:border-gray-800">
@@ -39,11 +39,12 @@ export const TenantsTable: FC<TenantsTableProps> = ({ tenants, onEdit }) => (
           </td>
           <td className="px-4 py-4 text-right">
             <button
-              onClick={() => onEdit(tenant.tenantId)}
+              onClick={() => onView(tenant.tenantId)}
               className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/30 dark:hover:text-brand-400"
-              title="Cambiar plan"
+              title="Ver plan"
+              aria-label={`Ver plan de ${tenant.tenantName}`}
             >
-              <Pencil className="size-4" />
+              <Eye aria-hidden className="size-4" />
             </button>
           </td>
         </tr>

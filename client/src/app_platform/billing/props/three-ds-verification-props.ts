@@ -1,7 +1,7 @@
-import type { WompiCardAttempt } from "../types/wompi";
+import type { PaymentMethod } from "../types/payment-method";
 
 export interface ThreeDsVerificationProps {
-  attempt: WompiCardAttempt;
+  attempt: PaymentMethod;
   onClose: () => void;
 }
 

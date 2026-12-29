@@ -4,9 +4,7 @@ export interface WhatsappPackagesSectionProps {
   packages: WhatsappPackageOption[];
   loading: boolean;
   buyingSize: WhatsappPackageSize | null;
-  portalLoading: boolean;
-  error: string | null;
   canManage: boolean;
   onBuy: (size: WhatsappPackageSize) => void;
-  onOpenPortal: () => void;
+  onOpenSubscription: () => void;
 }

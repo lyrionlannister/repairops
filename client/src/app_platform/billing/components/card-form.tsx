@@ -4,16 +4,15 @@ import { Button } from "@ui/button/button";
 import { Input } from "@ui/inputs/input";
 import { Label } from "@ui/inputs/label";
 import { CheckboxField } from "@ui/checkbox/checkbox-field";
-import { formatCardNumber, sanitizeDigits } from "../utils/wompi-tokenize";
-import type { WompiCardFormProps } from "../props/wompi-card-form-props";
+import { formatCardNumber, sanitizeDigits } from "../utils/card-tokenize";
+import type { CardFormProps } from "../props/card-form-props";
 
-export const WompiCardForm: FC<WompiCardFormProps> = ({
+export const CardForm: FC<CardFormProps> = ({
   card,
-  acceptance,
+  data,
   acceptedTerms,
   acceptedPersonalData,
   saving,
-  canCancel,
   onChange,
   onAcceptTerms,
   onAcceptPersonalData,
@@ -103,63 +102,58 @@ export const WompiCardForm: FC<WompiCardFormProps> = ({
         </div>
       </div>
 
-      {acceptance ? (
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <CheckboxField
-              checked={acceptedTerms}
-              onChange={onAcceptTerms}
-              label="Acepto los términos y condiciones de Wompi"
-            />
-            <a
-              href={acceptance.acceptancePermalink}
-              target="_blank"
-              rel="noreferrer"
-              className="ml-6 inline-flex min-h-11 items-center self-start text-xs text-brand-500 hover:underline"
-            >
-              Leer términos
-            </a>
-          </div>
-          <div className="flex flex-col gap-1">
-            <CheckboxField
-              checked={acceptedPersonalData}
-              onChange={onAcceptPersonalData}
-              label="Autorizo el tratamiento de mis datos personales"
-            />
-            <a
-              href={acceptance.personalDataAuthPermalink}
-              target="_blank"
-              rel="noreferrer"
-              className="ml-6 inline-flex min-h-11 items-center self-start text-xs text-brand-500 hover:underline"
-            >
-              Leer autorización
-            </a>
-          </div>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <CheckboxField
+            checked={acceptedTerms}
+            onChange={onAcceptTerms}
+            label="Acepto los términos y condiciones del procesador de pagos"
+          />
+          <a
+            href={data.acceptanceLink}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-6 inline-flex min-h-11 items-center self-start text-xs text-brand-500 hover:underline"
+          >
+            Leer términos
+          </a>
         </div>
-      ) : (
-        <p className="text-sm text-gray-400">Conectando con Wompi...</p>
-      )}
+        <div className="flex flex-col gap-1">
+          <CheckboxField
+            checked={acceptedPersonalData}
+            onChange={onAcceptPersonalData}
+            label="Autorizo el tratamiento de mis datos personales"
+          />
+          <a
+            href={data.personalDataLink}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-6 inline-flex min-h-11 items-center self-start text-xs text-brand-500 hover:underline"
+          >
+            Leer autorización
+          </a>
+        </div>
+      </div>
 
       <p className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
         <Lock className="size-3.5 shrink-0" />
-        Los datos de la tarjeta se envían cifrados directo a Wompi. RepairOps no los guarda.
+        Los datos de la tarjeta se envían cifrados directo al procesador de pagos. RepairOps no los
+        guarda.
       </p>
 
       <div className="flex flex-col gap-3 md:flex-row md:justify-end">
-        {canCancel && (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 w-full md:min-h-11 md:w-auto"
-            onClick={onCancel}
-          >
-            Cancelar
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 w-full md:min-h-11 md:w-auto"
+          onClick={onCancel}
+        >
+          Cancelar
+        </Button>
         <Button
           type="submit"
           className="min-h-11 w-full md:min-h-11 md:w-auto"
-          disabled={saving || !acceptance || !acceptedTerms || !acceptedPersonalData}
+          disabled={saving || !acceptedTerms || !acceptedPersonalData}
         >
           {saving ? "Registrando..." : "Registrar tarjeta"}
         </Button>

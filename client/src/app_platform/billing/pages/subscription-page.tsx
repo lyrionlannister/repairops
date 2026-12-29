@@ -1,16 +1,22 @@
 import { PageShell } from "@common/components/page-shell/page-shell";
 import { Alert } from "@ui/alert/alert";
+import { Button } from "@ui/button/button";
+import { BillingNotice } from "../components/billing-notice";
+import { ExtrasSection } from "../components/extras-section";
+import { FiscalProfileModal } from "../components/fiscal-profile-modal";
+import { PaymentMethodSection } from "../components/payment-method-section";
+import { PendingPaymentCard } from "../components/pending-payment-card";
 import { PlanUsageCard } from "../components/plan-usage-card";
+import { RenewalCard } from "../components/renewal-card";
 import { SubscriptionPlanCard } from "../components/subscription-plan-card";
-import { ThreeDsVerification } from "../components/three-ds-verification";
-import { WompiCardForm } from "../components/wompi-card-form";
-import { WompiPaymentMethodCard } from "../components/wompi-payment-method-card";
-import { WompiPendingPaymentCard } from "../components/wompi-pending-payment-card";
-import { WompiRenewalCard } from "../components/wompi-renewal-card";
 import { useSubscriptionPage } from "../hooks/use-subscription-page";
+import { useToggle } from "../hooks/use-toggle";
+import { fiscalCountryOf } from "../utils/fiscal-profile";
 
 export const SubscriptionPage = () => {
   const page = useSubscriptionPage();
+  const profile = useToggle();
+  const { billing, summary } = page;
 
   if (page.loading) {
     return (
@@ -25,16 +31,16 @@ export const SubscriptionPage = () => {
       <div className="flex flex-col gap-4 md:gap-6">
         {page.notice && <Alert {...page.notice} />}
         {page.error && <Alert variant="error" title="No se pudo completar" message={page.error} />}
+        <BillingNotice
+          progress={billing.progress}
+          checkoutUrl={null}
+          unavailable={billing.unavailable}
+        />
 
-        {page.summary ? (
+        {summary ? (
           <>
-            <SubscriptionPlanCard
-              summary={page.summary}
-              portalLoading={page.portalLoading}
-              canManage={page.canManage}
-              onOpenStripePortal={page.openStripePortal}
-            />
-            <PlanUsageCard summary={page.summary} />
+            <SubscriptionPlanCard summary={summary} />
+            <PlanUsageCard summary={summary} />
           </>
         ) : (
           <Alert
@@ -44,48 +50,46 @@ export const SubscriptionPage = () => {
           />
         )}
 
-        {page.pending && <WompiPendingPaymentCard pending={page.pending} />}
-
-        {page.isWompi && page.canManage && page.summary && (
-          <WompiRenewalCard
-            summary={page.summary}
-            hasPendingPayment={page.pending !== null}
-            confirmingCancel={page.renewal.confirmingCancel}
-            working={page.renewal.working}
-            onPay={page.renewal.payOverdue}
-            onResume={page.renewal.resumeRenewal}
-            onAskCancel={page.renewal.askCancel}
-            onDismissCancel={page.renewal.dismissCancel}
-            onCancel={page.renewal.cancelRenewal}
-          />
+        {summary?.checkoutUrl && (
+          <PendingPaymentCard checkoutUrl={summary.checkoutUrl} currency={summary.currency} />
         )}
 
-        {page.attempt && (
-          <ThreeDsVerification attempt={page.attempt} onClose={page.closeAttempt} />
+        {summary && page.billable && page.canManage && (
+          <>
+            <RenewalCard
+              summary={summary}
+              hasPendingPayment={summary.checkoutUrl !== null}
+              confirmingCancel={page.renewal.confirmingCancel}
+              working={page.renewal.working}
+              onPay={page.renewal.payOverdue}
+              onResume={page.renewal.resumeRenewal}
+              onAskCancel={page.renewal.askCancel}
+              onDismissCancel={page.renewal.dismissCancel}
+              onCancel={page.renewal.cancelRenewal}
+            />
+            <Button
+              variant="outline"
+              className="min-h-11 w-full md:w-auto md:self-start"
+              onClick={profile.open}
+            >
+              Datos de facturación
+            </Button>
+          </>
         )}
 
-        {page.isWompi && page.source && !page.showCardForm && !page.attempt && (
-          <WompiPaymentMethodCard
-            source={page.source}
-            canManage={page.canManage}
-            onEdit={page.startEditCard}
-          />
-        )}
-
-        {page.showCardForm && (
-          <WompiCardForm
-            card={page.card}
-            acceptance={page.acceptance}
-            acceptedTerms={page.acceptedTerms}
-            acceptedPersonalData={page.acceptedPersonalData}
-            saving={page.saving}
-            canCancel={page.source !== null}
-            onChange={page.setCardField}
-            onAcceptTerms={page.setAcceptedTerms}
-            onAcceptPersonalData={page.setAcceptedPersonalData}
-            onSubmit={page.registerCard}
-            onCancel={page.cancelEditCard}
-          />
+        {summary && page.billable && (
+          <>
+            <PaymentMethodSection canManage={page.canManage} report={billing.report} />
+            <ExtrasSection billing={billing} canManage={page.canManage} />
+            <FiscalProfileModal
+              isOpen={profile.isOpen || billing.needsProfile}
+              country={fiscalCountryOf(summary.currency)}
+              onClose={() => {
+                profile.close();
+                billing.closeProfile();
+              }}
+            />
+          </>
         )}
       </div>
     </PageShell>

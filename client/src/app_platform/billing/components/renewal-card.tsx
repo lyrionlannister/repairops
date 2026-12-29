@@ -3,9 +3,9 @@ import { Link } from "react-router";
 import { Button } from "@ui/button/button";
 import { ConfirmModal } from "@ui/modal/confirm-modal";
 import { cancelRenewalMessage, renewalSummary } from "../utils/subscription";
-import type { WompiRenewalCardProps } from "../props/wompi-renewal-card-props";
+import type { RenewalCardProps } from "../props/renewal-card-props";
 
-export const WompiRenewalCard: FC<WompiRenewalCardProps> = ({
+export const RenewalCard: FC<RenewalCardProps> = ({
   summary,
   hasPendingPayment,
   confirmingCancel,
