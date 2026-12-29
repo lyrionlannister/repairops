@@ -121,6 +121,23 @@ export class BillingOutboxDao extends TenantScopedDao<BillingOutbox> {
       .andWhere("entity.status <> 'failed'");
   }
 
+  /**
+   * El mensaje `failed` más reciente del taller activo hacia un destino, salvo que después de
+   * él otro se haya resuelto con éxito.
+   */
+  async findStandingFailure(target: OutboxTarget): Promise<BillingOutbox | null> {
+    const failed = await this.scoped()
+      .andWhere("entity.target = :target AND entity.status = 'failed'", { target })
+      .orderBy("entity.id", "DESC")
+      .getOne();
+    if (!failed) return null;
+    const succeededAfter = await this.scoped()
+      .andWhere("entity.target = :target AND entity.status = 'sent'", { target })
+      .andWhere("entity.resolvedAt IS NOT NULL AND entity.id > :id", { id: failed.id })
+      .getExists();
+    return succeededAfter ? null : failed;
+  }
+
   /** Para resultados que citan el mensaje original y no traen taller. */
   async findByMessageIdAcrossTenants(messageId: string): Promise<BillingOutbox | null> {
     return allowSystemScope(() => this.repository.findOneBy({ messageId }));

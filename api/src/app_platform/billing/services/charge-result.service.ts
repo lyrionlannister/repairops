@@ -59,11 +59,10 @@ export class ChargeResultService {
     const {
       type: _type,
       customerId: _customerId,
-      checkoutUrl: _checkoutUrl,
-      expiresAt: _expiresAt,
+      expiresAt,
       ...fields
     } = result;
-    return fields;
+    return { ...fields, checkoutExpiresAt: expiresAt };
   }
 
   /** Una aprobación gana a cualquier otro estado, sin importar su fecha. */

@@ -43,6 +43,8 @@ export interface ActivityItem {
   kind: "signup" | "payment" | "cancellation";
   tenantName: string;
   amount?: string;
+  /** Moneda de `amount`. */
+  currency?: string;
   occurredAt: Date;
 }
 
@@ -162,6 +164,7 @@ export class BillingDashboardService {
         kind: "payment" as const,
         tenantName: payment.tenantName,
         amount: payment.amount,
+        currency: payment.currency,
         occurredAt: payment.paidAt,
       })),
       ...recentSignups.map((subscription) => ({

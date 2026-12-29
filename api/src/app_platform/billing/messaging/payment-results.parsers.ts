@@ -39,6 +39,8 @@ export interface ChargeResult {
   periodEndsAt: Date | null;
   checkoutUrl: string | null;
   expiresAt: Date | null;
+  /** Motivo de un cobro que no se aprobó, recortado a 500 caracteres. */
+  failureReason: string | null;
 }
 
 export interface SubscriptionStatusResult {
@@ -187,6 +189,7 @@ export function parseCharge(type: ChargeResultType, occurredAt: string, data: Js
     periodEndsAt: date("periodEndsAt"),
     checkoutUrl,
     expiresAt: date("expiresAt"),
+    failureReason: typeof data["error"] === "string" ? data["error"].slice(0, 500) || null : null,
   };
 }
 

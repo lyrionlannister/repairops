@@ -14,17 +14,12 @@ import { CatalogDao } from "../daos/catalog.dao.js";
 import type { BillingAccount } from "../entities/billing-account.entity.js";
 import type { CatalogItem } from "../entities/catalog-item.entity.js";
 import type { Subscription } from "../entities/subscription.entity.js";
+import { chargeKind, type ChargeKind } from "../utils/charge-kind.js";
+import { PAYMENTS_CODE } from "../utils/payments-code.js";
 import { callPayments } from "../utils/payments-errors.js";
 import { trialTerms } from "../utils/trial-terms.js";
 import { BillingGateService } from "./billing-gate.service.js";
 import { FiscalProfileService } from "./fiscal-profile.service.js";
-
-/** Lo que la pantalla de cobro necesita además del resumen del plan. */
-export interface BillingState {
-  customerReady: boolean;
-  checkoutUrl: string | null;
-  processing: boolean;
-}
 
 export type ExtraKind = "user" | "branch";
 
@@ -44,7 +39,6 @@ const CONFLICT_CODES = new Set([
   "REFERENCE_IN_USE",
   "SUBSCRIPTION_CANCELED",
 ]);
-const PAYMENTS_CODE = /^[A-Z][A-Z_]+$/;
 
 /**
  * El error de un mensaje descartado. `lastError` es el código con que pagos lo rechazó o, si
@@ -103,18 +97,6 @@ export class BillingCommandsService {
     private payments: PaymentsClient,
     private auditLog: AuditLogService,
   ) {}
-
-  async state(now = new Date()): Promise<BillingState> {
-    const account = await this.accounts.findOne({});
-    const expired = account?.checkoutExpiresAt && account.checkoutExpiresAt <= now;
-    return {
-      customerReady: Boolean(account?.customerId),
-      checkoutUrl: expired ? null : (account?.checkoutUrl ?? null),
-      processing:
-        (await this.outbox.hasUnresolved("payments")) ||
-        (await this.charges.findOne({ status: "pending" })) !== null,
-    };
-  }
 
   /**
    * Sin suscripción en pagos la crea, o la deja esperando a que exista el cliente. Con una
@@ -249,7 +231,7 @@ export class BillingCommandsService {
           returnUrl,
         },
       });
-      await this.forgetCheckout(account);
+      await this.forgetCheckout(account, chargeKind({ chargeType: "one_off", itemCode }));
       return true;
     });
     if (enqueued) await this.record(action, subscription, { itemCode, quantity });
@@ -348,15 +330,21 @@ export class BillingCommandsService {
         returnUrl: this.returnUrl(requestHost),
       },
     });
-    await this.forgetCheckout(account);
+    await this.forgetCheckout(account, "subscription");
   }
 
   private returnUrl(requestHost?: string): string {
     return `${resolveClientUrl(requestHost)}/platform/subscription?payment=processing`;
   }
 
-  /** El enlace guardado es de un cobro anterior: no debe ofrecerse para el que se acaba de pedir. */
-  private async forgetCheckout(account: BillingAccount): Promise<void> {
+  /**
+   * El enlace guardado en la cuenta no debe ofrecerse para el cobro que se acaba de pedir. Uno
+   * de otra clase de cobro sigue en pie.
+   */
+  private async forgetCheckout(account: BillingAccount, kind: ChargeKind): Promise<void> {
+    const { checkoutUrl } = account;
+    const owner = checkoutUrl ? await this.charges.findOne({ checkoutUrl }) : null;
+    if (owner && chargeKind(owner) !== kind) return;
     await this.accounts.update(account.id, { checkoutUrl: null, checkoutExpiresAt: null });
   }
 

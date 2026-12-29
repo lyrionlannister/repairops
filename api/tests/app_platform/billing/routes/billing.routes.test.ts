@@ -79,8 +79,9 @@ describe("billing routes", () => {
         new BillingChargeDao(AppDataSource.getRepository(BillingCharge)),
         new WhatsappOutboundMessageDao(AppDataSource.getRepository(WhatsappOutboundMessage)),
       ),
-      { state: async () => ({}) } as never,
       {} as never,
+      {} as never,
+      { state: async () => ({}) } as never,
     );
 
     app = express();
@@ -215,5 +216,10 @@ describe("billing routes", () => {
       }),
     );
     expect(after.recentPayments.map((payment: { amount: string }) => payment.amount)).not.toContain("999.00");
+    expect(
+      after.recentActivity
+        .filter((item: { kind: string }) => item.kind === "payment")
+        .every((item: { currency?: string }) => item.currency === "MXN" || item.currency === "COP"),
+    ).toBe(true);
   });
 });

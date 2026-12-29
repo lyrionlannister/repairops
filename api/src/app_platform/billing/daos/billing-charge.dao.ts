@@ -53,6 +53,24 @@ export class BillingChargeDao extends TenantScopedDao<BillingCharge> {
       .getOne();
   }
 
+  /** Los cobros pendientes del taller activo con un enlace vigente, del más antiguo al último. */
+  async findPayable(now: Date): Promise<BillingCharge[]> {
+    return this.scoped()
+      .andWhere("entity.status = 'pending' AND entity.checkoutUrl IS NOT NULL")
+      .andWhere("(entity.checkoutExpiresAt IS NULL OR entity.checkoutExpiresAt > :now)", { now })
+      .orderBy("entity.occurredAt")
+      .getMany();
+  }
+
+  /** El cobro más reciente del taller activo que no es de suscripción. */
+  async findLatestPurchase(): Promise<BillingCharge | null> {
+    return this.scoped()
+      .andWhere("entity.chargeType NOT IN ('subscription', 'proration')")
+      .orderBy("entity.occurredAt", "DESC")
+      .addOrderBy("entity.id", "DESC")
+      .getOne();
+  }
+
   /**
    * Los cobros del taller activo con la factura rechazada, en orden de creación y bloqueados
    * hasta que termine la transacción en curso.

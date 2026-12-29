@@ -47,6 +47,7 @@ describe("Los controladores pasan el Host de la petición al resolvedor de URL",
       {} as BillingDashboardService,
       commands as unknown as BillingCommandsService,
       {} as BillingCatalogService,
+      {} as never,
     );
     const app = makeApp((a) => {
       a.post("/packages/:size", controller.buyWhatsappPackage);

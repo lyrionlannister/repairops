@@ -51,6 +51,11 @@ import { PaymentResultsHandler } from "../../../../src/app_platform/billing/serv
 import { BillingController } from "../../../../src/app_platform/billing/controllers/billing.controller.js";
 import { PaymentMethodController } from "../../../../src/app_platform/billing/controllers/payment-method.controller.js";
 import { createBillingRouter } from "../../../../src/app_platform/billing/routes/billing.routes.js";
+import { ChargeResultService } from "../../../../src/app_platform/billing/services/charge-result.service.js";
+import { NoopChargeAppliedHook } from "../../../../src/app_platform/billing/services/charge-applied.hook.js";
+import { WhatsappMessagePackageDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-message-package.dao.js";
+import { WhatsappMessagePackage } from "../../../../src/messaging/whatsapp/entities/whatsapp-message-package.entity.js";
+import { BillingStateService } from "../../../../src/app_platform/billing/services/billing-state.service.js";
 import { setupStaff } from "../../../support/staff.js";
 
 vi.mock(
@@ -239,6 +244,7 @@ describe("comandos de cobro", () => {
       {} as never,
       commands,
       new BillingCatalogService(catalog, plans, subscriptions),
+      new BillingStateService(accounts, outbox, charges),
     );
     const methods = new PaymentMethodController(
       new PaymentMethodService(
@@ -257,7 +263,13 @@ describe("comandos de cobro", () => {
       subscriptions,
       plans,
       repo(Tenant),
-      {} as never,
+      new ChargeResultService(
+        accounts,
+        charges,
+        subscriptions,
+        new WhatsappMessagePackageDao(repo(WhatsappMessagePackage)),
+        new NoopChargeAppliedHook(),
+      ),
       { notifyOwners: async () => undefined } as never,
     );
     app = express();
@@ -797,5 +809,171 @@ describe("comandos de cobro", () => {
       .set("Idempotency-Key", randomUUID())
       .send({ kind: "user", quantity: 1 })
       .expect(403);
+  });
+
+  const result = (type: string, data: Record<string, unknown>, at = new Date().toISOString()) => ({
+    version: 1 as const,
+    messageId: randomUUID(),
+    type,
+    occurredAt: at,
+    data,
+  });
+
+  const charge = (shop: Workshop, itemCode: string, extra: Record<string, unknown> = {}) => ({
+    chargeId: randomUUID(),
+    customerId: shop.customerId,
+    chargeType: "one_off",
+    itemCode,
+    amount: "23.32",
+    currency: "MXN",
+    taxRate: "16.00",
+    status: "pending",
+    checkoutUrl: `https://pago.example.com/${itemCode}`,
+    expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    periodStartsAt: null,
+    periodEndsAt: null,
+    lines: [
+      {
+        itemCode,
+        description: itemCode,
+        quantity: "2",
+        unitPrice: "10.05",
+        taxCode: "01",
+        taxRate: "16.00",
+        unitMeasureCode: "94",
+        totalIncludesTax: false,
+      },
+    ],
+    ...extra,
+  });
+
+  const rejected = (requestId: string, code: string) =>
+    result("request.invalid", { requestId, code, message: "detalle interno de pagos" });
+
+  it("GET /plan expone country", async () => {
+    const shop = await workshop();
+    const { country } = await repo(Tenant).findOneByOrFail({ id: shop.id });
+    expect((await get(shop, "/plan")).body.country).toBe(country);
+  });
+
+  it("GET /plan expone el último rechazo sin el texto de pagos y lo olvida tras un éxito", async () => {
+    const a = await workshop({ plan: "basico", status: "active" });
+    const b = await workshop();
+    expect((await get(a, "/plan")).body.lastFailure).toBeNull();
+
+    await post(a, "/extras/checkout", { kind: "user", quantity: 1 }).expect(202);
+    const [first] = await outboxOf(a.id);
+    await handler.handle(rejected(first.messageId, "NOTHING_DUE"));
+
+    const failed = await get(a, "/plan");
+    expect(failed.body.lastFailure).toEqual({
+      operation: "extra",
+      code: "NOTHING_DUE",
+      at: expect.any(String),
+    });
+    expect(JSON.stringify(failed.body)).not.toContain("detalle interno");
+    expect((await get(b, "/plan")).body.lastFailure).toBeNull();
+
+    await post(a, "/extras/checkout", { kind: "branch", quantity: 1 }).expect(202);
+    const second = (await outboxOf(a.id)).at(-1)!;
+    await handler.handle(
+      result("request.registered", {
+        requestId: second.messageId,
+        repeated: false,
+        resourceType: "charge",
+        resource: {},
+      }),
+    );
+    expect((await get(a, "/plan")).body.lastFailure).toBeNull();
+  });
+
+  it("un fallo de envío se informa como REQUEST_FAILED, sin el texto del broker", async () => {
+    const shop = await workshop();
+    await post(shop, "/extras/checkout", { kind: "user", quantity: 1 }).expect(202);
+    await repo(BillingOutbox).update(
+      { tenantId: shop.id },
+      { status: "failed", lastError: "ECONNREFUSED 10.0.0.1" },
+    );
+    expect((await get(shop, "/plan")).body.lastFailure?.code).toBe("REQUEST_FAILED");
+  });
+
+  it("GET /plan lista los cobros pendientes por pagar del taller", async () => {
+    const a = await workshop({ plan: "basico", status: "active" });
+    const b = await workshop();
+    const subscription = charge(a, "basico-month", {
+      chargeType: "subscription",
+      periodStartsAt: "2027-01-01T00:00:00.000Z",
+      periodEndsAt: "2027-02-01T00:00:00.000Z",
+    });
+    await handler.handle(result("charge.payment_required", subscription));
+    await handler.handle(result("charge.payment_required", charge(a, "extra-user")));
+    await handler.handle(
+      result(
+        "charge.payment_required",
+        charge(a, "whatsapp-500", { expiresAt: "2020-01-01T00:00:00.000Z" }),
+      ),
+    );
+
+    const { body } = await get(a, "/plan");
+    expect(body.pendingCharges).toHaveLength(2);
+    expect(body.pendingCharges).toContainEqual({
+      chargeId: subscription.chargeId,
+      kind: "subscription",
+      itemCode: "basico-month",
+      quantity: 2,
+      amount: "23.32",
+      currency: "MXN",
+      periodStart: "2027-01-01T00:00:00.000Z",
+      periodEnd: "2027-02-01T00:00:00.000Z",
+      checkoutUrl: "https://pago.example.com/basico-month",
+      expiresAt: subscription.expiresAt,
+    });
+    expect((await get(b, "/plan")).body.pendingCharges).toEqual([]);
+  });
+
+  it("GET /plan expone el último cobro que no es de suscripción, con su rechazo", async () => {
+    const a = await workshop();
+    const b = await workshop();
+    const extra = charge(a, "extra-branch");
+    await handler.handle(result("charge.payment_required", extra, "2026-06-01T00:00:00.000Z"));
+    await handler.handle(
+      result(
+        "charge.failed",
+        { ...extra, status: "declined", checkoutUrl: null, error: "Fondos insuficientes" },
+        "2026-06-02T00:00:00.000Z",
+      ),
+    );
+    await handler.handle(
+      result(
+        "charge.payment_required",
+        charge(a, "basico-month", { chargeType: "subscription" }),
+        "2026-06-03T00:00:00.000Z",
+      ),
+    );
+
+    expect((await get(a, "/plan")).body.lastCharge).toEqual({
+      itemCode: "extra-branch",
+      quantity: 2,
+      status: "declined",
+      failureReason: "Fondos insuficientes",
+      occurredAt: "2026-06-02T00:00:00.000Z",
+    });
+    expect((await get(b, "/plan")).body.lastCharge).toBeNull();
+  });
+
+  it("pedir una compra no borra el enlace de la suscripción vencida", async () => {
+    const shop = await workshop({ plan: "basico", status: "past_due" });
+    await handler.handle(
+      result("charge.payment_required", charge(shop, "basico-month", { chargeType: "subscription" })),
+    );
+    await post(shop, "/extras/checkout", { kind: "user", quantity: 1 }).expect(202);
+    expect((await accountOf(shop.id)).checkoutUrl).toBe("https://pago.example.com/basico-month");
+  });
+
+  it("pedir una compra sí borra el enlace de otra compra del mismo tipo", async () => {
+    const shop = await workshop();
+    await handler.handle(result("charge.payment_required", charge(shop, "extra-user")));
+    await post(shop, "/extras/checkout", { kind: "user", quantity: 1 }).expect(202);
+    expect((await accountOf(shop.id)).checkoutUrl).toBeNull();
   });
 });

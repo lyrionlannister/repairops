@@ -64,7 +64,7 @@ describe("rutas del perfil fiscal", () => {
     app.use(
       "/billing",
       createBillingRouter(
-        new BillingController({} as never, {} as never, {} as never, {} as never),
+        new BillingController({} as never, {} as never, {} as never, {} as never, {} as never),
         new FiscalProfileController(service),
         { prepare: () => undefined, register: () => undefined, get: () => undefined, refresh: () => undefined } as never,
       ),

@@ -4,7 +4,7 @@ import { PlanDao } from "../daos/plan.dao.js";
 import { SubscriptionDao } from "../daos/subscription.dao.js";
 import type { Plan, PlanKey } from "../entities/plan.entity.js";
 import type { Subscription, SubscriptionStatus } from "../entities/subscription.entity.js";
-import type { BillingCurrency } from "../../../core/tenancy/tenant-region.js";
+import type { BillingCurrency, TenantCountry } from "../../../core/tenancy/tenant-region.js";
 import {
   effectiveLimits,
   MissingSubscriptionError,
@@ -18,6 +18,7 @@ export interface PlanSummary {
   plan: Pick<Plan, "key" | "name" | "maxUsers" | "maxBranches"> | null;
   status: SubscriptionStatus;
   currency: BillingCurrency;
+  country: TenantCountry;
   currentPeriodEnd: Date | null;
   billingInterval: "month" | "year" | null;
   /** Plan elegido que se aplica en la próxima renovación. */
@@ -104,6 +105,7 @@ export class BillingService {
       plan: subscription.plan ? toPlan(subscription.plan) : null,
       status: subscription.status,
       currency: subscription.tenant!.currency,
+      country: subscription.tenant!.country,
       currentPeriodEnd: subscription.currentPeriodEnd,
       billingInterval: subscription.billingInterval,
       pendingPlan:

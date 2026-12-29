@@ -10,6 +10,7 @@ import {
 } from "../services/billing-dashboard.service.js";
 import { BillingCatalogService } from "../services/billing-catalog.service.js";
 import { BillingCommandsService } from "../services/billing-commands.service.js";
+import { BillingStateService } from "../services/billing-state.service.js";
 import { SelectPlanDto } from "../dtos/select-plan.dto.js";
 import { BuyExtrasDto } from "../dtos/buy-extras.dto.js";
 import { idempotencyKeyOf } from "../utils/idempotency-key.js";
@@ -29,13 +30,14 @@ export class BillingController {
     private dashboardService: BillingDashboardService,
     private commands: BillingCommandsService,
     private catalog: BillingCatalogService,
+    private billingState: BillingStateService,
   ) {}
 
   getPlan = async (_req: Request, res: Response): Promise<void> => {
     try {
       res.status(200).json({
         ...(await this.service.getCurrent()),
-        ...(await this.commands.state()),
+        ...(await this.billingState.state()),
       });
     } catch (error) {
       sendError(res, error, 500);

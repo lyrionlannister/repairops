@@ -123,6 +123,17 @@ export class BillingCharge extends BaseEntity {
   @Column({ type: "timestamptz", nullable: true, name: "applied_at" })
   appliedAt!: Date | null;
 
+  /** Enlace donde pagarlo, mientras esté pendiente. */
+  @Column({ type: "text", nullable: true, name: "checkout_url" })
+  checkoutUrl!: string | null;
+
+  @Column({ type: "timestamptz", nullable: true, name: "checkout_expires_at" })
+  checkoutExpiresAt!: Date | null;
+
+  /** Motivo del rechazo que informa pagos. */
+  @Column({ type: "varchar", length: 500, nullable: true, name: "failure_reason" })
+  failureReason!: string | null;
+
   @Column({ type: "timestamptz", name: "occurred_at" })
   occurredAt!: Date;
 
