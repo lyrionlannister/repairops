@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import AppDataSource from "../../../../src/core/config/data-source.js";
 import { Tenant } from "../../../../src/core/tenancy/entities/tenant.entity.js";
 import { User } from "../../../../src/identity/auth/entities/user.entity.js";
@@ -66,6 +66,7 @@ describe("alta de un taller", () => {
   it.each(["app.repairops.com.mx", "app.repairops.com.co"])(
     "registrar un tenant no llama a ninguna pasarela y deja la suscripción incomplete sin plan (%s)",
     async (host) => {
+      const fetched = vi.spyOn(globalThis, "fetch");
       const { tenant } = await service.createTenantByAdmin(
         { firstName: "Taller", lastName: "Alta", email: `${host}.${email}`, password: "clave-larga-123" },
         host,
@@ -77,6 +78,8 @@ describe("alta de un taller", () => {
         [tenant.id],
       );
       expect(rows).toEqual([{ planId: null, status: "incomplete" }]);
+      expect(fetched).not.toHaveBeenCalled();
+      fetched.mockRestore();
       await AppDataSource.query(`DELETE FROM tenants WHERE id = $1`, [tenant.id]);
     },
   );

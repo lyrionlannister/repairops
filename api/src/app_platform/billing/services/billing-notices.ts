@@ -5,7 +5,7 @@ import type { BillingNotice } from "./billing-notice.service.js";
 export const paymentPendingNotice = (checkoutUrl: string): BillingNotice => ({
   subject: "Tu pago de RepairOps está pendiente",
   message:
-    "Tienes un pago de tu plan de RepairOps pendiente. Paga desde el enlace para seguir usando tu taller sin interrupciones.",
+    "Tienes un pago de tu plan de RepairOps pendiente. Paga desde el enlace para activar o mantener tu plan.",
   action: { label: "Pagar ahora", url: checkoutUrl },
 });
 
