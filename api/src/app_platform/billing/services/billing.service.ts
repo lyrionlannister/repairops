@@ -13,8 +13,7 @@ import type { Plan, PlanKey } from "../entities/plan.entity.js";
 import type { Subscription, SubscriptionStatus } from "../entities/subscription.entity.js";
 import type { AssignSubscriptionDto } from "../dtos/assign-subscription.dto.js";
 import type { BillingCurrency, BillingProvider } from "../../../core/tenancy/tenant-region.js";
-import { WHATSAPP_PACKAGE_SIZES, type WhatsappPackageSize } from "../constants.js";
-import type { BillingGateway, CreateBillingCustomerInput } from "./gateways/billing-gateway.js";
+import type { CreateBillingCustomerInput } from "./gateways/billing-gateway.js";
 import { BillingGatewayRegistry } from "./gateways/billing-gateway.registry.js";
 import {
   effectiveLimits,
@@ -44,25 +43,6 @@ export interface PlanSummary {
 export interface TenantPlanSummary extends PlanSummary {
   tenantId: string;
   tenantName: string;
-}
-
-export interface PublicPlanOption {
-  key: Exclude<PlanKey, "platform">;
-  name: string;
-  maxUsers: number | null;
-  maxBranches: number | null;
-  whatsappMonthlyQuota: number | null;
-  monthlyPrice: string | null;
-  yearlyPrice: string | null;
-  currency: BillingCurrency;
-}
-
-export interface WhatsappPackageOption {
-  size: WhatsappPackageSize;
-  // null = precio sin configurar todavía en la pasarela del taller; el cliente
-  // lo muestra como no disponible y el checkout rechaza igual en servidor.
-  price: string | null;
-  currency: BillingCurrency;
 }
 
 export class PlanDowngradeError extends BusinessError {}
@@ -110,7 +90,7 @@ export class BillingService {
   }
 
   // Registro público: el owner todavía no elige plan (eso pasa después, en el
-  // onboarding -- ver selectPlan). stripeCustomerId null = pasarela sin
+  // onboarding, con select-plan). stripeCustomerId null = pasarela sin
   // cliente previo (Wompi).
   async startSubscriptionWithoutPlan(stripeCustomerId: string | null): Promise<Subscription> {
     return this.subscriptionDao.create({
@@ -118,37 +98,6 @@ export class BillingService {
       status: "incomplete",
       stripeCustomerId,
     });
-  }
-
-  // Paso de onboarding post-registro: el owner elige plan+ciclo desde las
-  // cards, esto recién ahí crea el checkout en la pasarela del taller.
-  async selectPlan(
-    planKey: Exclude<PlanKey, "platform">,
-    billingInterval: "month" | "year",
-    requestHost?: string,
-  ): Promise<string> {
-    const subscription = await this.subscriptionDao.findCurrent();
-    if (!subscription) throw new MissingSubscriptionError();
-
-    const plan = await this.requirePlan(planKey);
-    const checkout = await this.gatewayOf(subscription).createPlanCheckout(
-      subscription,
-      planKey,
-      billingInterval,
-      requestHost,
-    );
-
-    if (checkout.applyPlan) {
-      await this.subscriptionDao.update(subscription.id, { planId: plan.id, billingInterval });
-    }
-    await this.auditLog?.recordForCurrentActor({
-      action: AUDIT_ACTIONS.BILLING_PLAN_SELECTED,
-      entity: "subscription",
-      entityId: subscription.tenant!.publicId,
-      details: { planKey, billingInterval },
-    });
-
-    return checkout.url;
   }
 
   async getCurrent(): Promise<PlanSummary> {
@@ -159,73 +108,6 @@ export class BillingService {
 
   async listPlans(): Promise<Plan[]> {
     return this.planDao.findAll();
-  }
-
-  // Para las cards de onboarding post-registro: planes públicos con su precio
-  // real en la pasarela del taller (ya incluye IVA), sin exponer el catálogo
-  // interno completo.
-  async listPublicPlans(): Promise<PublicPlanOption[]> {
-    const subscription = await this.subscriptionDao.findCurrent();
-    if (!subscription) throw new MissingSubscriptionError();
-    const gateway = this.gatewayOf(subscription);
-    const plans = await this.planDao.findAll();
-    return Promise.all(
-      plans
-        .filter((plan) => plan.isPublic)
-        .map(async (plan) => {
-          const planKey = plan.key as Exclude<PlanKey, "platform">;
-          const [monthlyPrice, yearlyPrice] = await Promise.all([
-            gateway.planPrice(planKey, "month"),
-            gateway.planPrice(planKey, "year"),
-          ]);
-          return {
-            key: planKey,
-            name: plan.name,
-            maxUsers: plan.maxUsers,
-            maxBranches: plan.maxBranches,
-            whatsappMonthlyQuota: plan.whatsappMonthlyQuota,
-            monthlyPrice,
-            yearlyPrice,
-            currency: subscription.tenant!.currency,
-          };
-        }),
-    );
-  }
-
-  // Portal de la pasarela: cancelar, cambiar de plan o de método de pago.
-  async createCustomerPortalSession(requestHost?: string): Promise<string> {
-    const subscription = await this.subscriptionDao.findCurrent();
-    if (!subscription) throw new MissingSubscriptionError();
-    return this.gatewayOf(subscription).createCustomerPortalSession(subscription, requestHost);
-  }
-
-  // Precios reales de la pasarela (ya incluyen IVA) para las cards de paquetes
-  // -- el cliente nunca hardcodea cifras, solo muestra lo que devuelve esto.
-  async listWhatsappPackages(): Promise<WhatsappPackageOption[]> {
-    const subscription = await this.subscriptionDao.findCurrent();
-    if (!subscription) throw new MissingSubscriptionError();
-    const gateway = this.gatewayOf(subscription);
-    return Promise.all(
-      WHATSAPP_PACKAGE_SIZES.map(async (size) => ({
-        size,
-        price: await gateway.whatsappPackagePrice(size),
-        currency: subscription.tenant!.currency,
-      })),
-    );
-  }
-
-  // Compra de paquete extra de mensajes de WhatsApp -- one-time, no acumulable.
-  async createWhatsappPackageCheckout(
-    size: WhatsappPackageSize,
-    requestHost?: string,
-  ): Promise<string> {
-    const subscription = await this.subscriptionDao.findCurrent();
-    if (!subscription) throw new MissingSubscriptionError();
-    return this.gatewayOf(subscription).createWhatsappPackageCheckout(
-      subscription,
-      size,
-      requestHost,
-    );
   }
 
   async listTenants(): Promise<TenantPlanSummary[]> {
@@ -318,10 +200,6 @@ export class BillingService {
       },
     });
     return summary;
-  }
-
-  private gatewayOf(subscription: Subscription): BillingGateway {
-    return this.gatewayRegistry.forProvider(subscription.tenant!.billingProvider);
   }
 
   private async requirePlan(key: PlanKey): Promise<Plan> {

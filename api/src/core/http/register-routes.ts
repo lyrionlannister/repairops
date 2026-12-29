@@ -11,6 +11,7 @@ import { createAutomationAdminRouter } from "../../app_platform/automation/route
 import { AutomationAdminController } from "../../app_platform/automation/controllers/automation-admin.controller.js";
 import { createN8nIntegrationRouter } from "../../app_platform/integrations/routes/n8n-integration.routes.js";
 import { N8nIntegrationController } from "../../app_platform/integrations/controllers/n8n-integration.controller.js";
+import { PaymentMethodController } from "../../app_platform/billing/controllers/payment-method.controller.js";
 import { BillingController } from "../../app_platform/billing/controllers/billing.controller.js";
 import { FiscalProfileController } from "../../app_platform/billing/controllers/fiscal-profile.controller.js";
 import {
@@ -137,6 +138,7 @@ export function registerRoutes(app: Express): void {
     createBillingRouter(
       container.resolve(BillingController),
       container.resolve(FiscalProfileController),
+      container.resolve(PaymentMethodController),
     ),
   );
   app.use("/api/v1/platform", createPlatformBillingRouter(container.resolve(BillingController)));

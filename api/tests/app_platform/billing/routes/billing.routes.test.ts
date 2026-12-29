@@ -81,6 +81,9 @@ describe("billing routes", () => {
         limits,
         billingGatewayRegistry(AppDataSource),
       ),
+      {} as never,
+      { state: async () => ({}) } as never,
+      {} as never,
     );
 
     app = express();
@@ -88,7 +91,7 @@ describe("billing routes", () => {
     app.use("/billing", createBillingRouter(billingController, {
       get: () => undefined,
       save: () => undefined,
-    } as never));
+    } as never, { prepare: () => undefined, register: () => undefined, get: () => undefined, refresh: () => undefined } as never));
     app.use("/platform", createPlatformBillingRouter(billingController));
     app.use(
       "/branches",

@@ -39,7 +39,11 @@ export const AUDIT_ACTIONS = {
   // WhatsApp o borró datos del negocio.
   PLATFORM_TENANT_CREATED: "platform.tenant_created",
   PLATFORM_INVITATION_CREATED: "platform.invitation_created",
+  BILLING_EXTRA_REQUESTED: "billing.extra_requested",
   BILLING_FISCAL_PROFILE_SAVED: "billing.fiscal_profile_saved",
+  BILLING_PACKAGE_REQUESTED: "billing.package_requested",
+  BILLING_PAYMENT_METHOD_REGISTERED: "billing.payment_method_registered",
+  BILLING_PAYMENT_REQUESTED: "billing.payment_requested",
   BILLING_PLAN_ASSIGNED: "billing.plan_assigned",
   BILLING_PLAN_SELECTED: "billing.plan_selected",
   BILLING_RENEWAL_CANCELED: "billing.renewal_canceled",

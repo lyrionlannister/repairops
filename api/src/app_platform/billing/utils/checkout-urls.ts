@@ -1,6 +1,6 @@
 import { colombiaClientUrl, resolveClientUrl } from "../../../core/config/client-url.js";
 
-// El Checkout se dispara desde BillingService.selectPlan (onboarding ya
+// El Checkout se dispara desde las pasarelas, al elegir plan (onboarding ya
 // logueado), nunca desde el registro -- al volver, la app ya resuelve sola a
 // dónde ir según subscriptionStatus (ver use-auth-guard.ts). Un cancel vuelve
 // al picker de planes, no a una página muerta de "sign-up".

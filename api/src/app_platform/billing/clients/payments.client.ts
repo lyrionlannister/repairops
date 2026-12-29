@@ -50,8 +50,14 @@ function describeFailure(error: unknown): { error?: string; causeCode?: string }
  */
 @singleton()
 export class PaymentsClient {
-  async preparePaymentMethod(customerId: string): Promise<PaymentMethodPreparation> {
-    return this.request("POST", `/v1/customers/${segment(customerId)}/payment-method/prepare`, {});
+  /** @param returnUrl Adonde vuelve el cliente desde una página de pago alojada. */
+  async preparePaymentMethod(
+    customerId: string,
+    returnUrl?: string,
+  ): Promise<PaymentMethodPreparation> {
+    return this.request("POST", `/v1/customers/${segment(customerId)}/payment-method/prepare`, {
+      returnUrl,
+    });
   }
 
   /** @param data Campos de la pasarela ya tokenizados. Nunca el número de la tarjeta. */

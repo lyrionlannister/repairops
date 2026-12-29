@@ -92,6 +92,20 @@ export class BillingOutboxDao extends TenantScopedDao<BillingOutbox> {
       .execute();
   }
 
+  /** El mensaje del taller activo con esa clave. */
+  async findByTargetKey(target: OutboxTarget, idempotencyKey: string): Promise<BillingOutbox | null> {
+    return this.findOne({ target, idempotencyKey });
+  }
+
+  /** Si el taller activo tiene mensajes sin respuesta del destino y sin darse por perdidos. */
+  async hasUnresolved(target: OutboxTarget, type?: string): Promise<boolean> {
+    const query = this.scoped()
+      .andWhere("entity.target = :target AND entity.resolvedAt IS NULL", { target })
+      .andWhere("entity.status <> 'failed'");
+    if (type) query.andWhere("entity.type = :type", { type });
+    return query.getExists();
+  }
+
   /** Para resultados que citan el mensaje original y no traen taller. */
   async findByMessageIdAcrossTenants(messageId: string): Promise<BillingOutbox | null> {
     return allowSystemScope(() => this.repository.findOneBy({ messageId }));

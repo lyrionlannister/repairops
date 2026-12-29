@@ -24,6 +24,7 @@ import {
   type ChargeResultType,
   type RegisteredResult,
 } from "../messaging/payment-results.parsers.js";
+import { trialTerms } from "../utils/trial-terms.js";
 import { ChargeResultService } from "./charge-result.service.js";
 
 /** Aplica a las tablas de cobro lo que responde e informa el servicio de pagos. */
@@ -111,6 +112,7 @@ export class PaymentResultsHandler {
         customerId,
         pendingPlanCode: null,
         pendingTrialEndsAt: null,
+        ...(account.pendingPlanCode ? { subscriptionId: null } : {}),
       });
       if (account.pendingPlanCode) {
         await this.requestSubscription(tenantPublicId, customerId, account);
@@ -124,12 +126,15 @@ export class PaymentResultsHandler {
     customerId: string,
     { pendingPlanCode, pendingTrialEndsAt }: BillingAccount,
   ): Promise<void> {
+    const subscription = await this.subscriptions.lockCurrent();
     const payload = {
       customerId,
       planCode: pendingPlanCode,
       ...(pendingTrialEndsAt && pendingTrialEndsAt > new Date()
         ? { trialEndsAt: pendingTrialEndsAt.toISOString() }
-        : {}),
+        : subscription && trialTerms(subscription).trialDays === 0
+          ? { trialDays: 0 }
+          : {}),
     };
     await this.outbox.enqueue({
       target: "payments",

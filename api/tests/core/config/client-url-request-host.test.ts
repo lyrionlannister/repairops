@@ -3,12 +3,8 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
-// Mismo motivo que en billing.service.test.ts: mocks compartidos de Stripe y
+// Mismo motivo que en billing.service.test.ts: mock compartido de
 // Resend para que ningún import transitivo cargue el cliente real.
-vi.mock(
-  "../../../src/app_platform/billing/clients/stripe.client.js",
-  async () => (await import("../../support/stripe-client.mock.js")).stripeClientMock,
-);
 vi.mock(
   "../../../src/identity/auth/clients/resend.client.js",
   async () => (await import("../../support/resend-client.mock.js")).resendClientMock,
@@ -16,6 +12,8 @@ vi.mock(
 
 import { BillingController } from "../../../src/app_platform/billing/controllers/billing.controller.js";
 import type { BillingService } from "../../../src/app_platform/billing/services/billing.service.js";
+import type { BillingCommandsService } from "../../../src/app_platform/billing/services/billing-commands.service.js";
+import type { BillingCatalogService } from "../../../src/app_platform/billing/services/billing-catalog.service.js";
 import type { BillingDashboardService } from "../../../src/app_platform/billing/services/billing-dashboard.service.js";
 import { PasswordResetController } from "../../../src/identity/auth/controllers/password-reset.controller.js";
 import type { PasswordResetService } from "../../../src/identity/auth/services/password-reset.service.js";
@@ -40,47 +38,34 @@ const HOSTS = [
 ] as const;
 
 describe("Los controladores pasan el Host de la petición al resolvedor de URL", () => {
-  it.each(HOSTS)("checkout de plan con Host %s", async (host, spoofed) => {
-    const service = {
-      selectPlan: vi.fn().mockResolvedValue("https://checkout.stripe.com/test"),
-    } as unknown as BillingService;
-    const controller = new BillingController(service, {} as BillingDashboardService);
-    const app = makeApp((a) => a.post("/select-plan", controller.selectPlan));
-
-    await request(app)
-      .post("/select-plan")
-      .set("Host", host)
-      .set("X-Forwarded-Host", spoofed)
-      .send({ planKey: "basico", billingInterval: "month" })
-      .expect(200);
-
-    expect(service.selectPlan).toHaveBeenCalledWith("basico", "month", host);
-  });
-
-  it.each(HOSTS)("paquete de WhatsApp y portal con Host %s", async (host, spoofed) => {
-    const service = {
-      createWhatsappPackageCheckout: vi.fn().mockResolvedValue("https://checkout.stripe.com/test"),
-      createCustomerPortalSession: vi.fn().mockResolvedValue("https://billing.stripe.com/p"),
-    } as unknown as BillingService;
-    const controller = new BillingController(service, {} as BillingDashboardService);
+  it.each(HOSTS)("cobros con Host %s", async (host, spoofed) => {
+    const commands = {
+      buyWhatsappPackage: vi.fn().mockResolvedValue(undefined),
+      payPending: vi.fn().mockResolvedValue(undefined),
+    };
+    const controller = new BillingController(
+      {} as BillingService,
+      {} as BillingDashboardService,
+      commands as unknown as BillingCommandsService,
+      {} as BillingCatalogService,
+    );
     const app = makeApp((a) => {
       a.post("/packages/:size", controller.buyWhatsappPackage);
-      a.post("/portal", controller.createPortalSession);
+      a.post("/pending-payment", controller.payPending);
     });
+    const key = "7e2f4a52-1d8b-4a6e-b1f0-8a5c1d4e9f01";
 
-    await request(app)
-      .post("/packages/500")
-      .set("Host", host)
-      .set("X-Forwarded-Host", spoofed)
-      .expect(200);
-    await request(app)
-      .post("/portal")
-      .set("Host", host)
-      .set("X-Forwarded-Host", spoofed)
-      .expect(200);
+    for (const path of ["/packages/500", "/pending-payment"]) {
+      await request(app)
+        .post(path)
+        .set("Host", host)
+        .set("X-Forwarded-Host", spoofed)
+        .set("Idempotency-Key", key)
+        .expect(202);
+    }
 
-    expect(service.createWhatsappPackageCheckout).toHaveBeenCalledWith(500, host);
-    expect(service.createCustomerPortalSession).toHaveBeenCalledWith(host);
+    expect(commands.buyWhatsappPackage).toHaveBeenCalledWith(500, key, host);
+    expect(commands.payPending).toHaveBeenCalledWith(key, host);
   });
 
   it.each(HOSTS)("restablecer contraseña con Host %s", async (host, spoofed) => {

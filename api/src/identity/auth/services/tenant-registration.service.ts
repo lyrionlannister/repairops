@@ -60,8 +60,8 @@ export class TenantRegistrationService {
   ) {}
 
   // Ya no pide plan en el registro: el owner entra directo (auto-login) a un
-  // onboarding de cards (ver BillingService.selectPlan) que recién ahí crea
-  // la Checkout Session de Stripe. Sin plan elegido todavía, el resto de la
+  // onboarding de cards (ver BillingCommandsService.selectPlan) que recién ahí
+  // pide la suscripción a pagos. Sin plan elegido todavía, el resto de la
   // app sigue bloqueada (status 'incomplete' -- ver SessionService.login).
   //
   // REGISTRATION_MODE (ver core/config/env.ts) decide quién puede registrar:
