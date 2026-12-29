@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useApiClient } from "@common/hooks/use-api-client";
 import { usePermissions } from "@common/hooks/use-permissions";
+import type { PlanSummary } from "../types/plan";
 import type { WhatsappPackageOption, WhatsappPackageSize } from "../types/whatsapp-package";
 import { billingFailure } from "../utils/billing-request";
 import { useBillingAction } from "./use-billing-action";
@@ -14,7 +15,10 @@ export const useWhatsappPackages = () => {
   const canManage = can("billing.manage");
   const [packages, setPackages] = useState<WhatsappPackageOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const billing = useBillingAction();
+  const [country, setCountry] = useState<PlanSummary["country"]>("CO");
+  const billing = useBillingAction(
+    useCallback((plan: PlanSummary) => setCountry(plan.country), []),
+  );
   const { run, report, pendingId } = billing;
 
   useEffect(() => {
@@ -37,7 +41,10 @@ export const useWhatsappPackages = () => {
 
   const buyPackage = useCallback(
     (size: WhatsappPackageSize) =>
-      run(String(size), `/billing/whatsapp-packages/${size}/checkout`),
+      run(String(size), `/billing/whatsapp-packages/${size}/checkout`, {
+        kind: "purchase",
+        itemCode: `whatsapp-${size}`,
+      }),
     [run],
   );
 
@@ -52,6 +59,7 @@ export const useWhatsappPackages = () => {
     loading,
     buyingSize: pendingId === null ? null : (Number(pendingId) as WhatsappPackageSize),
     billing,
+    country,
     buyPackage,
     openSubscription,
   };

@@ -4,7 +4,10 @@ import {
   decodeChallengeHtml,
   failureMessage,
 } from "../src/app_platform/billing/utils/three-ds";
-import { cancelRenewalMessage, renewalSummary } from "../src/app_platform/billing/utils/subscription";
+import {
+  cancelRenewalMessage,
+  renewalSummary,
+} from "../src/app_platform/billing/utils/subscription";
 import type { PlanSummary } from "../src/app_platform/billing/types/plan";
 import type { PaymentMethod } from "../src/app_platform/billing/types/payment-method";
 
@@ -35,6 +38,10 @@ const summary = (partial: Partial<PlanSummary>): PlanSummary => ({
   customerReady: true,
   checkoutUrl: null,
   processing: false,
+  country: "CO",
+  pendingCharges: [],
+  lastCharge: null,
+  lastFailure: null,
   ...partial,
 });
 

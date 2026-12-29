@@ -26,8 +26,13 @@ export const useExtras = ({ run, report, pendingId }: ReturnType<typeof useBilli
 
   const buy = useCallback(async () => {
     const amount = parseQuantity(quantity);
-    if (amount !== null)
-      await run("extras", "/billing/extras/checkout", { kind, quantity: amount });
+    if (amount === null) return;
+    await run(
+      "extras",
+      "/billing/extras/checkout",
+      { kind: "purchase", itemCode: `extra-${kind}` },
+      { kind, quantity: amount },
+    );
   }, [run, kind, quantity]);
 
   return { options, kind, quantity, busy: pendingId !== null, setKind, setQuantity, buy };

@@ -15,6 +15,6 @@ export interface PlanOption {
 
 export interface CurrentPlan {
   plan: { name: string } | null;
-  currency: BillingCurrency;
+  country: "CO" | "MX";
   status: "incomplete" | "trialing" | "active" | "past_due" | "canceled";
 }

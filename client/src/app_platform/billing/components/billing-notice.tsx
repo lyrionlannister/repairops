@@ -3,7 +3,12 @@ import { Alert } from "@ui/alert/alert";
 import type { BillingNoticeProps } from "../props/billing-notice-props";
 
 /** Estado de las órdenes de cobro de la pantalla. */
-export const BillingNotice: FC<BillingNoticeProps> = ({ progress, checkoutUrl, unavailable }) => {
+export const BillingNotice: FC<BillingNoticeProps> = ({
+  progress,
+  checkoutUrl,
+  message,
+  unavailable,
+}) => {
   if (unavailable)
     return (
       <Alert
@@ -12,6 +17,10 @@ export const BillingNotice: FC<BillingNoticeProps> = ({ progress, checkoutUrl, u
         message="Los cobros no están disponibles por ahora. Intenta más tarde."
       />
     );
+  if (progress === "failed" && message)
+    return <Alert variant="error" title="No se pudo completar" message={message} />;
+  if (progress === "done" && message)
+    return <Alert variant="success" title="Listo" message={message} />;
   if (progress === "processing")
     return (
       <Alert

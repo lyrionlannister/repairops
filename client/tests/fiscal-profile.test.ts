@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   emptyFiscalForm,
-  fiscalCountryOf,
   fiscalPayload,
   validateFiscalForm,
 } from "../src/app_platform/billing/utils/fiscal-profile";
@@ -24,11 +23,6 @@ const co = {
 };
 
 describe("perfil fiscal", () => {
-  it("el país sale de la moneda del plan", () => {
-    expect(fiscalCountryOf("COP")).toBe("CO");
-    expect(fiscalCountryOf("MXN")).toBe("MX");
-  });
-
   it("México: valida RFC, régimen y código postal", () => {
     expect(validateFiscalForm("MX", mx)).toEqual({});
     expect(validateFiscalForm("MX", { ...mx, identification: "xaxx010101000" })).toEqual({});

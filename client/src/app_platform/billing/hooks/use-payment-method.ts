@@ -26,6 +26,7 @@ export const usePaymentMethod = (report: (failure: BillingFailure) => void) => {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [acceptedPersonalData, setAcceptedPersonalData] = useState(false);
   const [working, setWorking] = useState(false);
+  const [verifyTimedOut, setVerifyTimedOut] = useState(false);
 
   const load = useCallback(async () => {
     const response = await apiClient("/billing/payment-method").catch(() => null);
@@ -51,6 +52,7 @@ export const usePaymentMethod = (report: (failure: BillingFailure) => void) => {
     let active = true;
     let timer = 0;
     let polls = 0;
+    setVerifyTimedOut(false);
     const poll = async () => {
       const result = await postBilling(apiClient, `/billing/payment-method/${pendingId}/refresh`);
       const next = result.kind === "ok" ? ((await result.response.json()) as PaymentMethod) : null;
@@ -59,6 +61,7 @@ export const usePaymentMethod = (report: (failure: BillingFailure) => void) => {
       if (next && next.status !== "pending_authentication") {
         if (next.status === "available") setMethod(next);
       } else if (++polls < MAX_VERIFY_POLLS) timer = window.setTimeout(poll, THREE_DS_POLL_MS);
+      else setVerifyTimedOut(true);
     };
     timer = window.setTimeout(poll, THREE_DS_POLL_MS);
     return () => {
@@ -102,6 +105,7 @@ export const usePaymentMethod = (report: (failure: BillingFailure) => void) => {
     acceptedTerms,
     acceptedPersonalData,
     working,
+    verifyTimedOut,
     setCardField: useCallback((field: keyof CardForm, value: string) => {
       setCard((previous) => ({ ...previous, [field]: value }));
     }, []),

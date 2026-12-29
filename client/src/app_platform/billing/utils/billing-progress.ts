@@ -1,4 +1,4 @@
-import type { PollResult } from "../types/billing-action";
+import type { PollOutcome } from "../types/billing-action";
 import type { PlanSummary } from "../types/plan";
 
 export const POLL_MS = 3000;
@@ -13,33 +13,30 @@ export const delay = (ms: number, signal: AbortSignal): Promise<void> =>
     });
   });
 
-/** Por defecto una orden termina cuando hay enlace de pago o ya no queda nada en proceso. */
-export const isSettled = (plan: PlanSummary): boolean =>
-  plan.checkoutUrl !== null || !plan.processing;
-
 /**
- * Consulta el plan cada 3 s hasta que `isDone` se cumple, por 2 minutos como mucho.
+ * Consulta el plan cada 3 s hasta que `judge` da un resultado, por 2 minutos como mucho.
  *
  * @param options.fetchPlan Devuelve `null` si la consulta falla; se vuelve a intentar.
  * @param options.signal Al abortarse se deja de consultar.
  */
 export const pollPlan = async ({
   fetchPlan,
+  judge,
   signal,
-  isDone = isSettled,
   wait = delay,
 }: {
   fetchPlan: () => Promise<PlanSummary | null>;
+  judge: (plan: PlanSummary) => PollOutcome | null;
   signal: AbortSignal;
-  isDone?: (plan: PlanSummary) => boolean;
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
-}): Promise<PollResult> => {
+}): Promise<PollOutcome> => {
   for (let attempt = 0; attempt < POLL_LIMIT_MS / POLL_MS; attempt++) {
     await wait(POLL_MS, signal);
-    if (signal.aborted) return "aborted";
+    if (signal.aborted) return { status: "aborted" };
     const plan = await fetchPlan().catch(() => null);
-    if (signal.aborted) return "aborted";
-    if (plan && isDone(plan)) return plan.checkoutUrl ? "checkout" : "done";
+    if (signal.aborted) return { status: "aborted" };
+    const outcome = plan && judge(plan);
+    if (outcome) return outcome;
   }
-  return "timeout";
+  return { status: "timeout" };
 };

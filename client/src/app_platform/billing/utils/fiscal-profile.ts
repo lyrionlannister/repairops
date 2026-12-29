@@ -1,4 +1,3 @@
-import type { BillingCurrency } from "@common/types/billing-currency";
 import type { FiscalCountry, FiscalErrors, FiscalForm } from "../types/fiscal-profile";
 
 export const emptyFiscalForm: FiscalForm = {
@@ -29,9 +28,6 @@ export const CO_IDENTIFICATION_OPTIONS = [
   { value: "50", label: "NIT de otro país" },
   { value: "91", label: "NUIP" },
 ];
-
-export const fiscalCountryOf = (currency: BillingCurrency): FiscalCountry =>
-  currency === "MXN" ? "MX" : "CO";
 
 /** Lo que se envía: los campos comunes y solo los del país. */
 export const fiscalPayload = (country: FiscalCountry, form: FiscalForm) => {

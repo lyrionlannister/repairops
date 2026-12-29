@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useApiClient } from "@common/hooks/use-api-client";
 import { useBillingAction } from "../../../app_platform/billing/hooks/use-billing-action";
 import { billingFailure } from "../../../app_platform/billing/utils/billing-request";
-import { afterPlanSelected, isPlanSettled } from "../utils/plan-page-text";
-import type { PlanSummary } from "../../../app_platform/billing/types/plan";
+import { afterPlanSelected } from "../utils/plan-page-text";
+import { planGoal } from "../../../app_platform/billing/utils/billing-goal";
 import type { BillingInterval, CurrentPlan, PlanOption } from "../types/onboarding-plan";
 
 export const useOnboardingPlans = () => {
@@ -14,12 +14,7 @@ export const useOnboardingPlans = () => {
   const [interval, setInterval] = useState<BillingInterval>("month");
   const [currentPlan, setCurrentPlan] = useState<CurrentPlan | null>(null);
   const [loading, setLoading] = useState(true);
-  const lastPlan = useRef<PlanSummary | null>(null);
-  const billing = useBillingAction(
-    useCallback((plan: PlanSummary) => {
-      lastPlan.current = plan;
-    }, []),
-  );
+  const billing = useBillingAction();
   const { run, report } = billing;
 
   useEffect(() => {
@@ -48,14 +43,11 @@ export const useOnboardingPlans = () => {
 
   const selectPlan = useCallback(
     async (planKey: PlanOption["key"]) => {
-      const result = await run(
+      const outcome = await run(planKey, "/billing/select-plan", planGoal(planKey, interval), {
         planKey,
-        "/billing/select-plan",
-        { planKey, billingInterval: interval },
-        isPlanSettled(changingPlan),
-      );
-      if (result === "done" && lastPlan.current)
-        navigate(afterPlanSelected(changingPlan, lastPlan.current));
+        billingInterval: interval,
+      });
+      if (outcome?.status === "done") navigate(afterPlanSelected(changingPlan, outcome.plan));
     },
     [run, interval, navigate, changingPlan],
   );
@@ -63,7 +55,7 @@ export const useOnboardingPlans = () => {
   return {
     changingPlan,
     currentStatus: currentPlan?.status ?? null,
-    currency: currentPlan?.currency ?? "COP",
+    country: currentPlan?.country ?? "CO",
     plans,
     interval,
     toggleInterval,

@@ -7,7 +7,6 @@ import { planPageText } from "../utils/plan-page-text";
 import { PlanCard } from "../components/plan-card";
 import { BillingNotice } from "../../../app_platform/billing/components/billing-notice";
 import { FiscalProfileModal } from "../../../app_platform/billing/components/fiscal-profile-modal";
-import { fiscalCountryOf } from "../../../app_platform/billing/utils/fiscal-profile";
 
 export const OnboardingPlanPage: React.FC = () => {
   const {
@@ -18,7 +17,7 @@ export const OnboardingPlanPage: React.FC = () => {
     toggleInterval,
     loading,
     selectingKey,
-    currency,
+    country,
     billing,
     selectPlan,
   } = useOnboardingPlans();
@@ -84,12 +83,13 @@ export const OnboardingPlanPage: React.FC = () => {
             <BillingNotice
               progress={billing.progress}
               checkoutUrl={billing.checkoutUrl}
+              message={billing.message}
               unavailable={billing.unavailable}
             />
           </div>
           <FiscalProfileModal
             isOpen={billing.needsProfile}
-            country={fiscalCountryOf(currency)}
+            country={country}
             onClose={billing.closeProfile}
           />
 

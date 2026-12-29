@@ -2,7 +2,8 @@ import type { PlanSummary } from "../types/plan";
 
 export interface RenewalCardProps {
   summary: PlanSummary;
-  hasPendingPayment: boolean;
+  /** Enlace del cobro de suscripción pendiente, si hay uno. */
+  paymentUrl: string | null;
   confirmingCancel: boolean;
   working: boolean;
   onPay: () => void;

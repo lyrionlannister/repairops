@@ -38,7 +38,8 @@ export const useSubscriptionPage = () => {
   useEffect(() => {
     if (resumed.current || !summary) return;
     resumed.current = true;
-    if (summary.processing && !summary.checkoutUrl) void watch();
+    if (summary.processing && summary.pendingCharges.length === 0)
+      void watch({ kind: "resume" }, summary);
   }, [summary, watch]);
 
   return {

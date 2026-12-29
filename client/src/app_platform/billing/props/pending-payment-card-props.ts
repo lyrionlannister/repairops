@@ -1,6 +1,5 @@
-import type { BillingCurrency } from "@common/types/billing-currency";
+import type { PendingCharge } from "../types/plan";
 
 export interface PendingPaymentCardProps {
-  checkoutUrl: string;
-  currency: BillingCurrency;
+  charge: PendingCharge;
 }

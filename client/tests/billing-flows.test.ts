@@ -7,7 +7,8 @@ import {
   registerCard,
 } from "../src/app_platform/billing/utils/payment-method";
 import type { ApiClient } from "../src/app_platform/billing/types/billing-action";
-import type { PlanSummary } from "../src/app_platform/billing/types/plan";
+import { judgeFor } from "../src/app_platform/billing/utils/billing-goal";
+import type { PendingCharge, PlanSummary } from "../src/app_platform/billing/types/plan";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -57,41 +58,45 @@ describe("POST de cobro", () => {
 });
 
 const plan = (partial: Partial<PlanSummary>) =>
-  ({ processing: true, checkoutUrl: null, ...partial }) as PlanSummary;
+  ({
+    processing: true,
+    pendingCharges: [],
+    lastCharge: null,
+    lastFailure: null,
+    ...partial,
+  }) as PlanSummary;
 
 describe("estado procesando", () => {
   const wait = vi.fn(async () => {});
+  const signal = () => new AbortController().signal;
+  const judge = () => judgeFor({ kind: "resume" }, null);
 
-  it("consulta cada 3 s hasta que hay enlace de pago", async () => {
+  it("consulta cada 3 s hasta que aparece un cobro por pagar", async () => {
     wait.mockClear();
-    const plans = [plan({}), plan({}), plan({ checkoutUrl: "https://pago.test/1" })];
+    const charge = { chargeId: "c", checkoutUrl: "https://pago.test/1" } as PendingCharge;
+    const plans = [plan({}), plan({}), plan({ pendingCharges: [charge] })];
     const fetchPlan = vi.fn(async () => plans.shift()!);
-    const result = await pollPlan({ fetchPlan, wait, signal: new AbortController().signal });
-    expect(result).toBe("checkout");
+    const result = await pollPlan({ fetchPlan, judge: judge(), wait, signal: signal() });
+    expect(result).toMatchObject({ status: "checkout", url: "https://pago.test/1" });
     expect(fetchPlan).toHaveBeenCalledTimes(3);
     expect(wait).toHaveBeenCalledWith(3000, expect.anything());
   });
 
-  it("termina cuando ya no está procesando", async () => {
-    const fetchPlan = vi.fn(async () => plan({ processing: false }));
-    expect(await pollPlan({ fetchPlan, wait, signal: new AbortController().signal })).toBe("done");
-  });
-
   it("se rinde a los 2 minutos, también si la consulta falla", async () => {
     const fetchPlan = vi.fn(async () => null);
-    expect(await pollPlan({ fetchPlan, wait, signal: new AbortController().signal })).toBe(
-      "timeout",
-    );
+    const result = await pollPlan({ fetchPlan, judge: judge(), wait, signal: signal() });
+    expect(result.status).toBe("timeout");
     expect(fetchPlan).toHaveBeenCalledTimes(40);
   });
 
-  it("para al desmontar", async () => {
+  it("para al abortarse", async () => {
     const controller = new AbortController();
     const fetchPlan = vi.fn(async () => {
       controller.abort();
       return plan({});
     });
-    expect(await pollPlan({ fetchPlan, wait, signal: controller.signal })).toBe("aborted");
+    const result = await pollPlan({ fetchPlan, judge: judge(), wait, signal: controller.signal });
+    expect(result.status).toBe("aborted");
     expect(fetchPlan).toHaveBeenCalledTimes(1);
   });
 });

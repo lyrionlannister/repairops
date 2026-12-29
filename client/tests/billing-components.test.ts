@@ -9,7 +9,7 @@ import { emptyFiscalForm } from "../src/app_platform/billing/utils/fiscal-profil
 const render = <P extends object>(component: (props: P) => unknown, props: P) =>
   renderToStaticMarkup(createElement(component as never, props as never));
 
-const notice = { progress: "idle" as const, checkoutUrl: null, unavailable: false };
+const notice = { progress: "idle" as const, checkoutUrl: null, message: null, unavailable: false };
 
 describe("aviso de cobro", () => {
   it("muestra procesando, el enlace, la espera agotada y cobros no disponibles", () => {

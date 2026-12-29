@@ -7,7 +7,7 @@ import type { RenewalCardProps } from "../props/renewal-card-props";
 
 export const RenewalCard: FC<RenewalCardProps> = ({
   summary,
-  hasPendingPayment,
+  paymentUrl,
   confirmingCancel,
   working,
   onPay,
@@ -26,9 +26,17 @@ export const RenewalCard: FC<RenewalCardProps> = ({
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{renewalSummary(summary)}</p>
       </div>
       <div className="flex flex-col gap-3 md:flex-row md:flex-wrap">
-        {overdue && !hasPendingPayment && (
-          <Button className="w-full md:min-h-11 md:w-auto" disabled={working} onClick={onPay}>
+        {paymentUrl && (
+          <a
+            href={paymentUrl}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-500 px-4 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 md:w-auto"
+          >
             Pagar ahora
+          </a>
+        )}
+        {overdue && !paymentUrl && (
+          <Button className="w-full md:min-h-11 md:w-auto" disabled={working} onClick={onPay}>
+            Generar enlace de pago
           </Button>
         )}
         {summary.cancelAtPeriodEnd ? (

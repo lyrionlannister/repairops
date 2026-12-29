@@ -2,12 +2,17 @@ import type { FC } from "react";
 import { Alert } from "@ui/alert/alert";
 import { Loader } from "@ui/loader/loader";
 import { Modal } from "@ui/modal/modal";
+import { useToast } from "@common/hooks/use-toast";
 import { useFiscalProfile } from "../hooks/use-fiscal-profile";
 import { FiscalProfileForm } from "./fiscal-profile-form";
 import type { FiscalProfileModalProps } from "../props/fiscal-profile-modal-props";
 
 export const FiscalProfileModal: FC<FiscalProfileModalProps> = ({ isOpen, country, onClose }) => {
-  const profile = useFiscalProfile(isOpen, country, onClose);
+  const { showToast } = useToast();
+  const profile = useFiscalProfile(isOpen, country, () => {
+    showToast({ title: "Perfil guardado, vuelve a intentar la compra", variant: "success" });
+    onClose();
+  });
 
   return (
     <Modal

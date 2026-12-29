@@ -30,6 +30,7 @@ export interface ActivityItem {
   kind: "signup" | "payment" | "cancellation";
   tenantName: string;
   amount?: string;
+  currency?: BillingCurrency;
   occurredAt: string;
 }
 

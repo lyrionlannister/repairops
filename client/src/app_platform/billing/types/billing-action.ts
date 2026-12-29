@@ -1,4 +1,5 @@
 import type { PaymentMethod, TokenizationData } from "./payment-method";
+import type { PendingCharge, PlanSummary } from "./plan";
 
 export type ApiClient = (endpoint: string, options?: RequestInit) => Promise<Response>;
 
@@ -11,9 +12,25 @@ export type BillingResult =
 
 export type BillingFailure = Exclude<BillingResult, { kind: "ok" }>;
 
-export type PollResult = "checkout" | "done" | "timeout" | "aborted";
+/** Qué debe pasar en el plan para dar una orden por terminada. */
+export type BillingGoal =
+  | { kind: "purchase"; itemCode: string }
+  | {
+      kind: "subscription";
+      isMet: (plan: PlanSummary) => boolean;
+      /** Qué cobro pendiente se ofrece pagar; sin esto, ninguno. */
+      offers?: (charge: PendingCharge) => boolean;
+    }
+  | { kind: "resume" };
 
-export type BillingProgress = "idle" | "processing" | "checkout" | "done" | "timeout";
+export type PollOutcome =
+  | { status: "checkout"; url: string; plan: PlanSummary }
+  | { status: "done"; message: string | null; plan: PlanSummary }
+  | { status: "failed"; message: string }
+  | { status: "timeout" }
+  | { status: "aborted" };
+
+export type BillingProgress = "idle" | "processing" | Exclude<PollOutcome["status"], "aborted">;
 
 export type PaymentPreparation =
   { kind: "redirected" } | { kind: "tokenization"; data: TokenizationData } | BillingFailure;

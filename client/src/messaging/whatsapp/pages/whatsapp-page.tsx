@@ -8,7 +8,6 @@ import { AccountStatusCard } from "../components/account-status-card";
 import { WhatsappPackagesSection } from "../../../app_platform/billing/components/whatsapp-packages-section";
 import { BillingNotice } from "../../../app_platform/billing/components/billing-notice";
 import { FiscalProfileModal } from "../../../app_platform/billing/components/fiscal-profile-modal";
-import { fiscalCountryOf } from "../../../app_platform/billing/utils/fiscal-profile";
 
 export const WhatsappPage = () => {
   const page = useWhatsappPage();
@@ -30,11 +29,12 @@ export const WhatsappPage = () => {
           <BillingNotice
             progress={page.whatsappPackages.billing.progress}
             checkoutUrl={page.whatsappPackages.billing.checkoutUrl}
+            message={page.whatsappPackages.billing.message}
             unavailable={page.whatsappPackages.billing.unavailable}
           />
           <FiscalProfileModal
             isOpen={page.whatsappPackages.billing.needsProfile}
-            country={fiscalCountryOf(page.whatsappPackages.packages[0]?.currency ?? "COP")}
+            country={page.whatsappPackages.country}
             onClose={page.whatsappPackages.billing.closeProfile}
           />
           <WhatsappPackagesSection

@@ -11,7 +11,6 @@ import { RenewalCard } from "../components/renewal-card";
 import { SubscriptionPlanCard } from "../components/subscription-plan-card";
 import { useSubscriptionPage } from "../hooks/use-subscription-page";
 import { useToggle } from "../hooks/use-toggle";
-import { fiscalCountryOf } from "../utils/fiscal-profile";
 
 export const SubscriptionPage = () => {
   const page = useSubscriptionPage();
@@ -34,6 +33,7 @@ export const SubscriptionPage = () => {
         <BillingNotice
           progress={billing.progress}
           checkoutUrl={null}
+          message={billing.message}
           unavailable={billing.unavailable}
         />
 
@@ -50,15 +50,18 @@ export const SubscriptionPage = () => {
           />
         )}
 
-        {summary?.checkoutUrl && (
-          <PendingPaymentCard checkoutUrl={summary.checkoutUrl} currency={summary.currency} />
-        )}
+        {summary?.pendingCharges.map((charge) => (
+          <PendingPaymentCard key={charge.chargeId} charge={charge} />
+        ))}
 
         {summary && page.billable && page.canManage && (
           <>
             <RenewalCard
               summary={summary}
-              hasPendingPayment={summary.checkoutUrl !== null}
+              paymentUrl={
+                summary.pendingCharges.find((charge) => charge.kind === "subscription")
+                  ?.checkoutUrl ?? null
+              }
               confirmingCancel={page.renewal.confirmingCancel}
               working={page.renewal.working}
               onPay={page.renewal.payOverdue}
@@ -83,7 +86,7 @@ export const SubscriptionPage = () => {
             <ExtrasSection billing={billing} canManage={page.canManage} />
             <FiscalProfileModal
               isOpen={profile.isOpen || billing.needsProfile}
-              country={fiscalCountryOf(summary.currency)}
+              country={summary.country}
               onClose={() => {
                 profile.close();
                 billing.closeProfile();

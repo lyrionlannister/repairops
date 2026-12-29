@@ -9,7 +9,13 @@ export const PaymentMethodSection: FC<PaymentMethodSectionProps> = ({ canManage,
   const payment = usePaymentMethod(report);
 
   if (payment.attempt)
-    return <ThreeDsVerification attempt={payment.attempt} onClose={payment.closeAttempt} />;
+    return (
+      <ThreeDsVerification
+        attempt={payment.attempt}
+        timedOut={payment.verifyTimedOut}
+        onClose={payment.closeAttempt}
+      />
+    );
   if (payment.data)
     return (
       <CardForm
