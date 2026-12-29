@@ -15,6 +15,11 @@ export class PlanDao extends BaseDao<Plan> {
     return this.repository.findOneBy({ key });
   }
 
+  /** Bloquea la fila del plan hasta que termine la transacción en curso. */
+  async lockByKey(key: PlanKey): Promise<void> {
+    await this.repository.findOne({ where: { key }, lock: { mode: "pessimistic_write" } });
+  }
+
   async updateLimits(
     key: Exclude<PlanKey, "platform">,
     limits: Pick<Plan, "maxUsers" | "maxBranches" | "maxRoles" | "whatsappMonthlyQuota">,

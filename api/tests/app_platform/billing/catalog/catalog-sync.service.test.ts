@@ -53,7 +53,7 @@ const item = (itemCode: string, version: number, extra: Record<string, unknown> 
 });
 
 describe("CatalogSyncService", () => {
-  const codes = ["basico-month", "product-a-month", "product-b-month", "extra-user"];
+  const codes = ["basico-month", "basico-year", "product-a-month", "product-b-month", "extra-user"];
   const fetchSnapshot = vi.fn();
   const consume = vi.fn<(queue: string, handler: InboundHandler) => void>();
   let catalog: CatalogDao;
@@ -169,6 +169,52 @@ describe("CatalogSyncService", () => {
     await service.apply("item", item("product-a-month", 1, { limits: { maxUsers: 99 } }));
     expect(await plans().findOneByOrFail({ key: "platform" })).toEqual(platform);
     service.stop();
+  });
+
+  const plan = (period: "month" | "year", version: number, maxUsers?: number, active = true) =>
+    item(`basico-${period}`, version, {
+      period,
+      active,
+      limits: maxUsers === undefined ? {} : { maxUsers },
+    });
+  const basicoMaxUsers = async () => (await plans().findOneByOrFail({ key: "basico" })).maxUsers;
+
+  it("desactivar basico-year no cambia los límites mientras basico-month siga activo", async () => {
+    await service.apply("item", plan("month", 1, 5));
+    await service.apply("item", plan("year", 1, 9));
+    await service.apply("item", plan("year", 2, undefined, false));
+    expect(await basicoMaxUsers()).toBe(5);
+  });
+
+  it.each([
+    ["month", "year"],
+    ["year", "month"],
+  ] as const)("con los dos activos mandan los de -month (llega %s y luego %s)", async (a, b) => {
+    const limits = { month: 5, year: 9 };
+    await service.apply("item", plan(a, 1, limits[a]));
+    await service.apply("item", plan(b, 1, limits[b]));
+    expect(await basicoMaxUsers()).toBe(5);
+  });
+
+  it("con los dos a la vez mandan los de -month", async () => {
+    for (let version = 1; version <= 10; version += 1) {
+      await Promise.all([
+        service.apply("item", plan("year", version, 100 + version)),
+        service.apply("item", plan("month", version, version)),
+      ]);
+      expect(await basicoMaxUsers()).toBe(version);
+    }
+  });
+
+  it("desactivar basico-month deja los de basico-year; sin ninguno activo la fila no cambia", async () => {
+    await service.apply("item", plan("month", 1, 5));
+    await service.apply("item", plan("year", 1, 9));
+    await service.apply("item", plan("month", 2, 5, false));
+    expect(await basicoMaxUsers()).toBe(9);
+
+    const before = await plans().findOneByOrFail({ key: "basico" });
+    await service.apply("item", plan("year", 2, 3, false));
+    expect(await plans().findOneByOrFail({ key: "basico" })).toEqual(before);
   });
 
   it("si falla la fila del plan no queda guardado el artículo", async () => {

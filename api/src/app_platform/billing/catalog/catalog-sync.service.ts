@@ -5,6 +5,8 @@ import { logger } from "../../../core/logging/logger.js";
 import { CatalogApplicationDao } from "../daos/catalog-application.dao.js";
 import { CatalogDao } from "../daos/catalog.dao.js";
 import { PlanDao } from "../daos/plan.dao.js";
+import type { CatalogItem } from "../entities/catalog-item.entity.js";
+import type { PlanKey } from "../entities/plan.entity.js";
 import { BillingUnavailableError } from "../errors/billing-unavailable.error.js";
 import { BillingMessaging } from "../messaging/billing-messaging.js";
 import type { InboundMessage } from "../messaging/messaging.types.js";
@@ -19,6 +21,8 @@ import {
 
 const QUEUE = "catalog.events.repairops";
 const PLAN_ITEM_CODE = /^(basico|crecimiento|cadena)-(month|year)$/;
+
+type PaidPlanKey = Exclude<PlanKey, "platform">;
 
 export type CatalogKind = "application" | "item";
 
@@ -64,7 +68,7 @@ export class CatalogSyncService {
   }
 
   /**
-   * Guarda el elemento solo si su `version` supera la guardada. Un plan actualiza además
+   * Guarda el elemento solo si su `version` supera la guardada. Un plan recalcula además
    * los límites de su fila en `plans`, en la misma transacción.
    *
    * @returns `false` si la copia ya tenía esa versión o una mayor.
@@ -100,17 +104,31 @@ export class CatalogSyncService {
     if (!(await this.catalog.application())) throw new BillingUnavailableError();
   }
 
-  private async updatePlan(item: CatalogItemData): Promise<void> {
-    const key = item.kind === "plan" ? PLAN_ITEM_CODE.exec(item.itemCode)?.[1] : undefined;
+  /**
+   * Recalcula los límites del plan desde la copia: manda `<key>-month` activo y, si no,
+   * `<key>-year` activo. Sin ninguno activo la fila no cambia. El bloqueo de la fila
+   * serializa los dos artículos del plan, así que el orden de llegada no influye.
+   */
+  private async updatePlan(saved: CatalogItemData): Promise<void> {
+    const key = PLAN_ITEM_CODE.exec(saved.itemCode)?.[1] as PaidPlanKey | undefined;
     if (!key) return;
+    await this.plans.lockByKey(key);
+    const source =
+      (await this.activePlanItem(`${key}-month`)) ?? (await this.activePlanItem(`${key}-year`));
+    if (!source) return;
     const limit = (name: string): number | null =>
-      (item.limits[name] as number | undefined) ?? null;
-    await this.plans.updateLimits(key as "basico" | "crecimiento" | "cadena", {
+      (source.limits[name] as number | undefined) ?? null;
+    await this.plans.updateLimits(key, {
       maxUsers: limit("maxUsers"),
       maxBranches: limit("maxBranches"),
       maxRoles: limit("maxRoles"),
       whatsappMonthlyQuota: limit("whatsappMonthlyQuota"),
     });
+  }
+
+  private async activePlanItem(itemCode: string): Promise<CatalogItem | null> {
+    const item = await this.catalog.findItem(itemCode);
+    return item?.active && item.kind === "plan" ? item : null;
   }
 
   private async applyOrSkip(kind: CatalogKind, payload: unknown): Promise<void> {
