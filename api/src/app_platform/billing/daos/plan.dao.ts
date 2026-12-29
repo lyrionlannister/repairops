@@ -15,6 +15,13 @@ export class PlanDao extends BaseDao<Plan> {
     return this.repository.findOneBy({ key });
   }
 
+  async updateLimits(
+    key: Exclude<PlanKey, "platform">,
+    limits: Pick<Plan, "maxUsers" | "maxBranches" | "maxRoles" | "whatsappMonthlyQuota">,
+  ): Promise<void> {
+    await this.repository.update({ key }, limits);
+  }
+
   override async findAll(): Promise<Plan[]> {
     return this.repository.find({ order: { id: "ASC" } });
   }
