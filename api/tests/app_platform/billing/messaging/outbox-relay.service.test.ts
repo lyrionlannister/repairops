@@ -10,9 +10,8 @@ vi.mock("../../../../src/core/config/redis-client.js", () => ({ redisClient: red
 /** Los archivos de prueba comparten módulos ya cargados: sin reiniciarlos el mock no aplica. */
 vi.resetModules();
 const { logger } = await import("../../../../src/core/logging/logger.js");
-const { OutboxRelayService } = await import(
-  "../../../../src/app_platform/billing/messaging/outbox-relay.service.js"
-);
+const { OutboxRelayService } =
+  await import("../../../../src/app_platform/billing/messaging/outbox-relay.service.js");
 
 const row = (id: string) =>
   ({
@@ -232,5 +231,29 @@ describe("OutboxRelayService", () => {
     await vi.advanceTimersByTimeAsync(2000);
     await service.stop();
     expect(dao.markSentAcrossTenants).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("OutboxRelayService: fallo de un destino", () => {
+  it("no suelta el lock mientras otro destino sigue publicando", async () => {
+    vi.useFakeTimers();
+    redis.set.mockResolvedValueOnce("OK").mockResolvedValue(null);
+    let release = (): void => undefined;
+    dao.findPendingAcrossTenants.mockImplementation((target: string) =>
+      target === "payments"
+        ? Promise.reject(new Error("sin base"))
+        : new Promise((resolve) => (release = () => resolve([]))),
+    );
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const subject = relay();
+    subject.start();
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(redis.eval).not.toHaveBeenCalled();
+    release();
+    await subject.stop();
+
+    expect(redis.eval).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalled();
   });
 });

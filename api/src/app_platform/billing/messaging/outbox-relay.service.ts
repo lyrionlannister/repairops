@@ -61,9 +61,15 @@ export class OutboxRelayService {
   /**
    * Publica hasta 50 filas pendientes de cada destino, en orden de creación. Los destinos
    * son independientes entre sí.
+   *
+   * @throws {Error} El primer fallo de un destino, cuando todos ya terminaron.
    */
   async flush(): Promise<void> {
-    await Promise.all(OUTBOX_TARGETS.map((target) => this.flushTarget(target)));
+    const results = await Promise.allSettled(
+      OUTBOX_TARGETS.map((target) => this.flushTarget(target)),
+    );
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
   }
 
   private async tick(): Promise<void> {
