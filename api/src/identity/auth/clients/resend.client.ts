@@ -10,6 +10,11 @@ function resend(): Resend {
   return client;
 }
 
+const SEND_TIMEOUT_MS = 10_000;
+
+/** Un envío sin respuesta en 10 s se corta y llega como error de Resend. */
+const sendOptions = () => ({ signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
+
 export interface SendVerificationEmailInput {
   to: string;
   firstName: string;
@@ -96,13 +101,16 @@ function verificationEmailText(input: SendVerificationEmailInput): string {
 // escaneo automático de seguridad del correo queme el código antes de
 // que la persona lo abra).
 export async function sendVerificationEmail(input: SendVerificationEmailInput): Promise<void> {
-  const { error } = await resend().emails.send({
-    from: requiredEnv("RESEND_FROM_EMAIL"),
-    to: input.to,
-    subject: `Tu código de verificación: ${input.code}`,
-    html: verificationEmailHtml(input),
-    text: verificationEmailText(input),
-  });
+  const { error } = await resend().emails.send(
+    {
+      from: requiredEnv("RESEND_FROM_EMAIL"),
+      to: input.to,
+      subject: `Tu código de verificación: ${input.code}`,
+      html: verificationEmailHtml(input),
+      text: verificationEmailText(input),
+    },
+    sendOptions(),
+  );
   // Error de Resend (dominio no verificado, cuota, etc.): no lanza -- el
   // registro ya terminó y el owner puede pedir el correo de nuevo con
   // POST /auth/resend-verification. Solo queda en el log del servidor.
@@ -160,19 +168,22 @@ function passwordResetEmailHtml(input: SendPasswordResetEmailInput): string {
 }
 
 export async function sendPasswordResetEmail(input: SendPasswordResetEmailInput): Promise<void> {
-  const { error } = await resend().emails.send({
-    from: requiredEnv("RESEND_FROM_EMAIL"),
-    to: input.to,
-    subject: "Cambia tu contraseña de RepairOps",
-    html: passwordResetEmailHtml(input),
-    text: [
-      `Hola ${input.firstName},`,
-      "",
-      `Elige una nueva contraseña aquí: ${input.resetUrl}`,
-      "",
-      "El enlace vence en 1 hora y solo sirve una vez. Si no lo pediste, ignora este correo.",
-    ].join("\n"),
-  });
+  const { error } = await resend().emails.send(
+    {
+      from: requiredEnv("RESEND_FROM_EMAIL"),
+      to: input.to,
+      subject: "Cambia tu contraseña de RepairOps",
+      html: passwordResetEmailHtml(input),
+      text: [
+        `Hola ${input.firstName},`,
+        "",
+        `Elige una nueva contraseña aquí: ${input.resetUrl}`,
+        "",
+        "El enlace vence en 1 hora y solo sirve una vez. Si no lo pediste, ignora este correo.",
+      ].join("\n"),
+    },
+    sendOptions(),
+  );
   // No lanza: la respuesta al usuario es la misma exista o no el correo,
   // así que un fallo de Resend solo queda en el log del servidor.
   if (error) {
@@ -189,11 +200,7 @@ export interface SendBillingNoticeEmailInput {
 }
 
 const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function billingNoticeEmailHtml(input: SendBillingNoticeEmailInput): string {
   const action = input.action
@@ -241,18 +248,21 @@ function billingNoticeEmailHtml(input: SendBillingNoticeEmailInput): string {
 }
 
 export async function sendBillingNoticeEmail(input: SendBillingNoticeEmailInput): Promise<void> {
-  const { error } = await resend().emails.send({
-    from: requiredEnv("RESEND_FROM_EMAIL"),
-    to: input.to,
-    subject: input.subject,
-    html: billingNoticeEmailHtml(input),
-    text: [
-      `Hola ${input.firstName},`,
-      "",
-      input.message,
-      ...(input.action ? ["", `${input.action.label}: ${input.action.url}`] : []),
-    ].join("\n"),
-  });
+  const { error } = await resend().emails.send(
+    {
+      from: requiredEnv("RESEND_FROM_EMAIL"),
+      to: input.to,
+      subject: input.subject,
+      html: billingNoticeEmailHtml(input),
+      text: [
+        `Hola ${input.firstName},`,
+        "",
+        input.message,
+        ...(input.action ? ["", `${input.action.label}: ${input.action.url}`] : []),
+      ].join("\n"),
+    },
+    sendOptions(),
+  );
   // No lanza: un aviso de cobro que no sale no debe frenar el ciclo de cobro.
   if (error) {
     logger.error("[resend] No se pudo enviar el aviso de cobro", error);
