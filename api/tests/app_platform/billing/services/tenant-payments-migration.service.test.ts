@@ -300,6 +300,36 @@ describe("TenantPaymentsMigrationService", () => {
     expect(lines).not.toContain("ECONNREFUSED");
   });
 
+  it.each(["stripeSubscriptionId", "stripeExtrasSubscriptionId"] as const)(
+    "con cobro recurrente en la pasarela anterior (%s) lo indica y al escribir lo avisa",
+    async (column) => {
+      const tenant = await seed();
+      const legacyId = `sub_${tenant.id}`;
+      await AppDataSource.getRepository(Subscription).update(
+        { tenantId: tenant.id },
+        { [column]: legacyId },
+      );
+
+      const read = (await service.run(tenant.publicId, false)).join("\n");
+      const applied = (await service.run(tenant.publicId, true)).join("\n");
+
+      expect(read).toContain("Cobro recurrente en la pasarela anterior: sí");
+      expect(read).not.toContain("AVISO");
+      expect(applied).toContain("AVISO: cancela en la pasarela anterior");
+      expect(read + applied).not.toContain(legacyId);
+      expect(await rows(tenant.id)).toHaveLength(1);
+    },
+  );
+
+  it("sin cobro recurrente en la pasarela anterior no avisa", async () => {
+    const tenant = await seed();
+
+    const lines = (await service.run(tenant.publicId, true)).join("\n");
+
+    expect(lines).toContain("Cobro recurrente en la pasarela anterior: no");
+    expect(lines).not.toContain("AVISO");
+  });
+
   it("solo toca el taller pedido", async () => {
     const a = await seed();
     const b = await seed();

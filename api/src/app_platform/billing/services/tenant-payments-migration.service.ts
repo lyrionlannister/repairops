@@ -19,6 +19,10 @@ import { FiscalProfileService } from "./fiscal-profile.service.js";
 const ALREADY_REQUESTED =
   "La suscripción ya está creada o pedida en el servicio de pagos: no se cambia nada.";
 
+const CANCEL_PREVIOUS_GATEWAY =
+  "AVISO: cancela en la pasarela anterior el cobro recurrente de este taller; si sigue vivo, " +
+  "se le cobrará dos veces.";
+
 /** La suscripción que hay que pedir a pagos, con el periodo ya pagado como prueba. */
 interface Terms {
   planCode: string;
@@ -42,6 +46,14 @@ function termsOf(subscription: Subscription | null, now = new Date()): Terms | s
     return `el periodo ya venció (${currentPeriodEnd.toISOString()}); el dueño elige plan en la pantalla`;
   }
   return { planCode: `${plan.key}-${billingInterval}`, trialEndsAt: currentPeriodEnd };
+}
+
+/**
+ * Si la suscripción guarda un identificador de cobro recurrente, del plan o de los extras, en
+ * la pasarela anterior. Desde aquí no se puede cancelar.
+ */
+function billedByPreviousGateway(subscription: Subscription | null): boolean {
+  return Boolean(subscription?.stripeSubscriptionId || subscription?.stripeExtrasSubscriptionId);
 }
 
 /** `lastError` puede ser el texto de un fallo del broker; solo se muestran los códigos. */
@@ -84,9 +96,12 @@ export class TenantPaymentsMigrationService {
     return runWithTenant(tenant.id, async () => {
       const before = await this.report();
       if (!apply) return [...before, "Solo lectura: agrega --apply para escribir."];
+      const warning = billedByPreviousGateway(await this.subscriptions.findCurrent())
+        ? [CANCEL_PREVIOUS_GATEWAY]
+        : [];
       const result = await this.migrate(tenant.publicId);
       logger.info("[cobro] Traslado del taller a pagos", { result });
-      return [...before, result, ...(await this.report())];
+      return [...before, result, ...(await this.report()), ...warning];
     });
   }
 
@@ -103,6 +118,7 @@ export class TenantPaymentsMigrationService {
       ...(subscription?.pendingPlan
         ? [`Cambio programado sin trasladar: ${subscription.pendingPlan.key}`]
         : []),
+      `Cobro recurrente en la pasarela anterior: ${billedByPreviousGateway(subscription) ? "sí" : "no"}`,
       `Perfil fiscal: ${profile ? "sí" : "no"}`,
       `Cuenta de cobro: ${account ? "sí" : "no"}`,
       `  cliente en pagos: ${account?.customerId ? "sí" : "no"}`,

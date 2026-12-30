@@ -107,8 +107,8 @@ Cada uno de los tres vhosts necesita un usuario `repairops` con estos permisos. 
 
 ### Alta en el catálogo
 
-- Aplicación `repairops`, con `issuerByCountry` para `CO` (el emisor de las facturas) y `MX` en `countriesWithoutInvoicing`.
-- Planes (`kind` `plan`): `itemCode` `<planKey>-<month|year>`, con `planKey` `basico`, `crecimiento` o `cadena`. Sus `limits` son `maxUsers`, `maxBranches`, `maxRoles` y `whatsappMonthlyQuota`; una clave ausente significa ilimitado.
+- Aplicación `repairops` de `kind` `product`, con `issuerByCountry` para `CO` (el emisor de las facturas, que debe figurar en `allowedIssuers`) y `MX` en `countriesWithoutInvoicing`.
+- Planes (`kind` `plan`): `itemCode` `<planKey>-<month|year>`, con `planKey` `basico`, `crecimiento` o `cadena`, y `period` igual al sufijo del `itemCode`. Sus `limits` son `maxUsers`, `maxBranches`, `maxRoles` y `whatsappMonthlyQuota`; una clave ausente significa ilimitado.
 - Extras (`kind` `package`): `extra-user` y `extra-branch`.
 - Paquetes de mensajes (`kind` `package`): `whatsapp-500`, `whatsapp-1000` y `whatsapp-2500`.
 - Cada artículo lleva sus precios por país, con moneda, impuesto y unidad de medida. Un artículo sin precio vigente en un país no se vende allí.
@@ -123,6 +123,10 @@ Cada uno de los tres vhosts necesita un usuario `repairops` con estos permisos. 
 
 Para un taller con un periodo ya pagado en la base local: lo da de alta como cliente y pide su suscripción como prueba que termina cuando vence ese periodo. Se corre dentro del contenedor de la API, con el id público del taller.
 
+1. Correr el modo de solo lectura.
+2. Si indica `Cobro recurrente en la pasarela anterior: sí`, cancelar la suscripción recurrente en la pasarela anterior antes de `--apply`. El script no la cancela, y si sigue viva el taller paga dos veces.
+3. Correr con `--apply`.
+
 ```bash
 # Solo lectura: estado, plan, vencimiento, perfil fiscal, cuenta y mensajes
 podman exec repairops-api node dist/app_platform/billing/scripts/migrate-tenant-to-payments.js --tenant <publicId>
@@ -130,7 +134,7 @@ podman exec repairops-api node dist/app_platform/billing/scripts/migrate-tenant-
 podman exec repairops-api node dist/app_platform/billing/scripts/migrate-tenant-to-payments.js --tenant <publicId> --apply
 ```
 
-- Sin perfil fiscal solo crea la cuenta de cobro: el dueño guarda el perfil en la pantalla y después se repite `--apply`.
+- Sin perfil fiscal solo crea la cuenta de cobro: el dueño guarda el perfil en la pantalla y después se repite `--apply`, antes de que venza el periodo pagado (`current_period_end`).
 - No encola nada si el periodo ya venció, si la suscripción no está activa ni en prueba, o si el taller canceló la renovación. Repetirlo no duplica nada.
 - Para verificar, correrlo de nuevo sin `--apply` pasados unos segundos: `customer.create` y `subscription.create` deben figurar `sent` y resueltos, sin error. Un `failed` muestra el código del rechazo.
 
