@@ -15,10 +15,6 @@
       "type": "http",
       "url": "https://mcp.facebook.com/devtools"
     },
-    "stripe": {
-      "type": "http",
-      "url": "https://mcp.stripe.com/"
-    },
     "n8n-mcp": {
       "type": "http",
       "url": "http://localhost:5678/mcp-server/http",
