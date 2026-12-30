@@ -20,6 +20,8 @@ import {
 } from "./catalog.parsers.js";
 
 const QUEUE = "catalog.events.repairops";
+const FIRST_RETRY_MS = 5_000;
+const MAX_RETRY_MS = 60_000;
 const PLAN_ITEM_CODE = /^(basico|crecimiento|cadena)-(month|year)$/;
 
 type PaidPlanKey = Exclude<PlanKey, "platform">;
@@ -50,7 +52,8 @@ export class CatalogSyncService {
 
   /**
    * Consume los eventos del catálogo y pide la foto al arrancar y cada
-   * `CATALOG_SNAPSHOT_MINUTES`. Vuelve enseguida; repetir la llamada no hace nada.
+   * `CATALOG_SNAPSHOT_MINUTES`. Mientras la copia no tenga la aplicación, reintenta a los 5 s,
+   * duplicando la espera hasta 60 s. Vuelve enseguida; repetir la llamada no hace nada.
    *
    * @throws {Error} Si falta la configuración de cobro.
    */
@@ -155,13 +158,21 @@ export class CatalogSyncService {
   }
 
   private async snapshotLoop(intervalMs: number, signal: AbortSignal): Promise<void> {
+    let retryMs = FIRST_RETRY_MS;
     while (!signal.aborted) {
+      let ready = false;
       try {
         await this.syncSnapshot();
       } catch (error) {
         logger.warn("No se pudo actualizar la copia del catálogo", error);
       }
-      await pause(intervalMs, signal);
+      try {
+        ready = Boolean(await this.catalog.application());
+      } catch (error) {
+        logger.warn("No se pudo leer la copia del catálogo", error);
+      }
+      await pause(ready ? intervalMs : Math.min(retryMs, intervalMs), signal);
+      retryMs = ready ? FIRST_RETRY_MS : Math.min(retryMs * 2, MAX_RETRY_MS);
     }
   }
 }
