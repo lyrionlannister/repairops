@@ -118,10 +118,11 @@ export class FiscalProfileService {
   }
 
   /**
-   * La huella cubre solo de quién es el alta: corregir el perfil no choca con el mensaje ya
-   * encolado.
+   * Deja encolado el `customer.create` del taller activo si todavía no tiene cliente en pagos;
+   * si ya estaba sin enviar o había fallado, pasa a llevar los datos del perfil. La huella
+   * cubre solo de quién es el alta: corregir el perfil no choca con el mensaje ya encolado.
    */
-  private async registerCustomer(
+  async registerCustomer(
     profile: TenantFiscalProfile,
     tenantPublicId: string,
   ): Promise<void> {
