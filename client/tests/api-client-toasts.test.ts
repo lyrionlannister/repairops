@@ -7,7 +7,7 @@ import { useApiClient } from "../src/core/common/hooks/use-api-client";
 
 const showToast = vi.hoisted(() => vi.fn());
 vi.mock("../src/core/common/hooks/use-toast", () => ({ useToast: () => ({ showToast }) }));
-vi.stubEnv("VITE_API_BASE_URL", "/api/v1");
+vi.hoisted(() => vi.stubEnv("VITE_API_BASE_URL", "/api/v1"));
 
 afterEach(() => {
   showToast.mockClear();
