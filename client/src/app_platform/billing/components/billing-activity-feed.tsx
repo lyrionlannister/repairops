@@ -1,7 +1,7 @@
 import type { FC } from "react";
 import { Banknote, Building2, UserX } from "lucide-react";
 import { formatRelativeTime } from "@/home/utils/format";
-import { formatMoney } from "../utils/format";
+import { formatBillingAmount } from "@common/utils/billing-currency";
 import type { ActivityItem } from "../types/billing-overview";
 import type { BillingActivityFeedProps } from "../props/billing-activity-feed-props";
 
@@ -60,7 +60,7 @@ export const BillingActivityFeed: FC<BillingActivityFeedProps> = ({ activity }) 
             <div className="text-right">
               {item.amount !== undefined && (
                 <p className="text-sm font-semibold text-gray-800 dark:text-white/90">
-                  {formatMoney(item.amount)}
+                  {formatBillingAmount(item.amount, item.currency ?? "MXN")} {item.currency}
                 </p>
               )}
               <p className="text-xs text-gray-400 dark:text-gray-500">

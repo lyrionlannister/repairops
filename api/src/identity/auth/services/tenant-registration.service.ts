@@ -60,8 +60,8 @@ export class TenantRegistrationService {
   ) {}
 
   // Ya no pide plan en el registro: el owner entra directo (auto-login) a un
-  // onboarding de cards (ver BillingService.selectPlan) que recién ahí crea
-  // la Checkout Session de Stripe. Sin plan elegido todavía, el resto de la
+  // onboarding de cards (ver BillingCommandsService.selectPlan) que recién ahí
+  // pide la suscripción a pagos. Sin plan elegido todavía, el resto de la
   // app sigue bloqueada (status 'incomplete' -- ver SessionService.login).
   //
   // REGISTRATION_MODE (ver core/config/env.ts) decide quién puede registrar:
@@ -147,8 +147,7 @@ export class TenantRegistrationService {
     }
     // Sin esto, sessionStorage queda con un User a secas (sin roles/permisos/
     // subscriptionStatus) hasta que useAuthGuard lo refresque de forma
-    // asíncrona -- el primer render de /home (justo al volver del Checkout de
-    // Stripe) alcanza a pintar "Sin acceso" antes de que llegue ese refresh.
+    // asíncrona y el primer render de /home alcanza a pintar "Sin acceso".
     const sessionOwner = await runWithTenant(tenant.id, () =>
       this.sessionService.toSessionUser(owner),
     );
@@ -277,15 +276,7 @@ export class TenantRegistrationService {
       if (isPlatformAdmin) {
         await this.billingService.startSubscription("platform", "active");
       } else {
-        const stripeCustomerId = await this.billingService.createCustomerForTenant(
-          region.billingProvider,
-          {
-            email: data.email,
-            name: `${data.firstName} ${data.lastName}`,
-            tenantPublicId: tenant.publicId,
-          },
-        );
-        await this.billingService.startSubscriptionWithoutPlan(stripeCustomerId);
+        await this.billingService.startSubscriptionWithoutPlan();
       }
 
       const hashedPassword = await hashPassword(data.password);

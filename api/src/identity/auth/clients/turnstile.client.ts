@@ -3,7 +3,7 @@ import { isProduction, turnstileSecretKey } from "../../../core/config/env.js";
 import { BusinessError } from "../../../core/http/business-error.js";
 
 // Verificación server-side del captcha Turnstile (OWASP M7). Mismo criterio
-// que resend.client.ts / stripe.client.ts: funciones planas consumidas solo
+// que resend.client.ts: funciones planas consumidas solo
 // por AuthService. Sin TURNSTILE_SECRET_KEY no hay captcha y esto es un
 // no-op (en producción sin claves, registrationMode() cae a `invite`).
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";

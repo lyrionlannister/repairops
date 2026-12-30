@@ -137,9 +137,8 @@ export class SessionService {
       const tenant = await this.tenantRepository.findOneByOrFail({ id: user.tenantId });
 
       // Sin bloquear login por 'incomplete': el owner necesita una sesión
-      // real para llegar al onboarding de planes (o reanudar su Checkout
-      // seleccionando el mismo plan otra vez -- ver BillingService.selectPlan,
-      // que siempre genera una Checkout Session nueva). El client decide a
+      // real para llegar al onboarding de planes (o repetir su
+      // elección -- ver BillingCommandsService.selectPlan). El client decide a
       // dónde navegar según subscriptionStatus.
       const sessionUser = await this.toSessionUser(user);
       const session = await this.issueSession(user, tenant);

@@ -6,31 +6,15 @@ import { User } from "../../../../src/identity/auth/entities/user.entity.js";
 import { UserDao } from "../../../../src/identity/auth/daos/user.dao.js";
 import { Branch } from "../../../../src/identity/branches/entities/branch.entity.js";
 import { BranchDao } from "../../../../src/identity/branches/daos/branch.dao.js";
-import { Plan } from "../../../../src/app_platform/billing/entities/plan.entity.js";
 import { Subscription } from "../../../../src/app_platform/billing/entities/subscription.entity.js";
-import { PlanDao } from "../../../../src/app_platform/billing/daos/plan.dao.js";
 import { SubscriptionDao } from "../../../../src/app_platform/billing/daos/subscription.dao.js";
 import {
   MissingSubscriptionError,
   PlanLimitService,
 } from "../../../../src/app_platform/billing/services/plan-limit.service.js";
-import { BillingService } from "../../../../src/app_platform/billing/services/billing.service.js";
 import { PlanLimitReachedError } from "../../../../src/app_platform/billing/errors/plan-limit-reached.error.js";
 import { setupStaff } from "../../../support/staff.js";
-import { billingGatewayRegistry } from "../../../support/billing-gateways.js";
 
-// Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
-// pool vmThreads el servicio queda ligado a la instancia del primer
-// archivo que lo importa; si cada archivo usa su propia factoría, los
-// demás afirman sobre otra instancia (0 llamadas) o sobre el cliente
-// real ("Falta STRIPE_PRIVATE_KEY") solo en la suite completa.
-vi.mock(
-  "../../../../src/app_platform/billing/clients/stripe.client.js",
-  async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
-);
-vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
-  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
-);
 vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
   async () => (await import("../../../support/resend-client.mock.js")).resendClientMock,
@@ -43,7 +27,6 @@ describe("PlanLimitService", () => {
   let userDao: UserDao;
   let branchDao: BranchDao;
   let limits: PlanLimitService;
-  let billing: BillingService;
   let seq = 0;
 
   async function tenantWithPlan(
@@ -77,12 +60,6 @@ describe("PlanLimitService", () => {
     branchDao = new BranchDao(AppDataSource.getRepository(Branch));
     const subscriptionDao = new SubscriptionDao(AppDataSource.getRepository(Subscription));
     limits = new PlanLimitService(subscriptionDao, userDao, branchDao);
-    billing = new BillingService(
-      new PlanDao(AppDataSource.getRepository(Plan)),
-      subscriptionDao,
-      limits,
-      billingGatewayRegistry(AppDataSource),
-    );
   });
 
   afterAll(async () => {
@@ -181,43 +158,6 @@ describe("PlanLimitService", () => {
         }),
       ).rejects.toThrow("falla después del insert");
       expect(await userDao.countActive()).toBe(1);
-    });
-  });
-
-  describe("BillingService.assign", () => {
-    it("rechaza bajar a un plan donde el uso no cabe y acepta subir", async () => {
-      const tenantId = await tenantWithPlan("90", "crecimiento");
-      await runWithTenant(tenantId, async () => {
-        for (let i = 0; i < 5; i++) await limits.withCapacity("users", addUser);
-      });
-      const [{ publicId }] = await AppDataSource.query(
-        `SELECT public_id AS "publicId" FROM tenants WHERE id = $1`,
-        [tenantId],
-      );
-
-      await expect(billing.assign(publicId, { planKey: "basico" })).rejects.toThrow(
-        "6 usuarios activos",
-      );
-      await expect(
-        billing.assign(publicId, { planKey: "basico", extraUsers: 1 }),
-      ).resolves.toMatchObject({
-        plan: { key: "basico" },
-        limits: { users: 6, branches: 1 },
-        usage: { users: 6, branches: 1 },
-      });
-      await expect(
-        billing.assign(publicId, { planKey: "cadena", status: "active" }),
-      ).resolves.toMatchObject({
-        plan: { key: "cadena" },
-        status: "active",
-        limits: { users: 21, branches: 5 },
-      });
-    });
-
-    it("un taller inexistente devuelve null", async () => {
-      expect(
-        await billing.assign("00000000-0000-0000-0000-000000000000", { planKey: "basico" }),
-      ).toBeNull();
     });
   });
 });

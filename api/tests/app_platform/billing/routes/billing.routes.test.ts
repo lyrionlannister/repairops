@@ -1,5 +1,7 @@
 import "reflect-metadata";
 import express from "express";
+import { randomUUID } from "node:crypto";
+import { Decimal } from "decimal.js";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import AppDataSource from "../../../../src/core/config/data-source.js";
@@ -12,6 +14,8 @@ import { BranchController } from "../../../../src/identity/branches/controllers/
 import { createBranchRouter } from "../../../../src/identity/branches/routes/branch.routes.js";
 import { Plan } from "../../../../src/app_platform/billing/entities/plan.entity.js";
 import { Subscription } from "../../../../src/app_platform/billing/entities/subscription.entity.js";
+import { BillingAccount } from "../../../../src/app_platform/billing/entities/billing-account.entity.js";
+import { BillingAccountDao } from "../../../../src/app_platform/billing/daos/billing-account.dao.js";
 import { PlanDao } from "../../../../src/app_platform/billing/daos/plan.dao.js";
 import { SubscriptionDao } from "../../../../src/app_platform/billing/daos/subscription.dao.js";
 import { PlanLimitService } from "../../../../src/app_platform/billing/services/plan-limit.service.js";
@@ -22,20 +26,12 @@ import {
   createPlatformBillingRouter,
 } from "../../../../src/app_platform/billing/routes/billing.routes.js";
 import { setupStaff } from "../../../support/staff.js";
-import { billingGatewayRegistry } from "../../../support/billing-gateways.js";
+import { BillingDashboardService } from "../../../../src/app_platform/billing/services/billing-dashboard.service.js";
+import { BillingCharge } from "../../../../src/app_platform/billing/entities/billing-charge.entity.js";
+import { BillingChargeDao } from "../../../../src/app_platform/billing/daos/billing-charge.dao.js";
+import { WhatsappOutboundMessage } from "../../../../src/messaging/whatsapp/entities/whatsapp-outbound-message.entity.js";
+import { WhatsappOutboundMessageDao } from "../../../../src/messaging/whatsapp/daos/whatsapp-outbound-message.dao.js";
 
-// Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
-// pool vmThreads el servicio queda ligado a la instancia del primer
-// archivo que lo importa; si cada archivo usa su propia factoría, los
-// demás afirman sobre otra instancia (0 llamadas) o sobre el cliente
-// real ("Falta STRIPE_PRIVATE_KEY") solo en la suite completa.
-vi.mock(
-  "../../../../src/app_platform/billing/clients/stripe.client.js",
-  async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
-);
-vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
-  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
-);
 vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
   async () => (await import("../../../support/resend-client.mock.js")).resendClientMock,
@@ -79,13 +75,24 @@ describe("billing routes", () => {
         new PlanDao(AppDataSource.getRepository(Plan)),
         subscriptionDao,
         limits,
-        billingGatewayRegistry(AppDataSource),
+        new BillingAccountDao(AppDataSource.getRepository(BillingAccount)),
       ),
+      new BillingDashboardService(
+        subscriptionDao,
+        new BillingChargeDao(AppDataSource.getRepository(BillingCharge)),
+        new WhatsappOutboundMessageDao(AppDataSource.getRepository(WhatsappOutboundMessage)),
+      ),
+      {} as never,
+      {} as never,
+      { state: async () => ({}) } as never,
     );
 
     app = express();
     app.use(express.json());
-    app.use("/billing", createBillingRouter(billingController));
+    app.use("/billing", createBillingRouter(billingController, {
+      get: () => undefined,
+      save: () => undefined,
+    } as never, { prepare: () => undefined, register: () => undefined, get: () => undefined, refresh: () => undefined } as never));
     app.use("/platform", createPlatformBillingRouter(billingController));
     app.use(
       "/branches",
@@ -94,6 +101,7 @@ describe("billing routes", () => {
   });
 
   afterAll(async () => {
+    await AppDataSource.query(`DELETE FROM billing_charges WHERE tenant_id = $1`, [tenantId]);
     await AppDataSource.destroy();
   });
 
@@ -108,6 +116,24 @@ describe("billing routes", () => {
       limits: { users: 5, branches: 1 },
       usage: { users: 2, branches: 1 },
     });
+  });
+
+  it("pendingPlan sale del cambio programado de la cuenta del taller y de ninguna otra", async () => {
+    await AppDataSource.query(
+      `INSERT INTO billing_accounts (tenant_id, pending_change_plan_code) VALUES ($1, 'cadena-year')`,
+      [tenantId],
+    );
+    const planOf = (token: string) =>
+      request(app).get("/billing/plan").set("Authorization", `Bearer ${token}`);
+
+    expect((await planOf(tokens["owner"])).body.pendingPlan).toEqual({
+      key: "cadena",
+      name: "Cadena",
+      billingInterval: "year",
+    });
+    expect((await planOf(adminToken)).body.pendingPlan).toBeNull();
+
+    await AppDataSource.query(`DELETE FROM billing_accounts WHERE tenant_id = $1`, [tenantId]);
   });
 
   it("el cajero no ve el plan (403)", async () => {
@@ -136,11 +162,6 @@ describe("billing routes", () => {
       const res = await request(app).get(path).set("Authorization", `Bearer ${tokens["owner"]}`);
       expect(res.status).toBe(403);
     }
-    const res = await request(app)
-      .patch(`/platform/tenants/${tenantPublicId}/subscription`)
-      .set("Authorization", `Bearer ${tokens["owner"]}`)
-      .send({ planKey: "cadena" });
-    expect(res.status).toBe(403);
   });
 
   it("el admin de plataforma lista planes y talleres", async () => {
@@ -166,32 +187,60 @@ describe("billing routes", () => {
     );
   });
 
-  it("el admin agrega una sucursal extra y entonces el dueño ya puede crearla", async () => {
-    const assign = await request(app)
+  it("PATCH /platform/tenants/:id/subscription responde 404", async () => {
+    const res = await request(app)
       .patch(`/platform/tenants/${tenantPublicId}/subscription`)
-      .set("Authorization", `Bearer ${adminToken}`)
-      .send({ planKey: "basico", extraBranches: 1 });
-    expect(assign.status).toBe(200);
-    expect(assign.body.limits).toEqual({ users: 5, branches: 2 });
-
-    const created = await request(app)
-      .post("/branches")
-      .set("Authorization", `Bearer ${tokens["owner"]}`)
-      .send({ name: "Segunda sucursal" });
-    expect(created.status).toBe(201);
-  });
-
-  it("valida el cuerpo y responde 404 para un taller inexistente", async () => {
-    const invalid = await request(app)
-      .patch(`/platform/tenants/${tenantPublicId}/subscription`)
-      .set("Authorization", `Bearer ${adminToken}`)
-      .send({ planKey: "gratis", extraUsers: -1 });
-    expect(invalid.status).toBe(400);
-
-    const missing = await request(app)
-      .patch("/platform/tenants/00000000-0000-0000-0000-000000000000/subscription")
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ planKey: "basico" });
-    expect(missing.status).toBe(404);
+    expect(res.status).toBe(404);
+  });
+
+  it("el resumen de la plataforma suma billing_charges aprobados", async () => {
+    const overview = async () => {
+      const res = await request(app)
+        .get("/platform/billing/overview?days=7")
+        .set("Authorization", `Bearer ${adminToken}`);
+      expect(res.status).toBe(200);
+      return res.body;
+    };
+    const total = (body: { revenueByCurrency: { currency: string; total: string }[] }, currency: string) =>
+      new Decimal(body.revenueByCurrency.find((row) => row.currency === currency)?.total ?? 0);
+    const planTotal = (body: { revenueByPlan: { planKey: string; billingInterval: string; total: string }[] }) =>
+      new Decimal(
+        body.revenueByPlan.find((row) => row.planKey === "cadena" && row.billingInterval === "year")
+          ?.total ?? 0,
+      );
+    const before = await overview();
+    const charge = (status: string, amount: string, currency: string, type: string, item: string) =>
+      AppDataSource.query(
+        `INSERT INTO billing_charges
+           (tenant_id, charge_id, charge_type, item_code, quantity, status, amount, currency, tax_rate, occurred_at)
+         VALUES ($1, $2, $3, $4, 1, $5, $6, $7, 0, $8)`,
+        [tenantId, randomUUID(), type, item, status, amount, currency, new Date(Date.now() - 1000)],
+      );
+    await charge("approved", "100.10", "MXN", "subscription", "cadena-year");
+    await charge("approved", "50.20", "MXN", "one_off", "whatsapp-500");
+    await charge("approved", "7000.00", "COP", "subscription", "cadena-year");
+    await charge("declined", "999.00", "MXN", "subscription", "cadena-year");
+
+    const after = await overview();
+    expect(new Decimal(after.revenue).minus(before.revenue).toFixed(2)).toBe("150.30");
+    expect(total(after, "MXN").minus(total(before, "MXN")).toFixed(2)).toBe("150.30");
+    expect(total(after, "COP").minus(total(before, "COP")).toFixed(2)).toBe("7000.00");
+    expect(planTotal(after).minus(planTotal(before)).toFixed(2)).toBe("100.10");
+    expect(after.recentPayments).toContainEqual(
+      expect.objectContaining({
+        planKey: "cadena",
+        billingInterval: "year",
+        amount: "100.10",
+        currency: "MXN",
+      }),
+    );
+    expect(after.recentPayments.map((payment: { amount: string }) => payment.amount)).not.toContain("999.00");
+    expect(
+      after.recentActivity
+        .filter((item: { kind: string }) => item.kind === "payment")
+        .every((item: { currency?: string }) => item.currency === "MXN" || item.currency === "COP"),
+    ).toBe(true);
   });
 });

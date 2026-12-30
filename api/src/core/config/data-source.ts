@@ -54,12 +54,12 @@ import { UserRoleAssignment } from "../../identity/auth/entities/user-role.entit
 import { Role } from "../../identity/authz/entities/role.entity.js";
 import { RolePermission } from "../../identity/authz/entities/role-permission.entity.js";
 import { BranchDiscountCap } from "../../identity/branches/entities/branch-discount-cap.entity.js";
-import { StripePrice } from "../../app_platform/billing/entities/stripe-price.entity.js";
-import { WompiPrice } from "../../app_platform/billing/entities/wompi-price.entity.js";
-import { WompiPaymentSource } from "../../app_platform/billing/entities/wompi-payment-source.entity.js";
-import { WompiCharge } from "../../app_platform/billing/entities/wompi-charge.entity.js";
-import { StripeInvoicePayment } from "../../app_platform/billing/entities/stripe-invoice-payment.entity.js";
-import { StripeWebhookEvent } from "../../app_platform/billing/entities/stripe-webhook-event.entity.js";
+import { StripePrice } from "../../app_platform/billing/entities/legacy/stripe-price.entity.js";
+import { WompiPrice } from "../../app_platform/billing/entities/legacy/wompi-price.entity.js";
+import { WompiPaymentSource } from "../../app_platform/billing/entities/legacy/wompi-payment-source.entity.js";
+import { WompiCharge } from "../../app_platform/billing/entities/legacy/wompi-charge.entity.js";
+import { StripeInvoicePayment } from "../../app_platform/billing/entities/legacy/stripe-invoice-payment.entity.js";
+import { StripeWebhookEvent } from "../../app_platform/billing/entities/legacy/stripe-webhook-event.entity.js";
 import { WhatsappMessagePackage } from "../../messaging/whatsapp/entities/whatsapp-message-package.entity.js";
 import { WhatsappMetaPricing } from "../../messaging/whatsapp/entities/whatsapp-meta-pricing.entity.js";
 import { AuditLog } from "../../core/audit/entities/audit-log.entity.js";
@@ -70,6 +70,14 @@ import { UserMfa } from "../../identity/auth/entities/user-mfa.entity.js";
 import { UserMfaRecoveryCode } from "../../identity/auth/entities/user-mfa-recovery-code.entity.js";
 import { EmailVerificationToken } from "../../identity/auth/entities/email-verification-token.entity.js";
 import { TenantN8nToken } from "../../messaging/n8n/entities/tenant-n8n-token.entity.js";
+import { CatalogApplication } from "../../app_platform/billing/entities/catalog-application.entity.js";
+import { CatalogItem } from "../../app_platform/billing/entities/catalog-item.entity.js";
+import { TenantFiscalProfile } from "../../app_platform/billing/entities/tenant-fiscal-profile.entity.js";
+import { BillingAccount } from "../../app_platform/billing/entities/billing-account.entity.js";
+import { BillingCharge } from "../../app_platform/billing/entities/billing-charge.entity.js";
+import { BillingOutbox } from "../../app_platform/billing/entities/billing-outbox.entity.js";
+import { BillingMethodRequest } from "../../app_platform/billing/entities/billing-method-request.entity.js";
+import { BillingInbox } from "../../app_platform/billing/entities/billing-inbox.entity.js";
 import { optionalEnv, optionalEnvNumber, requiredEnv } from "./env.js";
 
 // Opciones compartidas por el DataSource de la app/tests (sin `migrations`, para que
@@ -159,6 +167,14 @@ export const appDataSourceOptions: DataSourceOptions = {
     UserMfa,
     UserMfaRecoveryCode,
     TenantN8nToken,
+    CatalogApplication,
+    CatalogItem,
+    TenantFiscalProfile,
+    BillingAccount,
+    BillingCharge,
+    BillingOutbox,
+    BillingInbox,
+    BillingMethodRequest,
   ],
 };
 

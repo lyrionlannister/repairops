@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { useApiClient } from "@common/hooks/use-api-client";
-import type { BillingInterval, CurrentPlan, PlanOption, SelectPlanResponse } from "../types/onboarding-plan";
+import { useBillingAction } from "../../../app_platform/billing/hooks/use-billing-action";
+import { billingFailure } from "../../../app_platform/billing/utils/billing-request";
+import { afterPlanSelected } from "../utils/plan-page-text";
+import { planGoal } from "../../../app_platform/billing/utils/billing-goal";
+import type { BillingInterval, CurrentPlan, PlanOption } from "../types/onboarding-plan";
 
 export const useOnboardingPlans = () => {
   const { apiClient } = useApiClient();
+  const navigate = useNavigate();
   const [plans, setPlans] = useState<PlanOption[]>([]);
   const [interval, setInterval] = useState<BillingInterval>("month");
   const [currentPlan, setCurrentPlan] = useState<CurrentPlan | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectingKey, setSelectingKey] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const billing = useBillingAction();
+  const { run, report } = billing;
 
   useEffect(() => {
     let active = true;
@@ -20,41 +26,42 @@ export const useOnboardingPlans = () => {
       ]);
       if (!active) return;
       if (response.ok) setPlans(await response.json());
+      else report(await billingFailure(response));
       if (currentRes.ok) setCurrentPlan(await currentRes.json());
       setLoading(false);
     })();
     return () => {
       active = false;
     };
-  }, [apiClient]);
+  }, [apiClient, report]);
 
   const toggleInterval = useCallback(() => {
     setInterval((prev) => (prev === "month" ? "year" : "month"));
   }, []);
 
+  const changingPlan = currentPlan !== null && currentPlan.plan !== null;
+
   const selectPlan = useCallback(
     async (planKey: PlanOption["key"]) => {
-      setSelectingKey(planKey);
-      setError(null);
-      const response = await apiClient("/billing/select-plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planKey, billingInterval: interval }),
+      const outcome = await run(planKey, "/billing/select-plan", planGoal(planKey, interval), {
+        planKey,
+        billingInterval: interval,
       });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        setError(body.error ?? "No se pudo iniciar el pago");
-        setSelectingKey(null);
-        return;
-      }
-      const { checkoutUrl }: SelectPlanResponse = await response.json();
-      window.location.href = checkoutUrl;
+      if (outcome?.status === "done") navigate(afterPlanSelected(changingPlan, outcome.plan));
     },
-    [apiClient, interval],
+    [run, interval, navigate, changingPlan],
   );
 
-  // Solo Wompi tiene página propia de suscripción con pagos y cambio de plan.
-  const changingPlan = currentPlan?.billingProvider === "wompi" && currentPlan.plan !== null;
-
-  return { changingPlan, currentStatus: currentPlan?.status ?? null, plans, interval, toggleInterval, loading, selectingKey, error, selectPlan };
+  return {
+    changingPlan,
+    currentStatus: currentPlan?.status ?? null,
+    country: currentPlan?.country ?? "CO",
+    plans,
+    interval,
+    toggleInterval,
+    loading,
+    selectingKey: billing.pendingId,
+    billing,
+    selectPlan,
+  };
 };

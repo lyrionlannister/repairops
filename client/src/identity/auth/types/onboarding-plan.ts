@@ -15,10 +15,6 @@ export interface PlanOption {
 
 export interface CurrentPlan {
   plan: { name: string } | null;
-  billingProvider: "stripe" | "wompi";
+  country: "CO" | "MX";
   status: "incomplete" | "trialing" | "active" | "past_due" | "canceled";
-}
-
-export interface SelectPlanResponse {
-  checkoutUrl: string;
 }

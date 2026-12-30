@@ -13,7 +13,9 @@ import { errorEnvelope } from "./core/http/error-envelope.js";
 import { loadTenantPublicIds } from "./core/tenancy/load-tenant-public-ids.js";
 import { container } from "tsyringe";
 import { ChatRetentionService } from "./messaging/chats/services/chat-retention.service.js";
-import { WompiRenewalService } from "./app_platform/billing/services/wompi-renewal.service.js";
+import { closeServer } from "./core/http/close-server.js";
+import { startBilling } from "./app_platform/billing/services/billing-runtime.js";
+import "./app_platform/billing/register-billing-hooks.js";
 import { WhatsappInboundQueueService } from "./messaging/whatsapp/services/whatsapp-inbound-queue.service.js";
 import { WhatsappPlatformAccountService } from "./messaging/whatsapp/services/whatsapp-platform-account.service.js";
 import { WhatsappAutomationQueueService } from "./messaging/whatsapp/services/whatsapp-automation-queue.service.js";
@@ -29,6 +31,8 @@ requireJwtSecret();
 
 const app = express();
 const port = optionalEnvNumber("PORT", 3000);
+// Margen para las peticiones en curso al apagar; el contenedor se mata a los 10 s.
+const HTTP_DRAIN_MS = 5000;
 // CORS por entorno (OWASP B2): CORS_ALLOWED_ORIGINS manda; sin ella, en
 // producción solo mismo origen y en desarrollo los orígenes locales.
 const allowedOrigins = corsAllowedOrigins();
@@ -43,7 +47,7 @@ app.use(errorEnvelope);
 app.use(globalRateLimit);
 // Límite generoso propio para webhooks (OWASP B6), antes de parsear el cuerpo.
 app.use(
-  ["/api/v1/billing/webhook", "/api/v1/whatsapp/webhook", "/api/v1/whatsapp-official/webhook"],
+  ["/api/v1/whatsapp/webhook", "/api/v1/whatsapp-official/webhook"],
   webhookRateLimit,
 );
 app.use(
@@ -92,24 +96,15 @@ AppDataSource.initialize()
       .fillMissingSecretsFromEnv()
       .catch((error) => logger.error("No se pudo preparar la cuenta de WhatsApp de la plataforma", error));
     registerRoutes(app);
-    container.resolve(ChatRetentionService).start();
-    container.resolve(WompiRenewalService).start();
+    const chatRetention = container.resolve(ChatRetentionService);
+    chatRetention.start();
+    const stopBilling = startBilling();
 
     const queues = [
       container.resolve(WhatsappInboundQueueService),
       container.resolve(WhatsappAutomationQueueService),
     ];
     queues.forEach((queue) => queue.start());
-    // worker.close() espera a que terminen los jobs en curso; sin esto un
-    // deploy los corta y quedan "stalled" hasta que otro worker los retome.
-    const shutdown = async (signal: string) => {
-      logger.info(`${signal} recibido, cerrando colas`);
-      await Promise.allSettled(queues.map((queue) => queue.stop()));
-      process.exit(0);
-    };
-    process.once("SIGTERM", () => void shutdown("SIGTERM"));
-    process.once("SIGINT", () => void shutdown("SIGINT"));
-
     // Respuesta mínima (OWASP B6): sin identificar servicio ni versión.
     app.get("/", (_req, res) => {
       res.status(200).json({ status: "ok" });
@@ -156,6 +151,25 @@ AppDataSource.initialize()
     });
     container.resolve(ChatRealtimeService).attach(server, allowedOrigins);
     container.resolve(MonitoringRealtimeService).attach(server, allowedOrigins);
+
+    // Se deja de atender primero y la base se cierra al final, cuando ya terminaron las
+    // peticiones, las entregas de cobro, la purga de chat y los jobs en curso: sin eso un
+    // deploy corta los jobs y quedan "stalled" hasta que otro worker los retome.
+    const shutdown = async (signal: string) => {
+      logger.info(`${signal} recibido, cerrando`);
+      await Promise.allSettled([
+        closeServer(server, HTTP_DRAIN_MS),
+        stopBilling(),
+        chatRetention.stop(),
+        ...queues.map((queue) => queue.stop()),
+      ]);
+      await AppDataSource.destroy().catch((error) =>
+        logger.error("No se pudo cerrar la base de datos", error),
+      );
+      process.exit(0);
+    };
+    process.once("SIGTERM", () => void shutdown("SIGTERM"));
+    process.once("SIGINT", () => void shutdown("SIGINT"));
   })
   .catch((error) => {
     logger.error("Error al conectar la base de datos", error);

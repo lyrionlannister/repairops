@@ -1,19 +1,19 @@
 import type { AlertProps } from "@common/props/alert-props";
 import type { PlanSummary } from "../types/plan";
-import type { WompiPaymentSource } from "../types/wompi";
+import type { PaymentMethod } from "../types/payment-method";
 import { intervalLabel } from "./format";
 
 export const formatDate = (iso: string): string =>
   new Date(iso).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
 
-export const sourceLabel = (source: WompiPaymentSource): string =>
-  source.type === "NEQUI"
+export const methodLabel = (method: PaymentMethod): string =>
+  method.brand === "NEQUI"
     ? "Nequi"
-    : `${source.brand ?? "Tarjeta"} terminada en ${source.lastFour ?? "••••"}`;
+    : `${method.brand ?? "Tarjeta"} terminada en ${method.last4 ?? "••••"}`;
 
-export const sourceExpiry = (source: WompiPaymentSource): string | null =>
-  source.expMonth && source.expYear
-    ? `Vence ${String(source.expMonth).padStart(2, "0")}/${String(source.expYear).slice(-2)}`
+export const methodExpiry = (method: PaymentMethod): string | null =>
+  method.expiryMonth && method.expiryYear
+    ? `Vence ${method.expiryMonth.padStart(2, "0")}/${method.expiryYear.slice(-2)}`
     : null;
 
 const periodEndDate = (summary: PlanSummary): string =>
@@ -51,7 +51,7 @@ export const returnNotice = (
       variant: "info",
       title: "Estamos confirmando tu pago",
       message:
-        "Wompi nos avisará en unos minutos. Tu plan se actualiza solo cuando el pago quede aprobado.",
+        "La confirmación llega en unos minutos. Tu plan se actualiza solo cuando el pago quede aprobado.",
     };
   if (params.get("plan") === "scheduled")
     return {

@@ -46,9 +46,12 @@ const SILENT_SUCCESS_PREFIXES = [
   "/auth/forgot-password",
   "/auth/reset-password",
   "/auth/mfa/enroll/start",
-  "/billing/wompi/payment-source",
-  "/billing/wompi/pending-payment",
   "/billing/select-plan",
+  "/billing/pending-payment",
+  "/billing/payment-method",
+  "/billing/whatsapp-packages",
+  "/billing/extras",
+  "/billing/fiscal-profile",
 ];
 
 // Solo las rutas donde un 401 es un fallo real de credenciales. /auth/users/me
@@ -95,12 +98,18 @@ const SPECIFIC_TITLE: Array<[RegExp, string]> = [
   [/^\/repair-notes\/[^/]+\/cancel/, "Nota cancelada"],
   [/^\/sales(\?|$)/, "Venta registrada"],
   [/^\/returns(\?|$)/, "Devolución registrada"],
-  [/^\/billing\/wompi\/renewal\/cancel/, "Suscripción cancelada"],
-  [/^\/billing\/wompi\/renewal\/resume/, "Renovación reactivada"],
+  [/^\/billing\/renewal\/cancel/, "Cancelación solicitada"],
+  [/^\/billing\/renewal\/resume/, "Reactivación solicitada"],
   [/^\/import-staging\/[^/]+\/commit/, "Importación confirmada"],
 ];
 
 const SUBSCRIPTION_PATH = "/platform/subscription";
+
+/** Estos errores los muestra la propia pantalla: abre el perfil fiscal o avisa sin cobros. */
+const INLINE_ERROR_CODES = ["FISCAL_PROFILE_REQUIRED", "BILLING_UNAVAILABLE"];
+
+/** La verificación del banco se consulta en bucle: la pantalla muestra su resultado. */
+const SILENT_PATTERN = /^\/billing\/payment-method\/[^/]+\/refresh$/;
 
 // Varias peticiones de una misma pantalla pueden fallar a la vez (API caida,
 // por ejemplo): el mismo toast no se repite dentro de la ventana.
@@ -138,7 +147,9 @@ export const useApiClient = () => {
       const url = `${API_BASE_URL}${endpoint}`;
       const method = (options.method ?? "GET").toUpperCase();
       const isMutation = method in SUCCESS_TITLE;
-      const notify = !SILENT_PREFIXES.some((prefix) => endpoint.startsWith(prefix));
+      const notify =
+        !SILENT_PATTERN.test(endpoint) &&
+        !SILENT_PREFIXES.some((prefix) => endpoint.startsWith(prefix));
       const notifySuccess =
         isMutation &&
         !SILENT_SUCCESS_PATTERN.test(endpoint) &&
@@ -187,7 +198,11 @@ export const useApiClient = () => {
         }
       }
 
-      if (notify) {
+      /* Un taller sin perfil fiscal responde 404: es un formulario vacío, no un error. */
+      const emptyProfile =
+        response.status === 404 && method === "GET" && endpoint === "/billing/fiscal-profile";
+
+      if (notify && !emptyProfile) {
         if (response.ok) {
           if (notifySuccess)
             showToast({
@@ -237,11 +252,12 @@ export const useApiClient = () => {
             .clone()
             .json()
             .catch(() => ({}));
-          showToast({
-            title: "No se pudo completar la acción",
-            message: apiErrorText(body, "Algo salió mal. Intenta de nuevo."),
-            variant: "error",
-          });
+          if (!INLINE_ERROR_CODES.includes((body as { code?: string }).code ?? ""))
+            showToast({
+              title: "No se pudo completar la acción",
+              message: apiErrorText(body, "Algo salió mal. Intenta de nuevo."),
+              variant: "error",
+            });
         }
       }
 

@@ -11,19 +11,13 @@ import { createAutomationAdminRouter } from "../../app_platform/automation/route
 import { AutomationAdminController } from "../../app_platform/automation/controllers/automation-admin.controller.js";
 import { createN8nIntegrationRouter } from "../../app_platform/integrations/routes/n8n-integration.routes.js";
 import { N8nIntegrationController } from "../../app_platform/integrations/controllers/n8n-integration.controller.js";
+import { PaymentMethodController } from "../../app_platform/billing/controllers/payment-method.controller.js";
 import { BillingController } from "../../app_platform/billing/controllers/billing.controller.js";
+import { FiscalProfileController } from "../../app_platform/billing/controllers/fiscal-profile.controller.js";
 import {
   createBillingRouter,
   createPlatformBillingRouter,
 } from "../../app_platform/billing/routes/billing.routes.js";
-import { BillingWebhookController } from "../../app_platform/billing/controllers/billing-webhook.controller.js";
-import { createBillingWebhookRouter } from "../../app_platform/billing/routes/billing-webhook.routes.js";
-import { WompiBillingController } from "../../app_platform/billing/controllers/wompi-billing.controller.js";
-import { WompiWebhookController } from "../../app_platform/billing/controllers/wompi-webhook.controller.js";
-import {
-  createWompiBillingRouter,
-  createWompiWebhookRouter,
-} from "../../app_platform/billing/routes/wompi-billing.routes.js";
 import { ChatsController } from "../../messaging/chats/controllers/chats.controller.js";
 import { createChatsRouter } from "../../messaging/chats/routes/chats.routes.js";
 import { LocalController } from "../../app_platform/local/controllers/local.controller.js";
@@ -117,21 +111,14 @@ export function registerRoutes(app: Express): void {
       container.resolve(N8nTenantTokenController),
     ),
   );
-  // El router del webhook (publico, sin JWT) va ANTES que el protegido, mismo
-  // prefijo -- mismo motivo que el webhook de WhatsApp (ver comentario abajo).
   app.use(
     "/api/v1/billing",
-    createBillingWebhookRouter(container.resolve(BillingWebhookController)),
+    createBillingRouter(
+      container.resolve(BillingController),
+      container.resolve(FiscalProfileController),
+      container.resolve(PaymentMethodController),
+    ),
   );
-  app.use(
-    "/api/v1/billing",
-    createWompiWebhookRouter(container.resolve(WompiWebhookController)),
-  );
-  app.use(
-    "/api/v1/billing/wompi",
-    createWompiBillingRouter(container.resolve(WompiBillingController)),
-  );
-  app.use("/api/v1/billing", createBillingRouter(container.resolve(BillingController)));
   app.use("/api/v1/platform", createPlatformBillingRouter(container.resolve(BillingController)));
   app.use(
     "/api/v1/platform",

@@ -5,6 +5,8 @@ import { BrandMark } from "../../../core/common/components/brand-mark";
 import { useOnboardingPlans } from "../hooks/use-onboarding-plans";
 import { planPageText } from "../utils/plan-page-text";
 import { PlanCard } from "../components/plan-card";
+import { BillingNotice } from "../../../app_platform/billing/components/billing-notice";
+import { FiscalProfileModal } from "../../../app_platform/billing/components/fiscal-profile-modal";
 
 export const OnboardingPlanPage: React.FC = () => {
   const {
@@ -15,7 +17,8 @@ export const OnboardingPlanPage: React.FC = () => {
     toggleInterval,
     loading,
     selectingKey,
-    error,
+    country,
+    billing,
     selectPlan,
   } = useOnboardingPlans();
 
@@ -71,7 +74,24 @@ export const OnboardingPlanPage: React.FC = () => {
             </div>
           </div>
 
-          {error && <p role="alert" className="mb-4 text-center text-sm text-error-500">{error}</p>}
+          {billing.error && (
+            <p role="alert" className="mb-4 text-center text-sm text-error-500">
+              {billing.error}
+            </p>
+          )}
+          <div className="mb-4 empty:mb-0">
+            <BillingNotice
+              progress={billing.progress}
+              checkoutUrl={billing.checkoutUrl}
+              message={billing.message}
+              unavailable={billing.unavailable}
+            />
+          </div>
+          <FiscalProfileModal
+            isOpen={billing.needsProfile}
+            country={country}
+            onClose={billing.closeProfile}
+          />
 
           {loading ? (
             <div className="flex justify-center py-16">
@@ -86,6 +106,7 @@ export const OnboardingPlanPage: React.FC = () => {
                   interval={interval}
                   highlighted={plan.key === "crecimiento"}
                   loading={selectingKey === plan.key}
+                  disabled={selectingKey !== null}
                   onSelect={() => selectPlan(plan.key)}
                 />
               ))}

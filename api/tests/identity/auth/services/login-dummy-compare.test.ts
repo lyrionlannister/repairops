@@ -6,10 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // se finge el resultado) sobre el objeto que expone helpers/password.
 // Mismos mocks compartidos que auth.service.test.ts (pool vmThreads).
 vi.mock(
-  "../../../../src/app_platform/billing/clients/stripe.client.js",
-  async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
-);
-vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
   async () => (await import("../../../support/resend-client.mock.js")).resendClientMock,
 );

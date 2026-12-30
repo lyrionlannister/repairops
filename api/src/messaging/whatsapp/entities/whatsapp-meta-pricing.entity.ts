@@ -4,7 +4,7 @@ import { BaseEntity } from "../../../core/common/entities/base.entity.js";
 export type WhatsappMetaPricingCategory = "marketing" | "utility" | "authentication" | "service";
 
 // Catálogo de costo por categoría de conversación de Meta, sin tenant_id --
-// igual patrón que StripePrice. El código nunca hardcodea el monto, siempre
+// el código nunca hardcodea el monto, siempre
 // resuelve por `category` contra esta tabla (sembrada por la migración
 // CreateWhatsappMetaPricing, actualizable a mano si Meta cambia su tarifa).
 @Entity("whatsapp_meta_pricing")

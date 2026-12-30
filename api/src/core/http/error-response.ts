@@ -1,7 +1,6 @@
 import { logger } from "../logging/logger.js";
 import type { Response } from "express";
 import { QueryFailedError } from "typeorm";
-import Stripe from "stripe";
 import { BranchAccessError } from "../tenancy/tenant-context.js";
 import { ForbiddenError } from "../../identity/authz/access.js";
 import { PlanLimitReachedError } from "../../app_platform/billing/errors/plan-limit-reached.error.js";
@@ -35,7 +34,7 @@ const PG_ERROR_MAP: Record<string, { status: number; message: string }> = {
 // respuesta HTTP. Solo los errores de negocio llegan al cliente con su
 // mensaje: BusinessError (mensaje escrito para el usuario), los de acceso
 // (403), el de límite de plan (402) y los de reglas de roles. Cualquier
-// otro error -- Stripe, TypeORM, o un `Error` plano con un mensaje interno
+// otro error -- un SDK, TypeORM, o un `Error` plano con un mensaje interno
 // -- se registra en el log y se responde con un mensaje genérico, sin
 // filtrar jamás el `error.message` original.
 export function sendError(
@@ -76,14 +75,6 @@ export function sendError(
     };
     logger.error("[db] Error de base de datos", code, error.message);
     res.status(mapped.status).json({ error: mapped.message });
-    return;
-  }
-
-  // Errores del SDK de Stripe (p.ej. "No such customer"): su mensaje trae
-  // identificadores internos y nunca debe llegar al cliente.
-  if (error instanceof Stripe.errors.StripeError) {
-    logger.error("[stripe] Error de Stripe", error.type, error.message);
-    res.status(502).json({ error: "No se pudo completar la operación con el proveedor de pagos." });
     return;
   }
 

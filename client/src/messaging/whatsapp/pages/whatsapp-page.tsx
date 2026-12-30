@@ -6,6 +6,8 @@ import { TemplateUsageSection } from "../components/template-usage-section";
 import { ConnectAccountModal } from "../components/connect-account-modal";
 import { AccountStatusCard } from "../components/account-status-card";
 import { WhatsappPackagesSection } from "../../../app_platform/billing/components/whatsapp-packages-section";
+import { BillingNotice } from "../../../app_platform/billing/components/billing-notice";
+import { FiscalProfileModal } from "../../../app_platform/billing/components/fiscal-profile-modal";
 
 export const WhatsappPage = () => {
   const page = useWhatsappPage();
@@ -23,16 +25,27 @@ export const WhatsappPage = () => {
       />
 
       {page.whatsappPackages.visible && (
-        <WhatsappPackagesSection
-          packages={page.whatsappPackages.packages}
-          loading={page.whatsappPackages.loading}
-          buyingSize={page.whatsappPackages.buyingSize}
-          portalLoading={page.whatsappPackages.portalLoading}
-          error={page.whatsappPackages.error}
-          canManage={page.whatsappPackages.canManage}
-          onBuy={page.whatsappPackages.buyPackage}
-          onOpenPortal={page.whatsappPackages.openPortal}
-        />
+        <>
+          <BillingNotice
+            progress={page.whatsappPackages.billing.progress}
+            checkoutUrl={page.whatsappPackages.billing.checkoutUrl}
+            message={page.whatsappPackages.billing.message}
+            unavailable={page.whatsappPackages.billing.unavailable}
+          />
+          <FiscalProfileModal
+            isOpen={page.whatsappPackages.billing.needsProfile}
+            country={page.whatsappPackages.country}
+            onClose={page.whatsappPackages.billing.closeProfile}
+          />
+          <WhatsappPackagesSection
+            packages={page.whatsappPackages.packages}
+            loading={page.whatsappPackages.loading}
+            buyingSize={page.whatsappPackages.buyingSize}
+            canManage={page.whatsappPackages.canManage}
+            onBuy={page.whatsappPackages.buyPackage}
+            onOpenSubscription={page.whatsappPackages.openSubscription}
+          />
+        </>
       )}
 
       <ConnectAccountModal
@@ -61,7 +74,10 @@ export const WhatsappPage = () => {
         }
       />
 
-      <TemplateUsageSection key={page.ownAccount ? "own-usage" : "platform-usage"} ownAccount={page.ownAccount} />
+      <TemplateUsageSection
+        key={page.ownAccount ? "own-usage" : "platform-usage"}
+        ownAccount={page.ownAccount}
+      />
     </PageShell>
   );
 };

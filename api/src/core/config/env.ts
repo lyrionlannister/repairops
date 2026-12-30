@@ -131,3 +131,50 @@ export function parseCorsAllowedOrigins(
 export function corsAllowedOrigins(): string[] {
   return parseCorsAllowedOrigins(env("CORS_ALLOWED_ORIGINS"), isProduction());
 }
+
+/** Conexiones con los servicios de pagos, facturación y catálogo. */
+export interface BillingEnv {
+  paymentsApiUrl: string;
+  paymentsApiKey: string;
+  paymentsRabbitUrl: string;
+  invoicingRabbitUrl: string;
+  catalogApiUrl: string;
+  catalogApiKey: string;
+  catalogRabbitUrl: string;
+  /** Minutos entre fotos completas del catálogo. */
+  catalogSnapshotMinutes: number;
+}
+
+/**
+ * Lee la configuración de cobro.
+ *
+ * @throws {Error} Si falta una variable obligatoria o
+ * `CATALOG_SNAPSHOT_MINUTES` no es un entero entre 1 y 1440. El mensaje nombra la
+ * variable.
+ */
+export function billingEnv(): BillingEnv {
+  const catalogSnapshotMinutes = optionalEnvNumber("CATALOG_SNAPSHOT_MINUTES", 15);
+  if (!Number.isInteger(catalogSnapshotMinutes) || catalogSnapshotMinutes <= 0 || catalogSnapshotMinutes > 1440) {
+    throw new Error("CATALOG_SNAPSHOT_MINUTES inválido: debe ser un entero entre 1 y 1440");
+  }
+  return {
+    paymentsApiUrl: requiredEnv("PAYMENTS_API_URL"),
+    paymentsApiKey: requiredEnv("PAYMENTS_API_KEY"),
+    paymentsRabbitUrl: requiredEnv("PAYMENTS_RABBITMQ_URL"),
+    invoicingRabbitUrl: requiredEnv("INVOICING_RABBITMQ_URL"),
+    catalogApiUrl: requiredEnv("CATALOG_API_URL"),
+    catalogApiKey: requiredEnv("CATALOG_API_KEY"),
+    catalogRabbitUrl: requiredEnv("CATALOG_RABBITMQ_URL"),
+    catalogSnapshotMinutes,
+  };
+}
+
+/** Indica si `billingEnv` puede leer la configuración completa. No lanza. */
+export function billingConfigured(): boolean {
+  try {
+    billingEnv();
+    return true;
+  } catch {
+    return false;
+  }
+}

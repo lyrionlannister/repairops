@@ -14,6 +14,17 @@ export class SubscriptionDao extends TenantScopedDao<Subscription> {
   async findCurrent(): Promise<Subscription | null> {
     return this.scoped("subscription")
       .leftJoinAndSelect("subscription.plan", "plan")
+      .innerJoinAndSelect("subscription.tenant", "tenant")
+      .getOne();
+  }
+
+  /**
+   * Como {@link findCurrent}, con el cambio programado de la pasarela anterior, que solo
+   * informa el traslado del taller a pagos.
+   */
+  async findCurrentWithPreviousPendingPlan(): Promise<Subscription | null> {
+    return this.scoped("subscription")
+      .leftJoinAndSelect("subscription.plan", "plan")
       .leftJoinAndSelect("subscription.pendingPlan", "pendingPlan")
       .innerJoinAndSelect("subscription.tenant", "tenant")
       .getOne();
@@ -36,44 +47,6 @@ export class SubscriptionDao extends TenantScopedDao<Subscription> {
       .innerJoinAndSelect("subscription.tenant", "tenant")
       .orderBy("tenant.id", "ASC")
       .getMany();
-  }
-
-  // Excepción deliberada al filtro de tenant, solo para el ciclo de cobro de
-  // Wompi y siempre dentro de allowSystemScope(): suscripciones de Colombia
-  // con plan cuyo periodo ya venció. `canceled` queda fuera: solo vuelve
-  // pagando su cobro pendiente.
-  async findDueWompiAcrossTenants(now: Date): Promise<Subscription[]> {
-    return this.repository
-      .createQueryBuilder("subscription")
-      .innerJoinAndSelect("subscription.plan", "plan")
-      .leftJoinAndSelect("subscription.pendingPlan", "pendingPlan")
-      .innerJoinAndSelect("subscription.tenant", "tenant")
-      .where("tenant.billingProvider = 'wompi'")
-      .andWhere("subscription.status IN ('trialing', 'active', 'past_due')")
-      .andWhere("subscription.billingInterval IS NOT NULL")
-      .andWhere("subscription.currentPeriodEnd <= :now", { now })
-      .orderBy("subscription.id", "ASC")
-      .getMany();
-  }
-
-  async findByTenantPublicIdAcrossTenants(tenantPublicId: string): Promise<Subscription | null> {
-    return this.repository
-      .createQueryBuilder("subscription")
-      .innerJoinAndSelect("subscription.tenant", "tenant")
-      .where("tenant.publicId = :tenantPublicId", { tenantPublicId })
-      .getOne();
-  }
-
-  // El webhook de Stripe no trae JWT: resuelve el tenant por el customer antes
-  // de poder entrar a runWithTenant -- siempre dentro de allowSystemScope().
-  async findByStripeCustomerIdAcrossTenants(
-    stripeCustomerId: string,
-  ): Promise<Subscription | null> {
-    return this.repository
-      .createQueryBuilder("subscription")
-      .leftJoinAndSelect("subscription.plan", "plan")
-      .where("subscription.stripeCustomerId = :stripeCustomerId", { stripeCustomerId })
-      .getOne();
   }
 
   async countByStatusAcrossTenants(): Promise<Array<{ status: string; total: string }>> {

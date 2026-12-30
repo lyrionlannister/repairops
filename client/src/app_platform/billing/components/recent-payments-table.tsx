@@ -1,7 +1,8 @@
 import type { FC } from "react";
 import { ScrollTable } from "@ui/table/scroll-table";
 import { Badge } from "@ui/badge/badge";
-import { formatMoney, formatPaidAt, intervalLabel, planLabel } from "../utils/format";
+import { formatBillingAmount } from "@common/utils/billing-currency";
+import { formatPaidAt, intervalLabel, planLabel } from "../utils/format";
 import type { RecentPaymentsTableProps } from "../props/recent-payments-table-props";
 
 const TH =
@@ -41,7 +42,7 @@ export const RecentPaymentsTable: FC<RecentPaymentsTableProps> = ({ payments }) 
               <td className={TD}>
                 {planLabel(payment.planKey)} ({intervalLabel(payment.billingInterval)})
               </td>
-              <td className={TD}>{formatMoney(payment.amount)}</td>
+              <td className={TD}>{formatBillingAmount(payment.amount, payment.currency)} {payment.currency}</td>
               <td className={TD}>{formatPaidAt(payment.paidAt)}</td>
               <td className="px-4 py-4 text-center">
                 <Badge color="success" size="sm">

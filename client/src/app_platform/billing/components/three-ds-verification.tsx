@@ -5,10 +5,14 @@ import { challengeHtml, failureMessage } from "../utils/three-ds";
 import { ThreeDsFrame } from "./three-ds-frame";
 import type { ThreeDsVerificationProps } from "../props/three-ds-verification-props";
 
-export const ThreeDsVerification: FC<ThreeDsVerificationProps> = ({ attempt, onClose }) => {
-  const html = challengeHtml(attempt);
-  const pending = attempt.status === "pending";
-  const approved = attempt.status === "active";
+export const ThreeDsVerification: FC<ThreeDsVerificationProps> = ({
+  attempt,
+  timedOut,
+  onClose,
+}) => {
+  const html = timedOut ? null : challengeHtml(attempt);
+  const pending = !timedOut && attempt.status === "pending_authentication";
+  const approved = attempt.status === "available";
 
   return (
     <section
@@ -20,13 +24,15 @@ export const ThreeDsVerification: FC<ThreeDsVerificationProps> = ({ attempt, onC
           <h2 className="text-sm font-medium text-gray-800 dark:text-white/90">
             {pending && "Verificando tu tarjeta"}
             {approved && "Tarjeta verificada"}
-            {!pending && !approved && "No se pudo verificar la tarjeta"}
+            {timedOut && "No recibimos la confirmación de tu banco"}
+            {!timedOut && !pending && !approved && "No se pudo verificar la tarjeta"}
           </h2>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             {pending &&
               "Tu banco puede pedirte una confirmación. Tienes 5 minutos; no cierres esta página."}
             {approved && "Tu tarjeta quedó registrada para tu suscripción."}
-            {!pending && !approved && failureMessage(attempt.failureReason)}
+            {timedOut && "Vuelve a esta página en unos minutos o intenta con otra tarjeta."}
+            {!timedOut && !pending && !approved && failureMessage(attempt.failureReason)}
           </p>
         </div>
         <img

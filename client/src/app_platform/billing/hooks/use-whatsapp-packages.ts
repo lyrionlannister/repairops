@@ -2,11 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useApiClient } from "@common/hooks/use-api-client";
 import { usePermissions } from "@common/hooks/use-permissions";
-import type {
-  WhatsappPackageCheckoutResponse,
-  WhatsappPackageOption,
-  WhatsappPackageSize,
-} from "../types/whatsapp-package";
+import type { PlanSummary } from "../types/plan";
+import type { WhatsappPackageOption, WhatsappPackageSize } from "../types/whatsapp-package";
+import { billingFailure } from "../utils/billing-request";
+import { useBillingAction } from "./use-billing-action";
 
 export const useWhatsappPackages = () => {
   const { apiClient } = useApiClient();
@@ -16,8 +15,11 @@ export const useWhatsappPackages = () => {
   const canManage = can("billing.manage");
   const [packages, setPackages] = useState<WhatsappPackageOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [buyingSize, setBuyingSize] = useState<WhatsappPackageSize | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [country, setCountry] = useState<PlanSummary["country"]>("CO");
+  const billing = useBillingAction(
+    useCallback((plan: PlanSummary) => setCountry(plan.country), []),
+  );
+  const { run, report, pendingId } = billing;
 
   useEffect(() => {
     if (!canRead) {
@@ -25,39 +27,28 @@ export const useWhatsappPackages = () => {
       return;
     }
     let active = true;
-    (async () => {
-      const response = await apiClient("/billing/whatsapp-packages");
+    void (async () => {
+      const response = await apiClient("/billing/whatsapp-packages").catch(() => null);
       if (!active) return;
-      if (response.ok) setPackages(await response.json());
+      if (response?.ok) setPackages(await response.json());
+      else if (response) report(await billingFailure(response));
       setLoading(false);
     })();
     return () => {
       active = false;
     };
-  }, [apiClient, canRead]);
+  }, [apiClient, canRead, report]);
 
-  // Igual patrón que el Checkout de planes en onboarding: la API crea la
-  // sesión de Stripe y el navegador salta directo a ella.
   const buyPackage = useCallback(
-    async (size: WhatsappPackageSize) => {
-      setBuyingSize(size);
-      setError(null);
-      const response = await apiClient(`/billing/whatsapp-packages/${size}/checkout`, {
-        method: "POST",
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        setError(body.error ?? "No se pudo iniciar el pago");
-        setBuyingSize(null);
-        return;
-      }
-      const { checkoutUrl }: WhatsappPackageCheckoutResponse = await response.json();
-      window.location.href = checkoutUrl;
-    },
-    [apiClient],
+    (size: WhatsappPackageSize) =>
+      run(String(size), `/billing/whatsapp-packages/${size}/checkout`, {
+        kind: "purchase",
+        itemCode: `whatsapp-${size}`,
+      }),
+    [run],
   );
 
-  const openPortal = useCallback(() => {
+  const openSubscription = useCallback(() => {
     navigate("/platform/subscription");
   }, [navigate]);
 
@@ -66,10 +57,10 @@ export const useWhatsappPackages = () => {
     canManage,
     packages,
     loading,
-    buyingSize,
-    portalLoading: false,
-    error,
+    buyingSize: pendingId === null ? null : (Number(pendingId) as WhatsappPackageSize),
+    billing,
+    country,
     buyPackage,
-    openPortal,
+    openSubscription,
   };
 };

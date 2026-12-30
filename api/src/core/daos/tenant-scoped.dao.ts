@@ -7,7 +7,8 @@ import {
 } from "../tenancy/tenant-context.js";
 import type { Page, PageRequest } from "../common/types/page.types.js";
 
-type TenantOwned = { tenantId: string };
+/** Una fila sin taller (`tenantId` nulo) no la ve ninguno. */
+type TenantOwned = { tenantId: string | null };
 
 const idText = (value: unknown): string =>
   typeof value === "string" || typeof value === "number" || typeof value === "bigint"

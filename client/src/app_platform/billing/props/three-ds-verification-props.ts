@@ -1,7 +1,9 @@
-import type { WompiCardAttempt } from "../types/wompi";
+import type { PaymentMethod } from "../types/payment-method";
 
 export interface ThreeDsVerificationProps {
-  attempt: WompiCardAttempt;
+  attempt: PaymentMethod;
+  /** Se dejó de consultar sin respuesta del banco. */
+  timedOut: boolean;
   onClose: () => void;
 }
 

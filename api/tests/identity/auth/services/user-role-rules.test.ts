@@ -40,18 +40,6 @@ import { UserMfaDao } from "../../../../src/identity/auth/daos/user-mfa.dao.js";
 import { UserMfaRecoveryCode } from "../../../../src/identity/auth/entities/user-mfa-recovery-code.entity.js";
 import { UserMfaRecoveryCodeDao } from "../../../../src/identity/auth/daos/user-mfa-recovery-code.dao.js";
 
-// Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
-// pool vmThreads el servicio queda ligado a la instancia del primer
-// archivo que lo importa; si cada archivo usa su propia factoría, los
-// demás afirman sobre otra instancia (0 llamadas) o sobre el cliente
-// real ("Falta STRIPE_PRIVATE_KEY") solo en la suite completa.
-vi.mock(
-  "../../../../src/app_platform/billing/clients/stripe.client.js",
-  async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
-);
-vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
-  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
-);
 vi.mock(
   "../../../../src/identity/auth/clients/resend.client.js",
   async () => (await import("../../../support/resend-client.mock.js")).resendClientMock,

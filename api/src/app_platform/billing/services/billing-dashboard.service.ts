@@ -1,17 +1,23 @@
 import { singleton } from "tsyringe";
 import { Decimal } from "decimal.js";
 import { allowSystemScope } from "../../../core/tenancy/tenant-context.js";
+import { toMoney } from "../../../core/common/utils/money.js";
 import { SubscriptionDao } from "../daos/subscription.dao.js";
-import {
-  StripeInvoicePaymentDao,
-  type RevenueByPlanRow,
-} from "../daos/stripe-invoice-payment.dao.js";
+import { BillingChargeDao, type CurrencyTotal } from "../daos/billing-charge.dao.js";
 import { WhatsappOutboundMessageDao } from "../../../messaging/whatsapp/daos/whatsapp-outbound-message.dao.js";
 
 export const DASHBOARD_PERIOD_DAYS = [7, 30, 90] as const;
 export type DashboardPeriodDays = (typeof DASHBOARD_PERIOD_DAYS)[number];
 const DEFAULT_PERIOD_DAYS: DashboardPeriodDays = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Moneda de las cifras únicas del resumen: es la que muestra el panel. */
+const PANEL_CURRENCY = "MXN";
+
+export interface RevenueByPlanRow {
+  planKey: string;
+  billingInterval: "month" | "year";
+  total: string;
+}
 
 export interface Trend {
   pct: number;
@@ -37,12 +43,17 @@ export interface ActivityItem {
   kind: "signup" | "payment" | "cancellation";
   tenantName: string;
   amount?: string;
+  /** Moneda de `amount`. */
+  currency?: string;
   occurredAt: Date;
 }
 
 export interface BillingOverview {
   days: DashboardPeriodDays;
+  /** Ingreso del periodo en pesos mexicanos. */
   revenue: string;
+  /** Ingreso del periodo en cada moneda cobrada; nunca se suman entre sí. */
+  revenueByCurrency: CurrencyTotal[];
   revenueTrend: Trend | null;
   newTenants: number;
   newTenantsTrend: Trend | null;
@@ -62,6 +73,15 @@ export interface BillingOverview {
 // reporting/dashboard/services/dashboard.service.ts (trendOf), duplicado a
 // propósito: son contextos distintos (billing vs reporting operativo), no vale
 // la pena acoplarlos por una función de 6 líneas.
+const panelTotal = (totals: CurrencyTotal[]): string =>
+  toMoney(totals.find((row) => row.currency === PANEL_CURRENCY)?.total ?? 0);
+
+/** `<plan>-<intervalo>` separado; el artículo ya viene filtrado a códigos de plan. */
+function planOf(itemCode: string): Pick<RevenueByPlanRow, "planKey" | "billingInterval"> {
+  const [planKey, billingInterval] = itemCode.split("-");
+  return { planKey, billingInterval: billingInterval as "month" | "year" };
+}
+
 function trendOf(current: string, previous: string): Trend | null {
   const prev = new Decimal(previous);
   if (prev.isZero()) return null;
@@ -70,10 +90,10 @@ function trendOf(current: string, previous: string): Trend | null {
 }
 
 // Para el dashboard SaaS del platform-admin -- "ingresos" es lo efectivamente
-// cobrado en el periodo (stripe_invoice_payments, ledger real), no un MRR
+// cobrado en el periodo (cobros aprobados del servicio de pagos), no un MRR
 // proyectado a partir de las subscripciones activas. El gasto de WhatsApp es el
 // costo real que Meta cobra a la plataforma (no lo que el tenant paga por su
-// paquete, eso es stripe_invoice_payments/whatsapp_message_packages -- el otro
+// paquete, eso está en billing_charges -- el otro
 // lado del flujo de dinero), por tenant sin importar si usa la cuenta
 // compartida o la propia. No hay tasa de cancelación (requeriría snapshots de
 // estado que hoy no se guardan) ni embudo de marketing (no hay tracking de
@@ -82,7 +102,7 @@ function trendOf(current: string, previous: string): Trend | null {
 export class BillingDashboardService {
   constructor(
     private subscriptionDao: SubscriptionDao,
-    private stripeInvoicePaymentDao: StripeInvoicePaymentDao,
+    private billingChargeDao: BillingChargeDao,
     private whatsappOutboundMessageDao: WhatsappOutboundMessageDao,
   ) {}
 
@@ -93,10 +113,10 @@ export class BillingDashboardService {
 
     const [
       statusRows,
-      revenue,
-      previousRevenue,
-      revenueByPlan,
-      recentPayments,
+      revenueByCurrency,
+      previousByCurrency,
+      planTotals,
+      recentCharges,
       whatsappCostByTenant,
       whatsappCostTotal,
       previousWhatsappCostTotal,
@@ -109,10 +129,10 @@ export class BillingDashboardService {
     ] = await allowSystemScope(() =>
       Promise.all([
         this.subscriptionDao.countByStatusAcrossTenants(),
-        this.stripeInvoicePaymentDao.sumBetween(since, now),
-        this.stripeInvoicePaymentDao.sumBetween(previousSince, since),
-        this.stripeInvoicePaymentDao.revenueByPlanSince(since),
-        this.stripeInvoicePaymentDao.findRecent(10),
+        this.billingChargeDao.sumApprovedByCurrencyAcrossTenants(since, now),
+        this.billingChargeDao.sumApprovedByCurrencyAcrossTenants(previousSince, since),
+        this.billingChargeDao.sumApprovedPlanChargesAcrossTenants(since, PANEL_CURRENCY),
+        this.billingChargeDao.findRecentApprovedPlanChargesAcrossTenants(10),
         this.whatsappOutboundMessageDao.sumCostByTenantSince(since),
         this.whatsappOutboundMessageDao.sumCostBetween(since, now),
         this.whatsappOutboundMessageDao.sumCostBetween(previousSince, since),
@@ -129,11 +149,22 @@ export class BillingDashboardService {
       statusRows.map((row) => [row.status, Number(row.total)]),
     );
 
+    const revenue = panelTotal(revenueByCurrency);
+    const previousRevenue = panelTotal(previousByCurrency);
+    const recentPayments: RecentPayment[] = recentCharges.map((charge) => ({
+      tenantName: charge.tenant!.name,
+      ...planOf(charge.itemCode),
+      amount: charge.amount,
+      currency: charge.currency,
+      paidAt: charge.occurredAt,
+    }));
+
     const activity: ActivityItem[] = [
       ...recentPayments.map((payment) => ({
         kind: "payment" as const,
-        tenantName: payment.tenant!.name,
+        tenantName: payment.tenantName,
         amount: payment.amount,
+        currency: payment.currency,
         occurredAt: payment.paidAt,
       })),
       ...recentSignups.map((subscription) => ({
@@ -153,6 +184,10 @@ export class BillingDashboardService {
     return {
       days,
       revenue,
+      revenueByCurrency: revenueByCurrency.map(({ currency, total }) => ({
+        currency,
+        total: toMoney(total),
+      })),
       revenueTrend: trendOf(revenue, previousRevenue),
       newTenants,
       newTenantsTrend: trendOf(String(newTenants), String(previousNewTenants)),
@@ -161,15 +196,11 @@ export class BillingDashboardService {
       canceledTenants,
       canceledTenantsTrend: trendOf(String(canceledTenants), String(previousCanceledTenants)),
       subscriptionsByStatus,
-      revenueByPlan,
-      recentPayments: recentPayments.map((payment) => ({
-        tenantName: payment.tenant!.name,
-        planKey: payment.planKey,
-        billingInterval: payment.billingInterval,
-        amount: payment.amount,
-        currency: payment.currency,
-        paidAt: payment.paidAt,
+      revenueByPlan: planTotals.map(({ itemCode, total }) => ({
+        ...planOf(itemCode),
+        total: toMoney(total),
       })),
+      recentPayments,
       whatsappCostByTenant: whatsappCostByTenant.map((row) => ({
         tenantName: row.tenantName,
         messageCount: Number(row.messageCount),

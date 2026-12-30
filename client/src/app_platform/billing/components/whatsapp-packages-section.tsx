@@ -8,11 +8,9 @@ export const WhatsappPackagesSection: FC<WhatsappPackagesSectionProps> = ({
   packages,
   loading,
   buyingSize,
-  portalLoading,
-  error,
   canManage,
   onBuy,
-  onOpenPortal,
+  onOpenSubscription,
 }) => (
   <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
     <div className="mb-1 flex items-center gap-2">
@@ -23,8 +21,6 @@ export const WhatsappPackagesSection: FC<WhatsappPackagesSectionProps> = ({
       Mensajes extra para este mes, solo se usan cuando se agota la cuota de tu plan. No se acumulan
       al mes siguiente.
     </p>
-
-    {error && <p role="alert" className="mb-4 text-sm text-error-500">{error}</p>}
 
     {loading ? (
       <p className="text-sm text-gray-400">Cargando paquetes...</p>
@@ -50,7 +46,7 @@ export const WhatsappPackagesSection: FC<WhatsappPackagesSectionProps> = ({
               disabled={!canManage || pack.price === null || buyingSize !== null}
               onClick={() => onBuy(pack.size)}
             >
-              {buyingSize === pack.size ? "Redirigiendo..." : "Comprar paquete"}
+              {buyingSize === pack.size ? "Procesando..." : "Comprar paquete"}
             </Button>
           </div>
         ))}
@@ -61,9 +57,9 @@ export const WhatsappPackagesSection: FC<WhatsappPackagesSectionProps> = ({
       <p className="text-sm text-gray-500 dark:text-gray-400">
         ¿Quieres cambiar tu plan o tu método de pago?
       </p>
-      <Button variant="outline" disabled={!canManage || portalLoading} onClick={onOpenPortal}>
+      <Button variant="outline" disabled={!canManage} onClick={onOpenSubscription}>
         <Settings className="size-4" />
-        {portalLoading ? "Abriendo..." : "Gestionar suscripción"}
+        Gestionar suscripción
       </Button>
     </div>
   </div>

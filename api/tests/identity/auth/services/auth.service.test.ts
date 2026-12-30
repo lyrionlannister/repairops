@@ -26,18 +26,6 @@ import type { UserMfaDao } from "../../../../src/identity/auth/daos/user-mfa.dao
 import { BusinessError } from "../../../../src/core/http/business-error.js";
 import { ROLE_PERMISSIONS } from "../../../../src/identity/authz/permissions.js";
 
-// Mock compartido de Stripe (tests/support/stripe-client.mock.ts): con
-// pool vmThreads el servicio queda ligado a la instancia del primer
-// archivo que lo importa; si cada archivo usa su propia factoría, los
-// demás afirman sobre otra instancia (0 llamadas) o sobre el cliente
-// real ("Falta STRIPE_PRIVATE_KEY") solo en la suite completa.
-vi.mock(
-  "../../../../src/app_platform/billing/clients/stripe.client.js",
-  async () => (await import("../../../support/stripe-client.mock.js")).stripeClientMock,
-);
-vi.mock("../../../../src/app_platform/billing/clients/wompi.client.js", async (importOriginal) =>
-  (await import("../../../support/wompi-client.mock.js")).wompiClientModuleMock(importOriginal),
-);
 
 // Mismo motivo, para Resend (tests/support/resend-client.mock.ts).
 vi.mock(
@@ -97,7 +85,6 @@ function makeRoleService(): RoleService {
 
 function makeBillingService(): BillingService {
   return {
-    createCustomerForTenant: vi.fn().mockResolvedValue("cus_test123"),
     startSubscription: vi.fn().mockResolvedValue({}),
     startSubscriptionWithoutPlan: vi.fn().mockResolvedValue({}),
   } as unknown as BillingService;
@@ -445,11 +432,7 @@ describe("AuthService.register", () => {
     expect(tenantRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({ country: "MX", billingProvider: "stripe", currency: "MXN" }),
     );
-    expect(billingService.createCustomerForTenant).toHaveBeenCalledWith(
-      "stripe",
-      expect.objectContaining({ email: "new@example.com" }),
-    );
-    expect(billingService.startSubscriptionWithoutPlan).toHaveBeenCalledWith("cus_test123");
+    expect(billingService.startSubscriptionWithoutPlan).toHaveBeenCalledWith();
     expect(persisted.password).not.toBe("plain-text-password");
     expect(result.token).toBeTruthy();
     expect(emailVerificationTokenDao.create).toHaveBeenCalledOnce();
@@ -458,14 +441,13 @@ describe("AuthService.register", () => {
     );
   });
 
-  it("un registro desde un host que no es .mx crea el taller en Colombia con Wompi", async () => {
+  it("un registro desde un host que no es .mx crea el taller en Colombia", async () => {
     const userDao = {
       findByEmailAcrossTenants: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockImplementation((data) => Promise.resolve(makeUser(data))),
     } as unknown as UserDao;
     const tenantRepository = makeTenantRepository();
     const billingService = makeBillingService();
-    vi.mocked(billingService.createCustomerForTenant).mockResolvedValueOnce(null);
     const service = makeAuthService({ userDao, tenantRepository, billingService });
 
     await service.register(
@@ -482,11 +464,7 @@ describe("AuthService.register", () => {
     expect(tenantRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({ country: "CO", billingProvider: "wompi", currency: "COP" }),
     );
-    expect(billingService.createCustomerForTenant).toHaveBeenCalledWith(
-      "wompi",
-      expect.objectContaining({ email: "co@example.com" }),
-    );
-    expect(billingService.startSubscriptionWithoutPlan).toHaveBeenCalledWith(null);
+    expect(billingService.startSubscriptionWithoutPlan).toHaveBeenCalledWith();
   });
 
   it("registerPlatformAdmin creates its own tenant with an owner flagged as platform admin", async () => {

@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-// Mismo motivo que stripe-client.mock.ts: con pool vmThreads +
+// Con pool vmThreads +
 // fileParallelism false, el primer archivo que importa AuthService fija a
 // qué instancia de resend.client.js queda ligado el servicio. Un objeto
 // compartido evita que algún archivo quede ligado al cliente real ("Falta
