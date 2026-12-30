@@ -1,5 +1,6 @@
 import { singleton } from "tsyringe";
 import { allowSystemScope, runWithTenant } from "../../../core/tenancy/tenant-context.js";
+import { BillingAccountDao } from "../daos/billing-account.dao.js";
 import { PlanDao } from "../daos/plan.dao.js";
 import { SubscriptionDao } from "../daos/subscription.dao.js";
 import type { Plan, PlanKey } from "../entities/plan.entity.js";
@@ -48,6 +49,7 @@ export class BillingService {
     private planDao: PlanDao,
     private subscriptionDao: SubscriptionDao,
     private planLimitService: PlanLimitService,
+    private accounts: BillingAccountDao,
   ) {}
 
   async startSubscription(
@@ -100,6 +102,15 @@ export class BillingService {
     return plan;
   }
 
+  /** El cambio programado que pagos informó para el taller activo. */
+  private async pendingPlan(): Promise<PlanSummary["pendingPlan"]> {
+    const code = (await this.accounts.findOne({}))?.pendingChangePlanCode;
+    if (!code) return null;
+    const [key, billingInterval] = code.split("-") as [PlanKey, "month" | "year"];
+    const { name } = await this.requirePlan(key);
+    return { key, name, billingInterval };
+  }
+
   private async summarize(subscription: Subscription): Promise<PlanSummary> {
     return {
       plan: subscription.plan ? toPlan(subscription.plan) : null,
@@ -108,14 +119,7 @@ export class BillingService {
       country: subscription.tenant!.country,
       currentPeriodEnd: subscription.currentPeriodEnd,
       billingInterval: subscription.billingInterval,
-      pendingPlan:
-        subscription.pendingPlan && subscription.pendingBillingInterval
-          ? {
-              key: subscription.pendingPlan.key,
-              name: subscription.pendingPlan.name,
-              billingInterval: subscription.pendingBillingInterval,
-            }
-          : null,
+      pendingPlan: await this.pendingPlan(),
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? false,
       extraUsers: subscription.extraUsers,
       extraBranches: subscription.extraBranches,

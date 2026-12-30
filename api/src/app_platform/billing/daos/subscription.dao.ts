@@ -14,6 +14,17 @@ export class SubscriptionDao extends TenantScopedDao<Subscription> {
   async findCurrent(): Promise<Subscription | null> {
     return this.scoped("subscription")
       .leftJoinAndSelect("subscription.plan", "plan")
+      .innerJoinAndSelect("subscription.tenant", "tenant")
+      .getOne();
+  }
+
+  /**
+   * Como {@link findCurrent}, con el cambio programado de la pasarela anterior, que solo
+   * informa el traslado del taller a pagos.
+   */
+  async findCurrentWithPreviousPendingPlan(): Promise<Subscription | null> {
+    return this.scoped("subscription")
+      .leftJoinAndSelect("subscription.plan", "plan")
       .leftJoinAndSelect("subscription.pendingPlan", "pendingPlan")
       .innerJoinAndSelect("subscription.tenant", "tenant")
       .getOne();

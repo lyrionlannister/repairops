@@ -106,7 +106,7 @@ export class TenantPaymentsMigrationService {
   }
 
   private async report(): Promise<string[]> {
-    const subscription = await this.subscriptions.findCurrent();
+    const subscription = await this.subscriptions.findCurrentWithPreviousPendingPlan();
     const profile = await this.profiles.find();
     const account = await this.accounts.findOne({});
     const messages = (await this.outbox.findAll()).sort((a, b) => Number(a.id) - Number(b.id));

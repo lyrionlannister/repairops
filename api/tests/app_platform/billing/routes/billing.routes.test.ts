@@ -14,6 +14,8 @@ import { BranchController } from "../../../../src/identity/branches/controllers/
 import { createBranchRouter } from "../../../../src/identity/branches/routes/branch.routes.js";
 import { Plan } from "../../../../src/app_platform/billing/entities/plan.entity.js";
 import { Subscription } from "../../../../src/app_platform/billing/entities/subscription.entity.js";
+import { BillingAccount } from "../../../../src/app_platform/billing/entities/billing-account.entity.js";
+import { BillingAccountDao } from "../../../../src/app_platform/billing/daos/billing-account.dao.js";
 import { PlanDao } from "../../../../src/app_platform/billing/daos/plan.dao.js";
 import { SubscriptionDao } from "../../../../src/app_platform/billing/daos/subscription.dao.js";
 import { PlanLimitService } from "../../../../src/app_platform/billing/services/plan-limit.service.js";
@@ -73,6 +75,7 @@ describe("billing routes", () => {
         new PlanDao(AppDataSource.getRepository(Plan)),
         subscriptionDao,
         limits,
+        new BillingAccountDao(AppDataSource.getRepository(BillingAccount)),
       ),
       new BillingDashboardService(
         subscriptionDao,
@@ -113,6 +116,24 @@ describe("billing routes", () => {
       limits: { users: 5, branches: 1 },
       usage: { users: 2, branches: 1 },
     });
+  });
+
+  it("pendingPlan sale del cambio programado de la cuenta del taller y de ninguna otra", async () => {
+    await AppDataSource.query(
+      `INSERT INTO billing_accounts (tenant_id, pending_change_plan_code) VALUES ($1, 'cadena-year')`,
+      [tenantId],
+    );
+    const planOf = (token: string) =>
+      request(app).get("/billing/plan").set("Authorization", `Bearer ${token}`);
+
+    expect((await planOf(tokens["owner"])).body.pendingPlan).toEqual({
+      key: "cadena",
+      name: "Cadena",
+      billingInterval: "year",
+    });
+    expect((await planOf(adminToken)).body.pendingPlan).toBeNull();
+
+    await AppDataSource.query(`DELETE FROM billing_accounts WHERE tenant_id = $1`, [tenantId]);
   });
 
   it("el cajero no ve el plan (403)", async () => {

@@ -114,12 +114,51 @@ export class PaymentResultsHandler {
     await this.outbox.resolveAcrossTenants("payments", result.requestId, { status: "sent" });
     if (result.resourceType === "customer") await this.customerRegistered(message, result);
     if (result.resourceType === "subscription") {
-      const account = await this.accountOf(message, result.customerId);
-      if (!account) return;
-      await runWithTenant(account.tenantId, () =>
-        this.accounts.update(account.id, { subscriptionId: result.subscriptionId }),
-      );
+      await this.subscriptionRegistered(message, result);
     }
+  }
+
+  /**
+   * Solo la respuesta a un `subscription.create` cambia la suscripción de la cuenta. El cambio
+   * programado se toma de cualquier respuesta sobre la suscripción de la cuenta.
+   */
+  private async subscriptionRegistered(
+    message: InboundMessage,
+    result: Extract<RegisteredResult, { resourceType: "subscription" }>,
+  ): Promise<void> {
+    const found = await this.accountOf(message, result.customerId);
+    if (!found) return;
+    const request = await this.outbox.findByMessageIdAcrossTenants(result.requestId);
+    await runWithTenant(found.tenantId, async () => {
+      const account = await this.accounts.lockOrCreate();
+      if (request?.type === "subscription.create") {
+        await this.accounts.update(account.id, { subscriptionId: result.subscriptionId });
+      } else if (account.subscriptionId !== result.subscriptionId) {
+        return;
+      }
+      await this.schedulePlanChange(message, account, result.pendingPlanCode);
+    });
+  }
+
+  /**
+   * Una respuesta anterior a la ya aplicada no cambia nada. Programar el plan que ya rige, o
+   * sobre una suscripción cancelada, deja la cuenta sin cambio programado.
+   */
+  private async schedulePlanChange(
+    message: InboundMessage,
+    { id, pendingChangeVersion }: BillingAccount,
+    planCode: string | null,
+  ): Promise<void> {
+    const occurredAt = instant(message.occurredAt, "occurredAt");
+    if (pendingChangeVersion && occurredAt < pendingChangeVersion) return;
+    const subscription = await this.subscriptions.lockCurrent();
+    if (!subscription) throw new Error("El taller no tiene suscripción");
+    const current = `${subscription.plan?.key}-${subscription.billingInterval}`;
+    const moot = subscription.status === "canceled" || planCode === current;
+    await this.accounts.update(id, {
+      pendingChangePlanCode: moot ? null : planCode,
+      pendingChangeVersion: occurredAt,
+    });
   }
 
   /** Guarda el cliente y, si había un plan esperándolo, pide su suscripción. */
@@ -193,7 +232,7 @@ export class PaymentResultsHandler {
     const account = await this.accountOf(message, result.customerId);
     if (!account) return null;
     return runWithTenant(account.tenantId, async () => {
-      const { id, subscriptionId } = await this.accounts.lockOrCreate();
+      const { id, subscriptionId, pendingChangePlanCode } = await this.accounts.lockOrCreate();
       if (subscriptionId && subscriptionId !== result.subscriptionId) {
         logger.warn("Estado de otra suscripción, se descarta", {
           messageId: message.messageId,
@@ -217,6 +256,12 @@ export class PaymentResultsHandler {
         cancelAtPeriodEnd: result.cancelAtPeriodEnd,
         statusVersion: occurredAt,
       });
+      if (
+        result.status === "canceled" ||
+        pendingChangePlanCode === `${result.planKey}-${result.billingInterval}`
+      ) {
+        await this.accounts.update(id, { pendingChangePlanCode: null });
+      }
       const notice = cancellationNotice(subscription.status, result);
       return notice && { tenantId: account.tenantId, notice };
     });

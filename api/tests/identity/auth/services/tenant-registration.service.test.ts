@@ -14,6 +14,7 @@ import { Subscription } from "../../../../src/app_platform/billing/entities/subs
 import { Plan } from "../../../../src/app_platform/billing/entities/plan.entity.js";
 import { SubscriptionDao } from "../../../../src/app_platform/billing/daos/subscription.dao.js";
 import { PlanDao } from "../../../../src/app_platform/billing/daos/plan.dao.js";
+import type { BillingAccountDao } from "../../../../src/app_platform/billing/daos/billing-account.dao.js";
 import { BillingService } from "../../../../src/app_platform/billing/services/billing.service.js";
 import type { PlanLimitService } from "../../../../src/app_platform/billing/services/plan-limit.service.js";
 import { Role } from "../../../../src/identity/authz/entities/role.entity.js";
@@ -40,6 +41,7 @@ describe("alta de un taller", () => {
         new PlanDao(AppDataSource.getRepository(Plan)),
         subscriptionDao,
         {} as PlanLimitService,
+        {} as BillingAccountDao,
       ),
       userRoleDao,
       new RoleService(

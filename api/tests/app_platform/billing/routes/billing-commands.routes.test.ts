@@ -240,7 +240,7 @@ describe("comandos de cobro", () => {
       new BranchDao(repo(Branch)),
     );
     const controller = new BillingController(
-      new BillingService(plans, subscriptions, limits),
+      new BillingService(plans, subscriptions, limits, accounts),
       {} as never,
       commands,
       new BillingCatalogService(catalog, plans, subscriptions),

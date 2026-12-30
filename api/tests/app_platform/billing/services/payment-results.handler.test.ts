@@ -472,6 +472,144 @@ describe("PaymentResultsHandler: suscripción", () => {
   });
 });
 
+const subscriptionRegistered = (
+  requestId: string,
+  customerId: string,
+  subscriptionId: string,
+  planCode: string | null,
+  occurredAt?: string,
+) =>
+  message(
+    "request.registered",
+    {
+      requestId,
+      repeated: false,
+      resourceType: "subscription",
+      resource: {
+        id: subscriptionId,
+        customerId,
+        pendingChange: planCode
+          ? { planCode, price: "100000.00", appliesAt: "2027-01-28T00:00:00.000Z" }
+          : null,
+      },
+    },
+    occurredAt,
+  );
+
+/** Taller con `crecimiento-year` vigente y su suscripción en pagos. */
+async function subscribed(): Promise<Workshop & { subscriptionId: string }> {
+  const a = await workshop();
+  const subscriptionId = randomUUID();
+  await handler().handle(
+    message("subscription.status", statusData(a.customerId, { subscriptionId })),
+  );
+  return { ...a, subscriptionId };
+}
+
+async function changePlan(
+  a: Workshop & { subscriptionId: string },
+  planCode: string | null,
+  occurredAt = "2026-06-02T10:00:00.000Z",
+): Promise<void> {
+  const request = await sentRequest(a.id, "subscription.change_plan");
+  await handler().handle(
+    subscriptionRegistered(request.messageId, a.customerId, a.subscriptionId, planCode, occurredAt),
+  );
+}
+
+const pendingOf = async (tenantId: string) => (await accountOf(tenantId)).pendingChangePlanCode;
+
+describe("PaymentResultsHandler: cambio de plan programado", () => {
+  it("guarda el pendingChange de su taller y no toca otro", async () => {
+    const a = await subscribed();
+    const b = await subscribed();
+
+    await changePlan(a, "cadena-month");
+
+    expect(await pendingOf(a.id)).toBe("cadena-month");
+    expect(await pendingOf(b.id)).toBeNull();
+  });
+
+  it.each([
+    ["el plan nuevo", { planCode: "cadena-month" }],
+    ["la cancelación", { status: "canceled" }],
+  ])("subscription.status con %s lo limpia", async (_name, extra) => {
+    const a = await subscribed();
+    await changePlan(a, "cadena-month");
+
+    await handler().handle(
+      message(
+        "subscription.status",
+        statusData(a.customerId, { subscriptionId: a.subscriptionId, ...extra }),
+        "2026-06-03T00:00:00.000Z",
+      ),
+    );
+
+    expect(await pendingOf(a.id)).toBeNull();
+  });
+
+  it("subscription.status que sigue con el plan vigente lo conserva", async () => {
+    const a = await subscribed();
+    await changePlan(a, "cadena-month");
+
+    await handler().handle(
+      message(
+        "subscription.status",
+        statusData(a.customerId, { subscriptionId: a.subscriptionId }),
+        "2026-06-03T00:00:00.000Z",
+      ),
+    );
+
+    expect(await pendingOf(a.id)).toBe("cadena-month");
+  });
+
+  it.each([
+    ["un cambio inmediato", null],
+    ["volver al plan vigente", "crecimiento-year"],
+  ])("%s reemplaza al programado", async (_name, planCode) => {
+    const a = await subscribed();
+    await changePlan(a, "cadena-month");
+
+    await changePlan(a, planCode, "2026-06-03T00:00:00.000Z");
+
+    expect(await pendingOf(a.id)).toBeNull();
+  });
+
+  it("una respuesta más vieja o de un plan ya aplicado no lo cambia", async () => {
+    const a = await subscribed();
+    await changePlan(a, "cadena-month", "2026-06-04T00:00:00.000Z");
+
+    await changePlan(a, "basico-month", "2026-06-03T00:00:00.000Z");
+    expect(await pendingOf(a.id)).toBe("cadena-month");
+
+    await handler().handle(
+      message(
+        "subscription.status",
+        statusData(a.customerId, {
+          subscriptionId: a.subscriptionId,
+          planCode: "cadena-month",
+        }),
+        "2026-06-05T00:00:00.000Z",
+      ),
+    );
+    await changePlan(a, "cadena-month", "2026-06-06T00:00:00.000Z");
+
+    expect(await pendingOf(a.id)).toBeNull();
+  });
+
+  it("la respuesta a otra solicitud no cambia la suscripción de la cuenta", async () => {
+    const a = await subscribed();
+    const request = await sentRequest(a.id, "subscription.cancel");
+
+    await handler().handle(
+      subscriptionRegistered(request.messageId, a.customerId, randomUUID(), "cadena-month"),
+    );
+
+    expect((await accountOf(a.id)).subscriptionId).toBe(a.subscriptionId);
+    expect(await pendingOf(a.id)).toBeNull();
+  });
+});
+
 describe("PaymentResultsHandler: solicitudes", () => {
   it("request.registered de customer encola el subscription.create pendiente", async () => {
     const trialEndsAt = new Date(Date.now() + 86_400_000);

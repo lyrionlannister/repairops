@@ -62,6 +62,8 @@ export type RegisteredResult =
       resourceType: "subscription";
       customerId: string;
       subscriptionId: string;
+      /** `<plan>-<intervalo>` que pagos aplica en la próxima renovación. */
+      pendingPlanCode: string | null;
     }
   | { requestId: string; resourceType: "charge" };
 
@@ -236,6 +238,13 @@ export function parseRegistered(data: Json): RegisteredResult {
     resourceType,
     subscriptionId: id,
     customerId: matching(resource["customerId"], UUID, "resource.customerId"),
+    pendingPlanCode: optional(resource["pendingChange"], (value) =>
+      matching(
+        record(value, "resource.pendingChange")["planCode"],
+        PLAN_CODE,
+        "resource.pendingChange.planCode",
+      ),
+    ),
   };
 }
 
